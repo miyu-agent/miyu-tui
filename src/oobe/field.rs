@@ -156,10 +156,15 @@ impl Field {
         true
     }
 
-    /// 粘贴：一行的把换行换成空格（贴 key 最常见，末尾的换行去掉）。
+    /// 粘贴：一行的把换行换成空格（贴 key 最常见，末尾的换行去掉）；密钥、地址里不会有空格，换行连同前后的空白去掉、
+    /// 接成一串（2026-11-28 lite2 转来，LiteMiyu PA-1：从网页、终端复制来的长密钥常被折成几行，原来中间成了空格，
+    /// 存进去就用不了）。
     pub fn paste(&mut self, text: &str) {
         if self.multiline {
             self.editor.insert(text);
+        } else if self.secret || self.unlinked {
+            let joined: String = text.lines().map(str::trim).collect();
+            self.editor.insert(&joined);
         } else {
             let flat = text
                 .trim_end_matches(['\r', '\n'])
@@ -249,5 +254,19 @@ mod tests {
         let mut many = Field::lines();
         many.paste("一\n二");
         assert_eq!(many.text(), "一\n二", "几行的留着换行");
+    }
+
+    #[test]
+    fn a_key_or_address_folded_over_lines_is_joined_back() {
+        // 网页、终端复制来的长密钥折成了几行：接成一串，不在中间夹空格（LiteMiyu PA-1）。
+        let mut key = Field::secret();
+        key.paste("sk-abc\r\n  def\nghi\n");
+        assert_eq!(key.text(), "sk-abcdefghi");
+        let mut url = Field::url();
+        url.paste("https://api.example.invalid/\nv1\n");
+        assert_eq!(url.text(), "https://api.example.invalid/v1");
+        let mut name = Field::line();
+        name.paste("我的\n供应商\n");
+        assert_eq!(name.text(), "我的 供应商", "别的一行格照旧换成空格");
     }
 }

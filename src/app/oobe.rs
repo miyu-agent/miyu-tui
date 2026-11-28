@@ -73,11 +73,29 @@ impl App {
         let now = Instant::now();
         let texts = self.config.text.oobe.clone();
         let vim = self.config.layout.vim;
+        // `Ctrl+V`：先读剪贴板（下面拿着引导就读不了，`paste.rs` 的 `clipboard_words`）。
+        let mut clip = match &event {
+            Event::Key(key) if key.kind != KeyEventKind::Release && super::is_paste(key) => {
+                Some(self.clipboard_words())
+            }
+            _ => None,
+        };
         let Some(oobe) = self.boxes.oobe.as_mut() else {
             return;
         };
         oobe.model.vim = vim;
         let effects = match event {
+            // 读不到的提示写在接模型那一步的那一行上（只有那一步有密钥、地址要贴；别的步不提示）。
+            Event::Key(_) if clip.is_some() => {
+                match clip.take() {
+                    Some(Ok(text)) => oobe.paste(&text),
+                    Some(Err(why)) if oobe.step == crate::oobe::Step::Model => {
+                        oobe.model.error = Some(why);
+                    }
+                    _ => {}
+                }
+                Vec::new()
+            }
             Event::Key(key) if key.kind == KeyEventKind::Release => Vec::new(),
             // Ctrl+C：退出程序，不写标记（下次从头来，第 2 条）。
             Event::Key(key)

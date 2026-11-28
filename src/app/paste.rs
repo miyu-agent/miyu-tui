@@ -106,6 +106,18 @@ impl App {
         }
     }
 
+    /// 配置页、首次引导里按的 `Ctrl+V`（`Alt+V` 同）：只收字，交回读到的字；读不到、是空的交回要提示的那一句（2026-11-28
+    /// lite2 转来，LiteMiyu PA-1：原来这两处只收终端括起来的粘贴，Linux 上多数终端里 `Ctrl+V` 不是终端自己的粘贴键，
+    /// 配置供应商密钥那一步粘不进去）。
+    pub(super) fn clipboard_words(&self) -> Result<String, String> {
+        let texts = &self.config.text;
+        match clipboard::read() {
+            Ok(text) if text.is_empty() => Err(texts.clipboard_empty.clone()),
+            Ok(text) => Ok(text),
+            Err(_) => Err(texts.clipboard_unreadable.clone()),
+        }
+    }
+
     /// 输入框里的附件照正文里这一种已有几个接着编号（每一帧画之前，「输入框」第 12 条）。
     pub(super) fn renumber_attachments(&mut self) {
         self.typing
