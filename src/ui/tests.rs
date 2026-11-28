@@ -369,3 +369,5 @@ fn an_open_drawer_takes_the_footer_the_status_and_the_queued_rows() {
     // 框下面那一行一行、运行状态行那一块五行换成一行空的：正文多五行。
     assert_eq!(open.body.height, shut.body.height + 5);
 }
+
+mod no_spinner;

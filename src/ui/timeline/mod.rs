@@ -234,8 +234,7 @@ fn openable(step: &Step, ctx: &Ctx) -> bool {
 
 /// 转圈那一格：照帧数取一个，后面空一格。
 pub(super) fn spinner(ctx: &Ctx) -> Span<'static> {
-    let tl = &ctx.config.timeline;
-    let frame = &tl.spinner[ctx.frame % tl.spinner.len().max(1)];
+    let frame = ctx.config.timeline.spin(ctx.frame);
     Span::styled(format!("{frame} "), theme::dim())
 }
 

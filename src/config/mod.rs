@@ -437,11 +437,7 @@ impl Config {
                 language,
                 &table,
             )?,
-            timeline: themed::themed(
-                "timeline",
-                include_str!("../../resources/timeline.json"),
-                &theme,
-            )?,
+            timeline: themed::timeline(&theme)?,
             languages: parse("code.json", include_str!("../../resources/code.json"))?,
             math: parse("math.json", include_str!("../../resources/math.json"))?,
             figures: parse("figures.json", include_str!("../../resources/figures.json"))?,

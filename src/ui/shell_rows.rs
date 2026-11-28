@@ -38,8 +38,7 @@ pub fn rows(entry: &Entry, shell: &Shell, ctx: &Ctx) -> Vec<Row> {
             out.push(line(vec![Span::styled(text, style)]));
         }
         None if !entry.queued => {
-            let tl = &ctx.config.timeline;
-            let spin = tl.spinner[ctx.frame % tl.spinner.len().max(1)].clone();
+            let spin = ctx.config.timeline.spin(ctx.frame);
             out.push(line(vec![Span::styled(
                 format!("{spin} {}", ctx.config.text.shell.running),
                 theme::dim(),

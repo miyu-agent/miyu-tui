@@ -206,6 +206,14 @@ impl Timeline {
         rows(&mut self.preview_rows, preview_rows);
     }
 
+    /// 转圈转到第 `frame` 帧画哪个记号。帧是空表时交回空串、不越界：读主题时空表已经换成默认主题的帧
+    /// （`themed::timeline`），这里再兜一层（2026-11-28 审计第三批 MT-32）。
+    pub fn spin(&self, frame: usize) -> &str {
+        self.spinner
+            .get(frame % self.spinner.len().max(1))
+            .map_or("", String::as_str)
+    }
+
     /// 能配的那几样现在是什么：排版缓存的指纹带它，改了就重排。
     pub fn shape(&self) -> ([bool; 5], [usize; 2]) {
         (
