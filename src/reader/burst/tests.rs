@@ -171,3 +171,45 @@ fn a_bracketed_paste_passes_through_untouched() {
         vec![paste]
     );
 }
+
+#[test]
+fn a_long_run_without_a_return_is_one_paste() {
+    // 不括起来贴一段密钥（没有换行）：当一次粘贴，配置页、首次引导没进编辑的格上不再被当成挪动的键（LiteMiyu PA-1）。
+    let mut burst = Burst::default();
+    let key = "sk-or-v1-0a1b2c3d4e5f";
+    let out = feed_all(&mut burst, keys(key), Duration::ZERO);
+    assert_eq!(out, vec![Event::Paste(key.into())]);
+}
+
+#[test]
+fn a_long_run_then_a_return_is_a_paste_and_the_return_still_sends() {
+    let mut burst = Burst::default();
+    let out = feed_all(
+        &mut burst,
+        keys("帮我看看这段报错是怎么回事好不好呀\r"),
+        Duration::ZERO,
+    );
+    assert_eq!(
+        out,
+        vec![
+            Event::Paste("帮我看看这段报错是怎么回事好不好呀".into()),
+            press(KeyCode::Enter)
+        ]
+    );
+}
+
+#[test]
+fn a_held_key_repeating_fast_stays_keys() {
+    // 按住一个键连发：全是同一个字，照原样一个一个。
+    let mut burst = Burst::default();
+    let typed = keys(&"j".repeat(30));
+    assert_eq!(feed_all(&mut burst, typed.clone(), Duration::ZERO), typed);
+}
+
+#[test]
+fn a_run_just_under_the_long_mark_stays_keys() {
+    let mut burst = Burst::default();
+    let typed = keys("abcdefghijklmno");
+    assert_eq!(typed.len(), super::LONG - 1);
+    assert_eq!(feed_all(&mut burst, typed.clone(), Duration::ZERO), typed);
+}

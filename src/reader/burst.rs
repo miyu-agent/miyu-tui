@@ -6,8 +6,9 @@
 //! [`STREAM_GAP`] 以内就算一口气到的；停下来以后，攒了至少 [`LEAST`] 个、有回车而且回车后面还跟着字的，整串当一次粘贴
 //! 交回（回车是换行、不是发送），别的照原样一个一个交回。人打字两个键之间少有快过 8 毫秒的，回车更不会紧跟在字后面这么快，
 //! 正常打字认不成粘贴。一串不从回车开始（打头的回车是发送）；回车只在最后的（字打完紧跟一个回车：语音输入、自动输入的
-//! 工具这样发一句）照原样交回、回车照旧是发送，同 LiteMiyu 的 `unbracketed.rs`；没有回车的一串照原样交回，打得快的、
-//! 输入法一次上屏的字都和原来一样。每个写字的键最多晚 [`CHAR_GAP`] 交出去。
+//! 工具这样发一句）照原样交回、回车照旧是发送，同 LiteMiyu 的 `unbracketed.rs`；没有回车的一串不到 [`LONG`] 个字、或者
+//! 全是同一个字的照原样交回，打得快的、输入法一次上屏的几个字都和原来一样；够长的当一次粘贴（2026-11-28 lite2 转来，
+//! LiteMiyu PA-1）。每个写字的键最多晚 [`CHAR_GAP`] 交出去。
 //!
 //! 门槛照 Codex 的同一处（`codex-rs/tui/src/bottom_pane/paste_burst.rs`：相邻 8 毫秒、至少 3 个，Windows 上一串的间隔放宽
 //! 到 60 毫秒，「Windows 上见过更慢的粘贴」）。
@@ -26,6 +27,11 @@ pub const STREAM_GAP: Duration = Duration::from_millis(if cfg!(windows) { 60 } e
 
 /// 一串至少几个键才可能是粘贴。
 const LEAST: usize = 3;
+
+/// 没有换行的一串至少几个字、又不全是同一个字，才当粘贴（照 LiteMiyu PA-1 的 16）：贴一段密钥、网址、一句话，终端不括起来
+/// 的时候一个换行都没有，原来照原样一个一个交回，在配置页、首次引导没进编辑的格上被当成挪动的键、整段丢掉。按住一个键连发
+/// 的全是同一个字，不算。
+const LONG: usize = 16;
 
 /// 正在攒的一串。
 #[derive(Default)]
@@ -94,6 +100,17 @@ impl Burst {
         self.newline = false;
         if std::mem::take(&mut self.lines) && held.len() >= LEAST {
             return vec![Read::Event(Event::Paste(text))];
+        }
+        // 没有换行、或者只在最后有回车的一长串：字当一次粘贴，最后的回车照旧是回车键（一句话打完紧跟着发送，同上面）。
+        let body = text.trim_end_matches('\n');
+        let count = body.chars().count();
+        let first = body.chars().next();
+        if count >= LONG && body.chars().any(|c| Some(c) != first) {
+            let mut held = held;
+            let tail = held.split_off(count);
+            let mut out = vec![Read::Event(Event::Paste(body.to_string()))];
+            out.extend(tail.into_iter().map(Read::Event));
+            return out;
         }
         held.into_iter().map(Read::Event).collect()
     }
