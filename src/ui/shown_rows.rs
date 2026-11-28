@@ -76,9 +76,10 @@ fn heading(file: &Shown) -> &str {
     file.title.as_deref().unwrap_or(&file.name)
 }
 
-/// 照 `path` 读得到的位置；改过、没了的是 `None`（第 6 条，核心 SW-1，`shown_files.rs`）。
+/// 照 `path` 读得到的位置；改过、没了的、还不知道的是 `None`（第 6 条，核心 SW-1，`shown_files.rs`）。照后台问来记着的
+/// （2026-11-28 审计第一批第 7 条），画帧时不当场问文件系统。
 fn local(file: &Shown) -> Option<std::path::PathBuf> {
-    match crate::shown_files::find(file) {
+    match crate::shown_files::seen(file)? {
         crate::shown_files::Found::Here(path) => Some(path),
         _ => None,
     }
@@ -144,9 +145,11 @@ fn card(file: &Shown, unopened: Option<&str>, replaced: bool, ctx: &Ctx) -> Vec<
         None => {
             // 后来又展示过的：最后一行写「已更新」，点它开的是最新那一版（第 5 条）；文件改过、没了的写「文件已更改」「文件已不存在」
             // （核心 SW-1，黄字）。
-            let (last, style) = match crate::shown_files::find(file) {
-                crate::shown_files::Found::Changed if !replaced => (&words.changed, theme::warn()),
-                crate::shown_files::Found::Gone if !replaced => (&words.gone, theme::warn()),
+            let (last, style) = match crate::shown_files::seen(file) {
+                Some(crate::shown_files::Found::Changed) if !replaced => {
+                    (&words.changed, theme::warn())
+                }
+                Some(crate::shown_files::Found::Gone) if !replaced => (&words.gone, theme::warn()),
                 _ if replaced => (&words.updated, theme::dim()),
                 _ => (&words.open, theme::dim()),
             };
@@ -202,7 +205,8 @@ pub fn size(bytes: u64) -> String {
     }
 }
 
-/// 文本类（HTML、Markdown、代码、文本）有几行：读回来以后数，没回来的、别的种类是 `None`。大过 5 MB 的不数。
+/// 文本类（HTML、Markdown、代码、文本）有几行：读回来以后数，没回来的、别的种类是 `None`。大过 5 MB 的不数。在后台读、
+/// 数（2026-11-28 审计第一批第 7 条：原来画这一条时整个读进来，鼠标每进出卡片一次重读一遍），还没数好的不写。
 fn lines(file: &Shown) -> Option<usize> {
     let texty = matches!(
         file.media_type.as_str(),
@@ -212,13 +216,7 @@ fn lines(file: &Shown) -> Option<usize> {
         return None;
     }
     let path = local(file)?;
-    let text = std::fs::read(path).ok()?;
-    let n = text.iter().filter(|&&b| b == b'\n').count();
-    Some(if text.last().is_some_and(|&b| b != b'\n') {
-        n + 1
-    } else {
-        n
-    })
+    crate::probe::lines(&path)?
 }
 
 #[cfg(test)]

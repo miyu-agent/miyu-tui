@@ -2,7 +2,7 @@
 //! 照 `shown.path` 直接读、直接开；读之前核对大小和修改时间，和展示时记的不一样写「文件已更改」，没了写「文件已不存在」（同核心
 //! `session.shown` 的 `file_changed`、`file_gone`）。
 
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::time::{Duration, SystemTime};
 
 use crate::core::Shown;
@@ -27,16 +27,26 @@ pub enum Found {
 /// 修改时间差在这么多以内算没变：文件系统记的精度不一（有的只到秒）。
 const SLACK: Duration = Duration::from_secs(1);
 
-/// 看一眼展示的文件：照 `path` 取大小、修改时间，和展示时记的比。核心没给修改时间的只比大小。
+/// 看一眼展示的文件：照 `path` 取大小、修改时间，和展示时记的比。核心没给修改时间的只比大小。当场问文件系统，会卡在挂死的
+/// 盘上：画帧用 [`seen`]。
 pub fn find(file: &Shown) -> Found {
-    let path = PathBuf::from(&file.path);
-    let Ok(meta) = std::fs::metadata(&path) else {
+    judge(file, crate::probe::Meta::read(Path::new(&file.path)))
+}
+
+/// 画帧时看展示的文件：照后台问来记着的（`probe.rs`，2026-11-28 审计第一批第 7 条），还不知道的是 `None`。
+pub fn seen(file: &Shown) -> Option<Found> {
+    crate::probe::meta(Path::new(&file.path)).map(|meta| judge(file, meta))
+}
+
+/// 照取到的大小、修改时间（取不到的是 `None`）和展示时记的比。
+fn judge(file: &Shown, meta: Option<crate::probe::Meta>) -> Found {
+    let Some(meta) = meta else {
         return Found::Gone;
     };
-    if !meta.is_file() {
+    if !meta.is_file {
         return Found::Gone;
     }
-    if meta.len() != file.size {
+    if meta.len != file.size {
         return Found::Changed;
     }
     let shown: Option<SystemTime> = file
@@ -44,7 +54,7 @@ pub fn find(file: &Shown) -> Found {
         .as_deref()
         .and_then(|m| m.parse::<jiff::Timestamp>().ok())
         .map(SystemTime::from);
-    let moved = match (shown, meta.modified().ok()) {
+    let moved = match (shown, meta.modified) {
         (Some(shown), Some(now)) => {
             let gap = now.duration_since(shown).unwrap_or_else(|e| e.duration());
             gap > SLACK
@@ -54,7 +64,7 @@ pub fn find(file: &Shown) -> Found {
     if moved {
         Found::Changed
     } else {
-        Found::Here(path)
+        Found::Here(PathBuf::from(&file.path))
     }
 }
 

@@ -28,6 +28,8 @@ impl Transcript {
 
     /// 跑完了：结果挂到那句话下面。
     pub(super) fn shell_ran(&mut self, ran: ShellRan) {
+        // 命令可能改了文件：画帧记着的文件在不在、改没改都再问一遍（审计第一批第 7 条，`probe.rs`）。
+        crate::probe::refresh();
         if let Some(entry) = self
             .entries
             .iter_mut()
