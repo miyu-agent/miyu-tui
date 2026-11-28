@@ -32,7 +32,8 @@ fn stacked_huge_layers_alone() {
     assert!(draw(&svg, &[], CELL, 80, 200).is_err());
 }
 
-#[cfg(unix)]
+// 只在 Linux 上跑：macOS 不让改地址空间上限（`ulimit -v` 报 `cannot modify limit: Invalid argument`），不套上限的话原来那样会真去申请几 TB。
+#[cfg(target_os = "linux")]
 #[test]
 fn a_canvas_too_big_to_allocate_is_refused_before_drawing() {
     // 子进程套 1.5 GiB 的地址空间上限，原来申请失败当场 abort（`memory allocation of 4000000000000 bytes failed`）。
