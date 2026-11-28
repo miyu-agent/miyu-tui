@@ -58,6 +58,10 @@ pub fn draw(
 }
 
 fn png(list: &ratex_types::display_item::DisplayList, em: f32) -> Result<RgbaImage, String> {
+    // RaTeX 照这个字号建多大的画布（同 `ratex-render` 的 `render_to_png`）：大得画不了的先挡住。`\rule{100000em}{100000em}`
+    // 照自然大小要 16 TB，排版、缩放都不夹尺寸（2026-11-28 审计第三批 MT-36）。
+    let side = |ems: f64| f64::from((ems as f32 * em + 2.0 * PADDING).ceil());
+    cells::affordable(side(list.width) * side(list.height + list.depth))?;
     let options = RenderOptions {
         font_size: em,
         padding: PADDING,
@@ -166,5 +170,35 @@ mod tests {
         ] {
             assert!(draw(&tex, (192, 202, 245), 1.0, CELL, 80, 200).is_err());
         }
+    }
+
+    /// 下面那条的子进程那一半：大尺寸的 `\rule` 不排，照「画不出来」交回错误。
+    #[test]
+    #[ignore = "只由 a_huge_rule_is_refused_before_its_canvas_is_allocated 套着内存上限在子进程里跑"]
+    fn huge_rules_alone() {
+        for tex in [
+            r"\rule{100000em}{100000em}",
+            r"\text{一条横线}\rule{3000em}{3000em}",
+        ] {
+            assert!(
+                draw(tex, (192, 202, 245), 1.0, CELL, 80, 200).is_err(),
+                "{tex}"
+            );
+        }
+        assert!(draw(r"\rule{20em}{1em}", (0, 0, 0), 1.0, CELL, 80, 200).is_ok());
+    }
+
+    #[cfg(unix)]
+    #[test]
+    fn a_huge_rule_is_refused_before_its_canvas_is_allocated() {
+        // 2026-11-28 审计第三批 MT-36：回答里一条 `$$\rule{100000em}{100000em}$$`，原来照自然大小（2,000,000×2,000,000 像素、
+        // 16 TB）申请画布，申请失败是 abort（catch_unwind 接不住，钩子不跑）。子进程套 1.5 GiB 的地址空间上限：3000em 那条
+        // （14 GB）也申请不下来。
+        let out = crate::figures::alone("figures::math::tests::huge_rules_alone", 3 * 512 * 1024);
+        assert!(
+            out.status.success(),
+            "排一条大尺寸的公式不该让进程结束：{}",
+            crate::figures::ended(&out)
+        );
     }
 }

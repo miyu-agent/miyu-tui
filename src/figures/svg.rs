@@ -3,6 +3,10 @@
 //!
 //! 回答里写的 `<svg>` 不引用外面的东西：`<image>` 只画 `data:` 开头内嵌的 SVG，本机文件、网址都不读；
 //! 位图不画（没开 resvg 的位图解码）。
+//!
+//! 要的画布太大的画以前挡住（`budget.rs`，2026-11-28 审计第三批 MT-36）：申请不下来是 abort、接不住，只能在进去以前挡。
+
+mod budget;
 
 use std::sync::{Arc, OnceLock};
 
@@ -16,7 +20,7 @@ use super::cells::{self, Cell, Fit};
 ///
 /// # Errors
 ///
-/// SVG 读不懂、尺寸是 0 时返回原因。
+/// SVG 读不懂、要的画布太大、尺寸是 0 时返回原因。
 pub fn draw(
     source: &str,
     fonts: &[String],
@@ -28,7 +32,7 @@ pub fn draw(
 }
 
 /// 读 SVG：不读外面的东西（`<image>` 只认 `data:` 内嵌的 SVG），`fonts` 是中文字体。回答里写的 `<svg>`、本机的
-/// `.svg` 文件都照它读。
+/// `.svg` 文件、mermaid 图都照它读。
 ///
 /// # Errors
 ///
@@ -51,7 +55,7 @@ pub fn tree(source: &str, fonts: &[String]) -> Result<usvg::Tree, String> {
 ///
 /// # Errors
 ///
-/// 尺寸是 0、像素数对不上时返回原因。
+/// 要的画布太大（[`cells::MAX_PIXELS`]）、申请不下来，尺寸是 0、像素数对不上时返回原因。
 pub fn raster(
     tree: &usvg::Tree,
     cell: Cell,
@@ -72,7 +76,7 @@ pub fn raster(
 ///
 /// # Errors
 ///
-/// 尺寸是 0、像素数对不上时返回原因。
+/// 要的画布太大（[`cells::MAX_PIXELS`]）、申请不下来，尺寸是 0、像素数对不上时返回原因。
 pub fn raster_at(
     tree: &usvg::Tree,
     (width, height): (f32, f32),
@@ -83,22 +87,39 @@ pub fn raster_at(
     let natural = tree.size();
     let fit = cells::fit(width, height, cell, max_cols, max_rows);
     let (w, h) = fit.pixels(cell);
-    let mut pixmap = tiny_skia::Pixmap::new(w, h).ok_or("图的尺寸是 0")?;
     let scale = tiny_skia::Transform::from_scale(
         fit.scale * width / natural.width().max(f32::EPSILON),
         fit.scale * height / natural.height().max(f32::EPSILON),
     );
+    // 这张画布、交回去的那一份，加上 resvg 画的时候另外占着的（滤镜区域、图案、隔开画的层）。
+    let size = (f64::from(w), f64::from(h));
+    cells::affordable(2.0 * size.0 * size.1 + budget::peak(tree, scale, size))?;
+    let mut pixmap = tiny_skia::Pixmap::from_vec(
+        bytes(w, h)?,
+        tiny_skia::IntSize::from_wh(w, h).ok_or("图的尺寸是 0")?,
+    )
+    .ok_or("像素数对不上")?;
     resvg::render(tree, scale, &mut pixmap.as_mut());
-    let rgba: Vec<u8> = pixmap
-        .pixels()
-        .iter()
-        .flat_map(|p| {
-            let c = p.demultiply();
-            [c.red(), c.green(), c.blue(), c.alpha()]
-        })
-        .collect();
+    let mut rgba = bytes(w, h)?;
+    for (out, p) in rgba.chunks_exact_mut(4).zip(pixmap.pixels()) {
+        let c = p.demultiply();
+        out.copy_from_slice(&[c.red(), c.green(), c.blue(), c.alpha()]);
+    }
     let image = RgbaImage::from_raw(w, h, rgba).ok_or("像素数对不上")?;
     Ok((image, fit))
+}
+
+/// `w` × `h` 像素（一像素 4 字节）的一块全 0 的内存，申请不下来交回错误、不 abort。
+fn bytes(w: u32, h: u32) -> Result<Vec<u8>, String> {
+    let len = u64::from(w)
+        .checked_mul(u64::from(h))
+        .and_then(|n| n.checked_mul(4))
+        .and_then(|n| usize::try_from(n).ok())
+        .ok_or("图太大")?;
+    let mut data = Vec::new();
+    data.try_reserve_exact(len).map_err(|e| e.to_string())?;
+    data.resize(len, 0);
+    Ok(data)
 }
 
 /// 系统字体库，每个进程只扫一遍（字体多的机器上冷启动要一秒多，放在后台线程里第一次用时扫）。

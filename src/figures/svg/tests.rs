@@ -82,3 +82,5 @@ fn only_inline_svg_images_are_read() {
     std::fs::remove_file(&path).unwrap_or_default();
     std::fs::remove_file(&file).unwrap_or_default();
 }
+
+mod canvas;
