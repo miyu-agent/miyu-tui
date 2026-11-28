@@ -18,6 +18,8 @@ pub struct Detail {
     pub features: Tree,
     /// 能不能删（核心 P-3 补）：`delete` 自己建的，`restore` 改过的出厂的，`None` 没改过的出厂的。
     pub remove: Option<String>,
+    /// 不可修改（核心 `fixed`，2026-11-28 项目主人定：全部功能、无功能）：窗里只能看。
+    pub fixed: bool,
 }
 
 /// 读 `preset.get` 的回应。
@@ -29,6 +31,7 @@ pub fn detail(got: &Value) -> Detail {
         summary: text(&got["summary"]),
         features: features::read(got),
         remove: text(&got["remove"]),
+        fixed: got["fixed"].as_bool().unwrap_or(false),
     }
 }
 

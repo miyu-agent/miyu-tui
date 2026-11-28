@@ -1468,6 +1468,8 @@
         }
       },
       "preset_edit": {
+        "fixed": "出厂预设，不可修改",
+        "fixed_hints": [["↑/↓", "选择"], ["←/→", "换列"], ["Esc", "关闭"]],
         "deleted": "已删除",
         "restored": "已恢复为出厂设置",
         "remove": {
