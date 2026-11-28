@@ -126,3 +126,20 @@ fn loading_does_not_eat_the_callers_stack() {
     let config = reading.join().unwrap().unwrap();
     assert_eq!(config.language.code(), "zh");
 }
+
+#[test]
+fn a_theme_with_no_spinner_frames_keeps_the_default_frames() {
+    // 2026-11-28 审计第三批 MT-32：主题包把 `timeline.spinner` 写成空表（想不要转圈），换上它（`retheme`）、下次起来照记下的
+    // 整份读（`themed::timeline`），都照默认主题的帧转；原来照收空表，画转圈的三处越界 panic。
+    let builtin = Config::builtin().unwrap().timeline.spinner;
+    assert!(!builtin.is_empty());
+    let whole = crate::sheet::merged(&serde_json::json!({"timeline": {"spinner": []}}));
+    let mut config = Config::builtin().unwrap();
+    config.retheme(&whole).unwrap();
+    assert_eq!(config.timeline.spinner, builtin, "换上这个主题");
+    assert_eq!(
+        super::themed::timeline(&whole).unwrap().spinner,
+        builtin,
+        "起来时照记下的主题读"
+    );
+}

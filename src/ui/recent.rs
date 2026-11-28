@@ -117,7 +117,6 @@ fn name(info: &SessionInfo) -> Option<&str> {
 /// 行首的记号，照这个先后取一个：等人的黄色 `?`，在跑的转圈，做完了还没看的强调色圆点，当前这个强调色箭头，别的空着。
 /// 会话列表也照这一套（2026-11-02 项目主人）。
 pub(super) fn mark(row: &Status, frame: usize, config: &Config) -> (String, Style) {
-    let spinner = &config.timeline.spinner;
     let lead = if row.current {
         theme::accent()
     } else {
@@ -126,7 +125,7 @@ pub(super) fn mark(row: &Status, frame: usize, config: &Config) -> (String, Styl
     if row.waiting {
         ("?".to_string(), theme::warn())
     } else if row.busy {
-        (spinner[frame % spinner.len().max(1)].clone(), lead)
+        (config.timeline.spin(frame).to_string(), lead)
     } else if row.done {
         (config.layout.side_done_mark.clone(), theme::accent())
     } else if row.current {
