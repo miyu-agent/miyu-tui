@@ -93,6 +93,14 @@ fn a_shown_file_is_not_looked_at_on_the_drawing_thread() {
     assert_eq!(fs_calls(), before, "问回来以后照记着的画");
 }
 
+/// 能点的路径有几个：照打开的地址数，长路径折成两行的算一个（macOS 的临时目录很长）。
+fn linked<'a>(rows: impl Iterator<Item = &'a crate::ui::rows::Row>) -> usize {
+    let urls: std::collections::HashSet<&str> = rows
+        .flat_map(|r| r.links().iter().map(|(_, _, url)| url.as_str()))
+        .collect();
+    urls.len()
+}
+
 fn texts_of(rows: &[crate::ui::rows::Row]) -> Vec<String> {
     rows.iter().map(|r| r.line.to_string()).collect()
 }
@@ -133,7 +141,7 @@ fn paths_in_live_step_titles_and_replies_link_only_once_known() {
     t.note(Kind::Reply, format!("改好了：`{}`", paths[3]));
     let ctx = f.ctx();
     let cache = RefCell::new(RowCache::default());
-    let links = |rows: &super::super::Rows| rows.present().map(|r| r.links().len()).sum::<usize>();
+    let links = |rows: &super::super::Rows| linked(rows.present());
     let before = fs_calls();
     let rows = build(&t.entries, &ctx, &cache, Plan::all());
     build(&t.entries, &ctx, &cache, Plan::all());
@@ -157,6 +165,6 @@ fn without_a_main_loop_paths_are_looked_at_on_the_spot() {
     let ctx = f.ctx();
     let before = fs_calls();
     let rows = fresh_rows(&t.entries, &ctx);
-    assert_eq!(rows.iter().map(|r| r.links().len()).sum::<usize>(), 1);
+    assert_eq!(linked(rows.iter()), 1);
     assert!(fs_calls() > before, "当场问的");
 }
