@@ -3,7 +3,7 @@
 
 use super::Transcript;
 use super::steps::{StepKind, ToolState};
-use crate::core::Push;
+use crate::core::{Push, ToolStatus};
 
 impl Transcript {
     /// 一件工具的结果：停表，写状态、字、结果那一句；进度去掉。
@@ -41,6 +41,11 @@ impl Transcript {
                 *state = ToolState::Done(status);
                 *output = text;
                 *said = result_said;
+            }
+            // 改文件成了：这一刻把加减几行记在这一步上（审计第一批第 5 条），侧边栏每帧照记下的数，不再每帧比差异。
+            let done = matches!(status, ToolStatus::Ok | ToolStatus::Other);
+            if done && step.arg("file_path").is_some_and(|p| !p.is_empty()) {
+                step.changed_lines();
             }
         }
     }

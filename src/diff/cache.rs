@@ -36,6 +36,8 @@ pub(super) fn get_or(key: u64, make: impl FnOnce() -> Option<Diff>) -> Option<Rc
     {
         return hit;
     }
+    #[cfg(test)]
+    super::test_support::count_compare();
     let made = make().map(Rc::new);
     SEEN.with_borrow_mut(|seen| {
         seen.push_front((key, made.clone()));

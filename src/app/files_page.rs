@@ -36,6 +36,17 @@ pub struct FilesPage {
     flying: HashMap<u64, String>,
     /// 下一个请求编号用第几个。
     sent: u64,
+    /// 选中那个文件照参数比的差异：每帧画都要，记着（2026-11-28 审计第一批第 5 条）。
+    pub drawn: Option<Drawn>,
+}
+
+/// 照参数比过的、选中那个文件每一步的差异。
+#[derive(Debug)]
+pub struct Drawn {
+    /// 哪个文件、改它的几步的调用编号：对不上（换了文件、又改了一步、撤销了一轮）的重比。
+    pub key: (String, Vec<Option<String>>),
+    /// 每一步的差异，照先后；比不出的是 `None`。
+    pub diffs: Vec<Option<Rc<Diff>>>,
 }
 
 impl App {

@@ -2,6 +2,7 @@
 //!
 //! 一段在进行时展开，说话了、这一轮结束了就收成一行（「说话就收起」）；人点过的照人的意思。
 
+use std::cell::OnceCell;
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
@@ -98,6 +99,8 @@ pub struct Step {
     pub progress: Option<String>,
     /// 供应商侧工具（模型在供应商那边自己跑的，事件里的 `hosted_tool`）：谁跑的，供应商编号。核心执行的是 `None`。
     pub hosted: Option<String>,
+    /// 照参数比出来加了几行、删了几行（[`Step::changed_lines`]）；还没数过的是空的。
+    pub(super) changed_lines: OnceCell<Option<(usize, usize)>>,
 }
 
 /// 一步的种类。
@@ -194,6 +197,7 @@ impl Step {
             detail: None,
             progress: None,
             hosted: None,
+            changed_lines: OnceCell::new(),
         }
     }
 
@@ -203,6 +207,18 @@ impl Step {
             started: at,
             ..Self::new(kind)
         }
+    }
+
+    /// 照参数比出来加了几行、删了几行；参数不是编辑、写入那样的是 `None`（2026-11-28 审计第一批第 5 条）。只比一次、记在这
+    /// 一步上：编辑、写入成了的，工具结果到的那一刻就记下（`results.rs`），侧边栏、「文件修改」那一页每帧照记下的数，不再每帧
+    /// 把全会话的差异重比一遍（差异缓存只留 32 份，改过 32 步以后每帧全不命中）。参数收全了才不再变，有了结果以后才问它。
+    pub fn changed_lines(&self) -> Option<(usize, usize)> {
+        *self.changed_lines.get_or_init(|| match &self.kind {
+            StepKind::Tool { parsed, .. } => {
+                crate::diff::from_args(parsed).map(|d| (d.added, d.removed))
+            }
+            StepKind::Thought { .. } | StepKind::Report { .. } => None,
+        })
     }
 
     /// 在 `now` 停表。停过的不再动。
