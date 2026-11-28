@@ -207,6 +207,10 @@ pub(super) fn preset(
     };
     // 存不进去的原话写在窗里（读成了详情以后 `error` 只管这个）。
     lines.error = view.error.clone();
+    // 不可修改的（核心 `fixed`）：按键提示只留看、换列、关。
+    if detail.fixed {
+        lines.hints = words.preset_edit.fixed_hints.clone();
+    }
     let fields = fields(detail, two);
     let at = fields.get(view.cursor).copied();
     // 名字、描述两行，名字那一栏对齐（描述 2026-10-23 加，没写的空着）。正在改的那一行写编辑器里的字、光标停在里面。
@@ -245,6 +249,13 @@ pub(super) fn preset(
             focused: at == Some(field) || editing.is_some(),
             hit: None,
         });
+    }
+    // 不可修改的：描述下面暗色写一行（2026-11-28 项目主人定）。
+    if detail.fixed {
+        lines.plain(Line::styled(
+            format!("  {}", words.preset_edit.fixed),
+            theme::dim(),
+        ));
     }
     // 功能树（核心设计 52）：光标那一格自己画（竖条、铺底色），窗只照它滚。
     lines.plain(Line::default());

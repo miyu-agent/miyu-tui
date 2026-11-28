@@ -1468,6 +1468,8 @@
         }
       },
       "preset_edit": {
+        "fixed": "Built-in preset; it can't be changed",
+        "fixed_hints": [["↑/↓", "select"], ["←/→", "column"], ["Esc", "close"]],
         "deleted": "Deleted",
         "restored": "Restored to the shipped one",
         "remove": {
