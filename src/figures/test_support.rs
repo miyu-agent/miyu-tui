@@ -33,7 +33,8 @@ pub fn finish(figures: &mut Figures, jobs: &Receiver<Job>, px: u32, rows: u16) {
     }
 }
 
-/// 在子进程里只跑这个测试程序里的一条（`#[ignore]` 的那条），`limit_kib` 不是 0 时套 `ulimit -v`（KiB）：那一条 abort、
+/// 在子进程里只跑这个测试程序里的一条（`#[ignore]` 的那条），`limit_kib` 不是 0 时套 `ulimit -v`（KiB，只有 Linux 认，macOS
+/// 报 `Invalid argument`，套上限的几条只在 Linux 上跑）：那一条 abort、
 /// 栈溢出时只带走子进程，同一个测试程序里别的测试照跑（2026-11-28 审计第三批 MT-36、MT-43，照审计会话写的红测试）。
 /// `RUST_MIN_STACK` 去掉：线程照默认的 2 MiB 栈，同出图线程原来那样。
 #[cfg(unix)]

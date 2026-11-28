@@ -188,7 +188,8 @@ mod tests {
         assert!(draw(r"\rule{20em}{1em}", (0, 0, 0), 1.0, CELL, 80, 200).is_ok());
     }
 
-    #[cfg(unix)]
+    // 只在 Linux 上跑：macOS 不让改地址空间上限（`ulimit -v` 报 `cannot modify limit: Invalid argument`），不套上限的话原来那样会真去申请几 TB。
+    #[cfg(target_os = "linux")]
     #[test]
     fn a_huge_rule_is_refused_before_its_canvas_is_allocated() {
         // 2026-11-28 审计第三批 MT-36：回答里一条 `$$\rule{100000em}{100000em}$$`，原来照自然大小（2,000,000×2,000,000 像素、
