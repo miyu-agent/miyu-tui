@@ -9,10 +9,14 @@ use std::time::{Duration, Instant};
 use miyu_session::testkit::{Play, Script};
 use support::{Home, Tui};
 
-/// 出厂预设「全部功能」在你那一层的文件（改出厂的就是建同名覆盖）。
+/// 出厂预设「常规开发」在你那一层的文件（改出厂的就是建同名覆盖）。全部功能、无功能不能改（核心 FP-1，2026-11-28 项目主人），
+/// 这里的会话照常规开发开。
 fn file(home: &Home) -> PathBuf {
-    home.data().presets().join("full.toml")
+    home.data().presets().join("dev.toml")
 }
+
+/// 会话照哪个预设开（测具默认的全部功能改不了）。
+const IN_USE: (&str, &str) = ("MIYU_TUI_PRESET", "dev");
 
 /// 文件里的字；没有的是空的。
 fn text(home: &Home) -> String {
@@ -32,9 +36,9 @@ fn until(tui: &mut Tui, what: &str, check: impl Fn(&Tui) -> bool) {
     }
 }
 
-/// 开了一个会话（预设照测具默认的全部功能），说过一句。
+/// 开了一个会话（预设照常规开发），说过一句。
 fn talked(home: &Home) -> Tui {
-    let mut tui = home.tui("zh_CN.UTF-8");
+    let mut tui = home.tui_args_with("zh_CN.UTF-8", &[], &[IN_USE]);
     tui.wait_for("开放权限");
     tui.say("在吗");
     tui.wait_for("好。");
@@ -53,7 +57,7 @@ fn long_talked(home: &Home) -> Tui {
 
 /// 预设的详情窗里切掉第一项功能，等它写进文件，`Esc` 关窗。
 fn toggle_and_close(tui: &mut Tui, home: &Home) {
-    tui.wait_for("功能");
+    tui.wait_for("名称  常规开发");
     let before = text(home);
     // 名称、描述（2026-10-23 加）下面才是功能。
     tui.key(b"j");
@@ -87,16 +91,16 @@ fn editing_the_preset_in_use_from_the_box_asks_to_compact() {
     tui.key(b"\x1b");
     // 预设框按 `e`：直接开详情窗，提示行写着「e 编辑」。
     tui.say("/preset");
-    tui.wait_for_all(&["e 编辑", "全部功能"]);
-    assert!(tui.shows("● 全部功能"), "{}", tui.lines().join("\n"));
+    tui.wait_for_all(&["e 编辑", "常规开发"]);
+    assert!(tui.shows("● 常规开发"), "{}", tui.lines().join("\n"));
     tui.key(b"e");
     toggle_and_close(&mut tui, &home);
-    // 改的是正在用的：先问；「否」回框，光标还在全部功能上。
+    // 改的是正在用的：先问；「否」回框，光标还在常规开发上。
     tui.wait_for("当前使用的预设发生变化");
     tui.key(b"j");
     tui.key(b"\r");
-    tui.wait_for_all(&["请选择预设", "全部功能"]);
-    assert!(tui.shows("● 全部功能"), "{}", tui.lines().join("\n"));
+    tui.wait_for_all(&["请选择预设", "常规开发"]);
+    assert!(tui.shows("● 常规开发"), "{}", tui.lines().join("\n"));
     // 再改一次、答「是」：框关上，做一次前台压缩。
     tui.key(b"e");
     toggle_and_close(&mut tui, &home);
@@ -134,7 +138,7 @@ fn closing_the_detail_without_saving_goes_straight_back_to_the_box() {
     tui.say("/preset");
     tui.wait_for("e 编辑");
     tui.key(b"e");
-    tui.wait_for("功能");
+    tui.wait_for("名称  常规开发");
     tui.key(b"\x1b");
     tui.wait_for("请选择预设");
     assert!(!tui.shows("当前使用的预设发生变化"), "没改不问");
@@ -150,9 +154,8 @@ fn saving_the_preset_in_use_from_config_does_not_ask() {
     tui.wait_for("决定开关哪些功能");
     tui.open_menu("预设");
     tui.wait_for("全部功能");
-    tui.key(b"j");
-    tui.key(b"\r");
-    tui.wait_for("名称  全部功能");
+    tui.open_menu("常规开发");
+    tui.wait_for("名称  常规开发");
     tui.key(b"j");
     tui.key(b"j");
     tui.key(b" ");

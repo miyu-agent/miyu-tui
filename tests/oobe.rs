@@ -402,8 +402,9 @@ fn the_first_session_after_the_guide_uses_what_it_just_chose_without_asking() {
     through_theme(&mut tui);
     through_profile(&mut tui);
     tui.wait_for("全部功能");
-    // 选常规开发（不是出厂的默认）。
-    tui.key(b"\x1b[A");
+    // 选常规开发（不是出厂的默认）：全部功能、无功能排最前面（核心 FP-1），常规开发在全部功能下面第二个。
+    tui.key(b"\x1b[B");
+    tui.key(b"\x1b[B");
     tui.key(b"\r");
     through_semantic(&mut tui);
     tui.wait_for("按 Enter 开始对话");
