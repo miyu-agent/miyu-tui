@@ -4,7 +4,7 @@
 use std::sync::Arc;
 use std::sync::atomic::{AtomicUsize, Ordering};
 
-use super::{MOST_FLYING, exists, fs_calls, lines, revision, run_in_background, settle};
+use super::{exists, fs_calls, lines, revision, run_in_background, settle};
 
 /// 在临时目录里写一个两行的文件，交回路径。
 fn scratch(name: &str) -> std::path::PathBuf {
@@ -49,7 +49,8 @@ fn with_a_wake_the_first_answer_comes_back_later_and_wakes_once() {
     assert_eq!(fs_calls(), before.0, "这个线程上一次都没问文件系统");
 }
 
-/// 在后台问着的有几个。
+/// 在后台问着的有几个（只有命名管道那一条用，Windows 上不编）。
+#[cfg(unix)]
 fn flying() -> usize {
     super::BOOK.with_borrow(|book| book.as_ref().map_or(0, |b| b.flying))
 }
@@ -62,7 +63,7 @@ fn a_hung_path_does_not_hang_the_drawing_thread() {
     background();
     let dir = std::env::temp_dir().join(format!("miyu-tui-probe-hung-{}", std::process::id()));
     std::fs::create_dir_all(&dir).unwrap();
-    let pipes: Vec<_> = (0..2 * MOST_FLYING)
+    let pipes: Vec<_> = (0..2 * super::MOST_FLYING)
         .map(|n| {
             let pipe = dir.join(format!("{n}.fifo"));
             let made = std::process::Command::new("mkfifo").arg(&pipe).status();
@@ -72,14 +73,14 @@ fn a_hung_path_does_not_hang_the_drawing_thread() {
         .collect();
     for pipe in &pipes {
         assert_eq!(lines(pipe), None, "还不知道，不等它");
-        assert!(flying() <= MOST_FLYING);
+        assert!(flying() <= super::MOST_FLYING);
     }
-    assert_eq!(flying(), MOST_FLYING, "挂着的占满了");
+    assert_eq!(flying(), super::MOST_FLYING, "挂着的占满了");
     let file = scratch("排不上.txt");
     assert_eq!(exists(&file), None, "满了，先不问");
-    assert_eq!(flying(), MOST_FLYING);
+    assert_eq!(flying(), super::MOST_FLYING);
     // 挂着的那几个等到了（写的一端开了又关）：问回来，别的接着能问。
-    for pipe in &pipes[..MOST_FLYING] {
+    for pipe in &pipes[..super::MOST_FLYING] {
         drop(std::fs::OpenOptions::new().write(true).open(pipe).unwrap());
     }
     settle();
