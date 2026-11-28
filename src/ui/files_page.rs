@@ -8,7 +8,7 @@ use ratatui::style::Modifier;
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
 
-use crate::app::{FilesPage, Seen};
+use crate::app::{Drawn, FilesPage, Seen};
 use crate::changes::Changed;
 use crate::theme;
 
@@ -137,8 +137,25 @@ fn draw_list(
     out.rows = rows;
 }
 
-/// 左边的差异：头一行路径（加粗）和 `+a -r`，空一行，再是每一步的差异，两步之间一道暗色细线。
-fn diff_lines(file: &Changed, page: &FilesPage, width: u16, seen: &Seen) -> Vec<Line<'static>> {
+/// 左边的差异：头一行路径（加粗）和 `+a -r`，空一行，再是每一步的差异，两步之间一道暗色细线。照参数比的差异记在这一页上
+/// （[`Drawn`]），每帧不重比（2026-11-28 审计第一批第 5 条：一个文件改过 32 步以上，差异缓存每帧全不命中）。
+fn diff_lines(file: &Changed, page: &mut FilesPage, width: u16, seen: &Seen) -> Vec<Line<'static>> {
+    let key = (
+        file.path.clone(),
+        file.changes
+            .iter()
+            .map(|c| c.call.clone())
+            .collect::<Vec<_>>(),
+    );
+    if page.drawn.as_ref().is_none_or(|d| d.key != key) {
+        let diffs = file
+            .changes
+            .iter()
+            .map(|c| crate::diff::from_args(c.args))
+            .collect();
+        page.drawn = Some(Drawn { key, diffs });
+    }
+    let drawn = page.drawn.as_ref().map_or(&[][..], |d| d.diffs.as_slice());
     let path = crate::local::home_short(&file.path);
     let mut out = vec![
         Line::from(vec![
@@ -157,7 +174,10 @@ fn diff_lines(file: &Changed, page: &FilesPage, width: u16, seen: &Seen) -> Vec<
             .call
             .as_ref()
             .and_then(|c| page.details.get(c))
-            .unwrap_or(&change.diff);
+            .or_else(|| drawn.get(i).and_then(Option::as_ref));
+        let Some(diff) = diff else {
+            continue;
+        };
         out.extend(
             super::diff_rows::lines(diff, width, tab)
                 .into_iter()

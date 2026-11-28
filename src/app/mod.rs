@@ -30,7 +30,7 @@ mod goal_box;
 mod jobs;
 mod jump;
 mod widget_page;
-pub use files_page::FilesPage;
+pub use files_page::{Drawn, FilesPage};
 mod widgets;
 
 pub use avatars::{Avatar, Place};

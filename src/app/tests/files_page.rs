@@ -154,3 +154,35 @@ fn the_sidebar_lists_changed_files_and_a_session_without_changes_says_so() {
         Some(words.none)
     );
 }
+
+#[test]
+fn the_page_does_not_compare_a_file_changed_many_times_again_each_frame() {
+    // 2026-11-28 审计第一批第 5 条：这一页每帧画选中那个文件每一步的差异；一个文件改过 32 步以上，差异缓存（32 份、先进先出）
+    // 每帧全不命中，原来每帧都照参数重比一遍。
+    let (mut app, _sent) = crate::app::test_support::app();
+    app.boxes.welcome_known = true;
+    app.boxes.personas_known = true;
+    app.talk.transcript.session = Some("s1".into());
+    let mut e = Entry::new(1, Kind::Steps, String::new());
+    let mut s = Segment::new();
+    s.steps = (0..40)
+        .map(|i| {
+            edit(
+                "/w/常改.rs",
+                &format!("c{i}"),
+                &format!("旧{i}\n"),
+                &format!("新{i}\n"),
+            )
+        })
+        .collect();
+    s.finished = true;
+    e.segment = Some(s);
+    app.talk.transcript.entries.push(e);
+    app.submit(Draft::plain("/files"));
+    assert!(screen(&mut app, 140).contains("+ 新0"));
+    let drawn = crate::diff::compared();
+    let text = screen(&mut app, 140);
+    assert!(text.contains("+40 -40"), "{text}");
+    let again = crate::diff::compared() - drawn;
+    assert_eq!(again, 0, "第二帧什么都没变，却又比了 {again} 次");
+}

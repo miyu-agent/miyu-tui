@@ -4,7 +4,12 @@
 //! 按行比，不知道在文件的第几行，不带行号。完整的差异等核心经协议交出来（蓝图「还没有的」）。
 
 mod cache;
+#[cfg(test)]
+mod test_support;
 pub mod unified;
+
+#[cfg(test)]
+pub use test_support::*;
 
 use std::rc::Rc;
 use std::time::Duration;
