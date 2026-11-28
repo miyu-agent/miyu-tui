@@ -20,6 +20,11 @@ use crate::theme::DiagramColors;
 /// 后台线程的名字：它里面的 panic 不收拾终端（见 [`quiet_panics`]）。
 const NAME: &str = "miyu-figures";
 
+/// 后台线程的栈：8 MiB（2026-11-28 审计第三批 MT-43）。读、画 SVG 照层数递归，栈溢出是 abort、接不住；层数在读以前照
+/// `svg/depth.rs` 的上限（256 层）挡住，实测发行编法最费栈的 256 层约用 1.4 MB，默认的 2 MiB 只留一半不到的余量，这里开到
+/// 8 MiB，留给别的系统、别的编法上栈帧大小的出入。只占用到的那几页，不多占内存。
+const STACK: usize = 8 * 1024 * 1024;
+
 /// 一张要做的图。编好的图被扔了、又露出来时照它再做一次。
 #[derive(Clone)]
 pub struct Job {
@@ -86,6 +91,7 @@ pub fn spawn(
     let (sender, jobs) = mpsc::channel::<Job>();
     let started = thread::Builder::new()
         .name(NAME.to_string())
+        .stack_size(STACK)
         .spawn(move || {
             while let Ok(first) = jobs.recv() {
                 // 一口气收下排着的活，同一张图只做最后要的尺寸（拖着窗口改大小时一连串地来）。

@@ -4,9 +4,11 @@
 //! 回答里写的 `<svg>` 不引用外面的东西：`<image>` 只画 `data:` 开头内嵌的 SVG，本机文件、网址都不读；
 //! 位图不画（没开 resvg 的位图解码）。
 //!
-//! 要的画布太大的画以前挡住（`budget.rs`，2026-11-28 审计第三批 MT-36）：申请不下来是 abort、接不住，只能在进去以前挡。
+//! 画以前挡两样画不了的（2026-11-28 审计第三批）：套得太深的（`depth.rs`，MT-43：撑爆出图线程的栈），要的画布太大的
+//! （`budget.rs`，MT-36：申请不下来）。两样都是 abort、接不住，只能在进去以前挡。
 
 mod budget;
+mod depth;
 
 use std::sync::{Arc, OnceLock};
 
@@ -20,7 +22,7 @@ use super::cells::{self, Cell, Fit};
 ///
 /// # Errors
 ///
-/// SVG 读不懂、要的画布太大、尺寸是 0 时返回原因。
+/// SVG 读不懂、套得太深、要的画布太大、尺寸是 0 时返回原因。
 pub fn draw(
     source: &str,
     fonts: &[String],
@@ -36,19 +38,21 @@ pub fn draw(
 ///
 /// # Errors
 ///
-/// SVG 读不懂时返回原因。
+/// SVG 读不懂、套得太深（[`depth::MAX_DEPTH`]）、引用绕回自己时返回原因。
 pub fn tree(source: &str, fonts: &[String]) -> Result<usvg::Tree, String> {
     let options = usvg::Options {
         font_family: fonts.first().cloned().unwrap_or_default(),
         fontdb: font_db(),
         resources_dir: None,
         image_href_resolver: ImageHrefResolver {
-            resolve_data: ImageHrefResolver::default_data_resolver(),
+            // 内嵌的 SVG 套的层数和外面的加在一起算。
+            resolve_data: Box::new(depth::nested),
             resolve_string: Box::new(|_, _| None),
         },
         ..usvg::Options::default()
     };
-    usvg::Tree::from_str(source, &options).map_err(|e| e.to_string())
+    let (doc, levels) = depth::measure(source)?;
+    depth::within(levels, || usvg::Tree::from_xmltree(&doc, &options))?.map_err(|e| e.to_string())
 }
 
 /// 照 SVG 的自然大小算格子（宽过 `max_cols` 的等比缩），一次渲到那个尺寸，底透明。
