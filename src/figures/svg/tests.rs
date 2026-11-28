@@ -84,3 +84,4 @@ fn only_inline_svg_images_are_read() {
 }
 
 mod canvas;
+mod nesting;
