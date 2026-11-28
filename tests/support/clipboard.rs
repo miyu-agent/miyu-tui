@@ -34,6 +34,30 @@ pub fn copied(home: &Home, path: &str) -> String {
     )
 }
 
+/// 一个假的 `wl-paste`：剪贴板里是 `words` 这段字（只有 `text/plain`）。交回要设的 `PATH`，起界面时另设 `WAYLAND_DISPLAY`。
+#[cfg(target_os = "linux")]
+pub fn words(home: &Home, words: &str) -> String {
+    let bin = home.work.join("bin");
+    std::fs::create_dir_all(&bin).expect("建得了目录");
+    let kept = home.work.join("clipboard.txt");
+    std::fs::write(&kept, words).expect("写得进去");
+    let script = format!(
+        "#!/bin/sh\ncase \"$1\" in\n  --list-types) printf 'text/plain\\n' ;;\n  --type) [ \"$2\" = text/plain ] && cat '{}' ;;\n  *) cat '{}' ;;\nesac\n",
+        kept.display(),
+        kept.display()
+    );
+    let fake = bin.join("wl-paste");
+    std::fs::write(&fake, script).expect("写得进去");
+    use std::os::unix::fs::PermissionsExt;
+    std::fs::set_permissions(&fake, std::fs::Permissions::from_mode(0o755)).expect("改得了权限");
+    format!(
+        "{}:{}:{}",
+        bin.display(),
+        super::fake_notifiers(home.root()).display(),
+        std::env::var("PATH").unwrap_or_default()
+    )
+}
+
 /// 起界面：剪贴板是上面那个假的。
 #[cfg(target_os = "linux")]
 pub fn with_clipboard(home: &Home, path: &str) -> Tui {

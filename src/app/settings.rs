@@ -83,6 +83,13 @@ impl App {
 
     /// 配置页开着时的一个终端事件。
     pub(super) fn settings_event(&mut self, event: Event) {
+        // `Ctrl+V`：先读剪贴板（下面拿着配置页就读不了）。
+        let mut clip = match &event {
+            Event::Key(key) if key.kind != KeyEventKind::Release && super::is_paste(key) => {
+                Some(self.clipboard_words())
+            }
+            _ => None,
+        };
         let Some(page) = self.boxes.settings.as_mut() else {
             return;
         };
@@ -105,6 +112,14 @@ impl App {
                 } else {
                     Outcome::Back
                 }
+            }
+            Event::Key(_) if clip.is_some() => {
+                match clip.take() {
+                    Some(Ok(text)) => page.paste(&text),
+                    Some(Err(why)) => page.say(why, crate::settings::Tone::Note),
+                    None => {}
+                }
+                Outcome::Stay
             }
             Event::Key(key) => page.key(key, texts),
             Event::Paste(text) => {
