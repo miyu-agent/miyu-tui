@@ -16,6 +16,7 @@ mod books;
 mod clear;
 mod fingerprint;
 mod keep;
+mod probe;
 
 /// 你说的话里的一块：块上的字、原文、附件的种类（附件的文件另给）。
 fn chip(label: &str, full: &str, kind: Option<&str>) -> Chip {

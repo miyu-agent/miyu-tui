@@ -42,16 +42,22 @@ struct Kept {
     books: bool,
 }
 
-/// 两本账（链接卡片、mermaid 图）各被问过几次：排一条前后各看一眼，变了就是这一条用到了账。
-fn asked(ctx: &Ctx) -> (u64, u64) {
-    (ctx.cards.borrow().asked(), ctx.diagrams.borrow().asked())
+/// 三本账（链接卡片、mermaid 图、后台问的文件在不在，`probe.rs`）各被问过几次：排一条前后各看一眼，变了就是这一条用到了账。
+fn asked(ctx: &Ctx) -> (u64, u64, u64) {
+    (
+        ctx.cards.borrow().asked(),
+        ctx.diagrams.borrow().asked(),
+        crate::probe::asked(),
+    )
 }
 
-/// 两本账各变过几次：用到账的条目把它算进指纹，卡片、图回来了只重排这几条。
-fn books(ctx: &Ctx) -> (u64, u64) {
+/// 三本账各变过几次：用到账的条目把它算进指纹，卡片、图回来了、文件在不在问回来了只重排这几条（文件那一本是 2026-11-28
+/// 审计第一批第 7 条：路径照后台问来的画，问回来以前排的步骤标题、回答里的路径不能点，问回来了重排）。
+fn books(ctx: &Ctx) -> (u64, u64, u64) {
     (
         ctx.cards.borrow().revision(),
         ctx.diagrams.borrow().revision(),
+        crate::probe::revision(),
     )
 }
 
@@ -216,7 +222,7 @@ pub fn build(entries: &[Entry], ctx: &Ctx, cache: &RefCell<RowCache>, plan: Plan
 #[derive(Debug, Clone, Copy, Default)]
 struct With {
     figures: Option<u64>,
-    books: Option<(u64, u64)>,
+    books: Option<(u64, u64, u64)>,
 }
 
 /// 这一条和排版条件的指纹：变了就重排。在进行的那一段（还有步骤在转圈、在走表）、正在压缩的那一行（行首在转圈）
@@ -288,7 +294,7 @@ fn fingerprint(i: usize, entry: &Entry, ctx: &Ctx, with: With) -> Option<u64> {
     // 展示的文件：换了一份、后来同一个路径又展示过（缩成一行，蓝图「展示」第 5 条）；照路径读的文件改过、没了的（核心 SW-1）
     // 卡片最后一行跟着换。
     if let Some(file) = &entry.shown {
-        let found = discriminant(&crate::shown_files::find(file));
+        let found = crate::shown_files::seen(file).as_ref().map(discriminant);
         (&file.path, &file.modified, &file.title, found).hash(&mut h);
         ctx.replaced.contains(&entry.id).hash(&mut h);
         entry.unopened.hash(&mut h);

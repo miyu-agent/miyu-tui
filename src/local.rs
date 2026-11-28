@@ -48,14 +48,17 @@ pub fn resolve(url: &str) -> Option<PathBuf> {
 }
 
 /// 字里写的本机路径，文件（或目录）真在的交回打开时用的绝对路径：步骤标题的对象、回答里的路径点了能开（2026-10-22 项目主人：
-/// 「pi 的文件链接也是可以点击打开的」）。末尾的 `:行号`、`:行号:列号` 不算进路径。
+/// 「pi 的文件链接也是可以点击打开的」）。末尾的 `:行号`、`:行号:列号` 不算进路径。在不在照后台问来记着的（`probe.rs`，
+/// 2026-11-28 审计第一批第 7 条：画帧时当场 `stat`，路径在挂死的网络盘上界面就卡死），还不知道的照不在（不画成能点的）。
 pub fn existing(text: &str) -> Option<String> {
     let bare = strip_line(text);
     if bare.is_empty() || bare.contains("://") || bare.len() > 4096 {
         return None;
     }
     let file = resolve(bare)?;
-    file.exists().then(|| file.display().to_string())
+    crate::probe::exists(&file)
+        .unwrap_or(false)
+        .then(|| file.display().to_string())
 }
 
 /// 去掉末尾的 `:12`、`:12:3`。

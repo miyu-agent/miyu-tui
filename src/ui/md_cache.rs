@@ -21,13 +21,15 @@ pub struct MdCache {
     kept: HashMap<usize, Kept>,
 }
 
-/// 一篇排好的样子：照什么字（哈希）、多宽排的，最后一次用是什么时候。
+/// 一篇排好的样子：照什么字（哈希）、多宽排的，最后一次用是什么时候；排的时候问过文件在不在的，记下那时答案变过几次
+/// （`probe.rs`，2026-11-28 审计第一批第 7 条：路径照后台问来的画，问回来了这篇要重排，路径才能点）。
 #[derive(Debug)]
 struct Kept {
     hash: u64,
     width: u16,
     lines: Vec<MdLine>,
     used: u64,
+    probed: Option<u64>,
 }
 
 impl MdCache {
@@ -59,11 +61,17 @@ impl MdCache {
             .kept
             .get_mut(&index)
             .filter(|k| k.hash == hash && k.width == width)
+            .filter(|k| k.probed.is_none_or(|r| r == crate::probe::revision()))
         {
             kept.used = used;
+            if kept.probed.is_some() {
+                crate::probe::used();
+            }
             return kept.lines.clone();
         }
+        let (asked, revision) = (crate::probe::asked(), crate::probe::revision());
         let lines = render();
+        let probed = (crate::probe::asked() != asked).then_some(revision);
         self.kept.insert(
             index,
             Kept {
@@ -71,6 +79,7 @@ impl MdCache {
                 width,
                 lines: lines.clone(),
                 used,
+                probed,
             },
         );
         while self.kept.len() > self.keep {

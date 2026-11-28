@@ -58,6 +58,7 @@ mod pick_box;
 mod pixel_mouse;
 mod pointer;
 mod pools;
+mod probe;
 mod pulse;
 mod quit_signals;
 mod reader;
@@ -255,6 +256,8 @@ fn run(
     app.screen.seeds.set_wake(wake.clone());
     app.link.service.set_wake(wake.clone());
     app.link.backstage.set_wake(wake.clone());
+    // 画帧要知道的文件在不在、改没改：在后台问，问回来变了叫醒重画（审计第一批第 7 条，`probe.rs`）。
+    probe::run_in_background(wake.clone());
     // 系统通知点了（`notify-send` 在另一个线程里等着）：叫醒主循环切过去（「系统通知」第 8 条）。
     app.notifier.set_wake(wake);
     // 终端显示得了几种颜色，启动时看一次（蓝图「主题」第 8 条）；问到的终端颜色在挑主题以前装上（终端配色照它推底色）。

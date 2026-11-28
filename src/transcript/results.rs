@@ -21,6 +21,8 @@ impl Transcript {
             return;
         };
         self.progress.over(&call_id);
+        // 工具可能改了文件：画帧记着的文件在不在、改没改都再问一遍（审计第一批第 7 条，`probe.rs`）。
+        crate::probe::refresh();
         let at = self.calls.get(&call_id).copied();
         let now = self.clock.now();
         // 那一次调用有了结果：要是在等人确认、答题，等到这里为止（`waited.rs`）。
