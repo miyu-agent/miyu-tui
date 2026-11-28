@@ -3,6 +3,24 @@
 
 use image::{Rgba, RgbaImage, imageops};
 
+/// 画一张图最多要多少像素的画布（一像素 4 字节，合 512 MiB）：照 image 库读图片默认的分配上限（`image::Limits` 的
+/// `max_alloc`，`file.rs` 读位图走的就是它）。公式、SVG 画以前照它挡：画布申请不下来是 abort，`catch_unwind` 接不住，
+/// 终端也收不回来（2026-11-28 审计第三批 MT-36）。
+pub const MAX_PIXELS: f64 = 512.0 * 1024.0 * 1024.0 / 4.0;
+
+/// 要 `pixels` 像素的画布画不画得了：超过 [`MAX_PIXELS`] 的、算出来不是有限的数的不画。
+///
+/// # Errors
+///
+/// 画不了时交回「图太大」那一句，界面照画不出来的写源码。
+pub fn affordable(pixels: f64) -> Result<(), String> {
+    if pixels.is_finite() && pixels <= MAX_PIXELS {
+        Ok(())
+    } else {
+        Err(format!("图太大：要 {pixels:.0} 像素的画布"))
+    }
+}
+
 /// 一格多少像素，启动时问终端问出来的。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Cell {
@@ -65,7 +83,15 @@ pub fn pad(image: &RgbaImage, fit: Fit, cell: Cell, fill: Rgba<u8>, middle: bool
 
 #[cfg(test)]
 mod tests {
-    use super::{Cell, fit};
+    use super::{Cell, MAX_PIXELS, affordable, fit};
+
+    #[test]
+    fn a_canvas_past_the_cap_or_not_a_number_is_refused() {
+        assert!(affordable(MAX_PIXELS).is_ok());
+        assert!(affordable(MAX_PIXELS + 1.0).is_err());
+        assert!(affordable(f64::INFINITY).is_err());
+        assert!(affordable(f64::NAN).is_err());
+    }
 
     const CELL: Cell = Cell {
         width: 10,
