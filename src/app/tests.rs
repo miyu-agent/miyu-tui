@@ -109,6 +109,7 @@ mod prefix;
 mod quota;
 mod recent;
 mod rename;
+mod side_blocks;
 mod skill_word;
 mod spoken;
 mod status;

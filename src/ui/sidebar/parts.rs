@@ -27,7 +27,7 @@ impl Part<Side<'_, '_>> for Avatar {
         NAMES[0]
     }
 
-    fn lay(&mut self, side: &Side, _: u16) -> Laid {
+    fn lay(&mut self, side: &Side, _: u16, _: usize) -> Laid {
         let shown = super::super::avatar_view::slot_shown(side.seen, Place::Sidebar);
         Laid::Rows(if shown {
             side.seen.config.mascot.rows
@@ -67,7 +67,7 @@ impl Part<Side<'_, '_>> for Session {
         NAMES[1]
     }
 
-    fn lay(&mut self, side: &Side, width: u16) -> Laid {
+    fn lay(&mut self, side: &Side, width: u16, _: usize) -> Laid {
         let t = &side.seen.talk.transcript;
         let (lines, id_row) =
             super::session_lines(t, side.seen.config, width, side.seen.session_picks());
@@ -101,7 +101,7 @@ impl Part<Side<'_, '_>> for Cwd {
         NAMES[2]
     }
 
-    fn lay(&mut self, side: &Side, width: u16) -> Laid {
+    fn lay(&mut self, side: &Side, width: u16, _: usize) -> Laid {
         Laid::Lines(super::cwd_lines(
             side.seen.config,
             width,
@@ -123,7 +123,7 @@ impl Part<Side<'_, '_>> for Context {
         NAMES[3]
     }
 
-    fn lay(&mut self, side: &Side, width: u16) -> Laid {
+    fn lay(&mut self, side: &Side, width: u16, _: usize) -> Laid {
         Laid::Lines(super::context_lines(
             &side.seen.talk.transcript,
             side.seen.config,
@@ -140,7 +140,7 @@ impl Part<Side<'_, '_>> for Usage {
         NAMES[4]
     }
 
-    fn lay(&mut self, side: &Side, _: u16) -> Laid {
+    fn lay(&mut self, side: &Side, _: u16, _: usize) -> Laid {
         let seen = side.seen;
         let total = seen.talk.usage_total();
         let mut lines = super::usage_lines(&seen.talk.transcript, &total, seen.config);
@@ -157,7 +157,7 @@ impl Part<Side<'_, '_>> for Loops {
         NAMES[5]
     }
 
-    fn lay(&mut self, side: &Side, width: u16) -> Laid {
+    fn lay(&mut self, side: &Side, width: u16, _: usize) -> Laid {
         let seen = side.seen;
         let at_now = (jiff::Timestamp::now(), &crate::zone::local());
         let mine =
@@ -182,7 +182,7 @@ impl Part<Side<'_, '_>> for Recent {
         NAMES[8]
     }
 
-    fn lay(&mut self, side: &Side, width: u16) -> Laid {
+    fn lay(&mut self, side: &Side, width: u16, _: usize) -> Laid {
         let seen = side.seen;
         let current = seen.talk.listed_current();
         let list = seen.talk.sessions_seen.as_deref().unwrap_or_default();
@@ -243,7 +243,7 @@ impl Part<Side<'_, '_>> for Jumps {
         NAMES[6]
     }
 
-    fn lay(&mut self, side: &Side, width: u16) -> Laid {
+    fn lay(&mut self, side: &Side, width: u16, _: usize) -> Laid {
         let seen = side.seen;
         let count = seen.config.layout.sidebar_jumps;
         let mut spoken: Vec<&crate::transcript::Entry> = seen

@@ -8,12 +8,12 @@ use ratatui::widgets::Paragraph;
 use unicode_width::UnicodeWidthStr;
 
 use crate::app::{Screen, Seen};
-use crate::config::slots::{FOOTER_LEFT, FOOTER_RIGHT, Slot, arrange};
+use crate::config::slots::{FOOTER_LEFT, Slot, arrange};
 use crate::focus::{Button, Focus};
 use crate::theme;
 use crate::transcript::Link;
 use crate::ui::usage_cell::{self, Hit};
-use crate::ui::widget::{Kind, Spot};
+use crate::ui::widget::Spot;
 
 /// 左右两段之间至少空几列。
 const GAP: usize = 2;
@@ -41,42 +41,8 @@ pub fn draw(
             .replace("{count}", &count.to_string())
     });
     let button_w = button.as_ref().map_or(0, |b| b.width() + GAP);
-    // 扩展包放的界面块：用量前面，一块一格，最先丢（蓝图「界面块」第 1、4 条）。
-    let status = crate::ui::widget::status(seen);
-    let mut cells: Vec<Part> = status
-        .iter()
-        .map(|(text, style, _)| Part::new(0, vec![Span::styled(text.clone(), *style)]))
-        .collect();
-    // 自动朗读开着：用量前面暗色写一格「自动朗读」（设计 20 第七节；`/auto-read` 开关，只在这个终端里）。界面块那几格照下标
-    // 认，这一格放在它们后面。
-    let auto_read = seen.link.voice.auto_read && seen.link.voice.tts();
-    if auto_read {
-        let tag = seen.config.text.voice.auto_tag.clone();
-        cells.push(Part::new(0, vec![Span::styled(tag, theme::dim())]));
-    }
-    // 用量那一格（`usage_cell.rs`）：环、累计、花费；卡住的红字加「压缩」，正在压的转圈。
-    let facts = usage_cell::Facts {
-        t: &seen.talk.transcript,
-        preview: seen.talk.preview,
-        total: seen.talk.usage_total(),
-        spent: seen.spent(),
-        texts: &seen.config.text.usage_cell,
-        spinner: &seen.config.timeline.spinner,
-    };
-    let named: Vec<(&str, Part)> = usage_cell::pieces(&facts, spin, hovered(screen))
-        .into_iter()
-        .map(|p| (FOOTER_RIGHT[0], Part::from(p)))
-        .collect();
-    // 照配置排右段的几件（「挂载位」第 4 条 SL-2）：藏起来的不写，一件几格的照原来的先后挨着。
-    let (order, _) = arrange(&FOOTER_RIGHT, &seen.config.layout.footer);
-    for (name, _) in order {
-        cells.extend(
-            named
-                .iter()
-                .filter(|(n, _)| *n == name)
-                .map(|(_, p)| p.clone()),
-        );
-    }
+    // 右段：包的块、自动朗读、用量那一格，照配置排（`footer/right.rs`）。
+    let (cells, owners) = right::cells(seen, screen, spin);
     let widths: Vec<usize> = cells
         .iter()
         .map(|p| p.spans.iter().map(Span::width).sum())
@@ -96,7 +62,7 @@ pub fn draw(
     frame.render_widget(Paragraph::new(left.clone()), area);
     let right_w = right.width();
     frame.render_widget(Paragraph::new(right.right_aligned()), area);
-    let (spots, hits) = status_spots(area, right_w, (&cells_meta, &widths, &kept), &status);
+    let (spots, hits) = right::spots(area, right_w, (&cells_meta, &widths, &kept), &owners);
     let none = Rect::new(area.x, area.y, 0, 0);
     let Some(button) = button else {
         return (none, spots, hits);
@@ -141,55 +107,6 @@ fn hovered(screen: &Screen) -> Option<Hit> {
 
 /// 一格和前一格只隔一个空格没有、点了做什么（[`Part`] 的 `tight`、`hit`）。
 type Meta = (bool, Option<Hit>);
-
-/// 底栏上界面块那几格、用量那一格在哪：右边那一段右对齐，留下的格子照先后排、之间 ` · `（`tight` 的一个空格）；界面块排在
-/// 最前面（悬停时说是哪个软件放的）。
-fn status_spots(
-    area: Rect,
-    right_w: usize,
-    (meta, widths, kept): (&[Meta], &[usize], &[bool]),
-    status: &[(String, ratatui::style::Style, &crate::widgets::Block)],
-) -> (Vec<Spot>, Hits) {
-    let mut x = usize::from(area.right()).saturating_sub(right_w);
-    let mut spots = Vec::new();
-    let mut hits = Hits::default();
-    let mut first = true;
-    let sep = crate::sheet::sep().width();
-    for (i, (&w, _)) in widths
-        .iter()
-        .zip(kept)
-        .enumerate()
-        .filter(|(_, (_, k))| **k)
-    {
-        let (tight, hit) = meta.get(i).copied().unwrap_or_default();
-        if !first {
-            x += if tight { 1 } else { sep };
-        }
-        first = false;
-        let rect = Rect::new(
-            u16::try_from(x).unwrap_or(0),
-            area.y,
-            u16::try_from(w).unwrap_or(0),
-            1,
-        );
-        if let Some((_, _, block)) = status.get(i) {
-            spots.push(Spot {
-                rect,
-                package: block.package.clone(),
-                id: block.id.clone(),
-                what: Kind::Status,
-            });
-        }
-        match hit {
-            Some(Hit::Compact) => hits.compact = rect,
-            Some(Hit::Usage) if hits.usage.width == 0 => hits.usage = rect,
-            Some(Hit::Usage) => hits.usage = hits.usage.union(rect),
-            None => {}
-        }
-        x += w;
-    }
-    (spots, hits)
-}
 
 /// 按钮的样子：强调色；悬停加粗；焦点在上面反色（第 1、2 条）。
 fn button_style(screen: &Screen, at: Rect, focused: bool) -> ratatui::style::Style {
@@ -487,5 +404,6 @@ fn cooling_word(
     Some(texts.cooling_until.replace("{n}", &minutes.to_string()))
 }
 
+mod right;
 #[cfg(test)]
 mod tests;

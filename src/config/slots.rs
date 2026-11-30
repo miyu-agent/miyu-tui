@@ -24,7 +24,8 @@ fn shown() -> bool {
     true
 }
 
-/// 侧边栏出厂的部件名，照出厂的先后（「挂载位」第 4 条，画在 `ui/sidebar/parts.rs`）：配置里没写到的照它接在后面。跳转消息在
+/// 侧边栏出厂的部件名，照出厂的先后（「挂载位」第 4 条，画在 `ui/sidebar/parts.rs`）：配置里没写到的照它接在后面，包的块
+/// （`ui/sidebar/blocks.rs`）再接在它们后面。跳转消息在
 /// 最近会话上面（发版前 check 第 22 条，2026-11-09 项目主人）；文件修改接在跳转消息后面（发版前 check 9，2026-11-13）。
 pub const SIDE_PARTS: [&str; 9] = [
     "avatar", "session", "cwd", "context", "usage", "loops", "jump", "files", "recent",
@@ -36,7 +37,8 @@ pub const SIDE_KEY: &str = "tui.side";
 /// 底栏左段出厂的部件名（「挂载位」第 4 条，SL-2，画在 `ui/footer.rs`）：权限级别、模型。
 pub const FOOTER_LEFT: [&str; 2] = ["level", "model"];
 
-/// 底栏右段出厂的部件名：用量那一格（环、累计、花费，排期第 22 条；原来另有 `context`，2026-11-03 并进来）。
+/// 底栏右段出厂的部件名：用量那一格（环、累计、花费，排期第 22 条；原来另有 `context`，2026-11-03 并进来）。包的块
+/// （`pkg:<包>/<块>`）没写进配置的照「界面块」第 2 条在它前面、挤的时候最先丢（`ui/footer/right.rs`）。
 pub const FOOTER_RIGHT: [&str; 1] = ["usage"];
 
 /// 底栏那一项在终端软件包里的名字（`[settings.footer]`）。
@@ -65,8 +67,17 @@ pub fn read(got: &Value, key: &str) -> Vec<Slot> {
         .collect()
 }
 
-/// 照配置排出这一处要画的部件：写了的照写的先后（不显示的去掉），没写到的出厂部件照出厂的先后接在后面；交回
-/// （部件名，最多几行），连同配置里写了、`known` 里没有的名字（不画，提示一次）。同一个名字写了两遍的照第一条。
+/// 包的块的部件名打头的那一截（「挂载位」第 6 条，SL-4）：`pkg:<包编号>/<块编号>`。
+pub const PACKAGE: &str = "pkg:";
+
+/// 包 `package` 的块 `id` 当部件时叫什么。
+pub fn package_part(package: &str, id: &str) -> String {
+    format!("{PACKAGE}{package}/{id}")
+}
+
+/// 照配置排出这一处要画的部件：写了的照写的先后（不显示的去掉），没写到的照 `known` 的先后接在后面（`known` 是这一刻挂得上的：
+/// 出厂部件，后面接这一刻推来的包的块）；交回（部件名，最多几行），连同配置里写了、`known` 里没有的名字（不画，提示一次）。
+/// 同一个名字写了两遍的照第一条。`pkg:` 打头的不在 `known` 里只是这一刻没有（扩展还没推来、程序没跑、没装），不画也不算不认识。
 pub fn arrange<'a>(known: &[&'a str], config: &[Slot]) -> (Vec<(&'a str, u16)>, Vec<String>) {
     let mut out = Vec::new();
     let mut seen: Vec<&str> = Vec::new();
@@ -82,6 +93,7 @@ pub fn arrange<'a>(known: &[&'a str], config: &[Slot]) -> (Vec<(&'a str, u16)>, 
                     out.push((*name, slot.rows));
                 }
             }
+            None if slot.part.starts_with(PACKAGE) => {}
             None => unknown.push(slot.part.clone()),
         }
     }
@@ -144,6 +156,15 @@ mod tests {
             "开关正着说：没写的显示，`shown = false` 的不显示"
         );
         assert!(read(&json!({}), SIDE_KEY).is_empty(), "旧核心没这一项");
+    }
+
+    /// 包的块（「挂载位」第 6 条）：扩展还没推来、程序没跑、没装的 `pkg:` 名字不画，也不当不认识的提示。
+    #[test]
+    fn package_parts_that_are_not_here_now_are_not_unknown() {
+        let config = [slot("pkg:ci/builds", true, 0), slot("nope", true, 0)];
+        let (parts, unknown) = arrange(&["cwd"], &config);
+        assert_eq!(parts, [("cwd", 0)]);
+        assert_eq!(unknown, ["nope"]);
     }
 
     /// 开关正着说（2026-11-18）：`shown = false` 的不画，没写的照画。
