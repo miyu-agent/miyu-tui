@@ -14,7 +14,7 @@ use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 
 pub use page::{PageFrame, draw as page};
-pub use place::{Kind, Spot, draw_home, home, home_rows, sidebar, status};
+pub use place::{Kind, Spot, draw_home, home, home_rows, mark, sidebar_block, status};
 
 use crate::config::{Bar, WidgetMarks};
 use crate::theme;
@@ -29,8 +29,6 @@ pub struct Texts {
     pub folded: String,
     /// 列表后面放不下的收成的那一行，`{count}`。
     pub more: String,
-    /// 侧边栏后面放不下的块收成的那一行，`{count}`。
-    pub more_blocks: String,
     /// 整页：程序在跑、还没推来。
     pub loading: String,
     /// 整页：程序没在跑，`{source}` 是软件名。
@@ -41,7 +39,7 @@ pub struct Texts {
 
 crate::from_json::record! {
     Texts, deny {
-        folded, more, more_blocks, loading, not_running, page_keys,
+        folded, more, loading, not_running, page_keys,
     }
 }
 

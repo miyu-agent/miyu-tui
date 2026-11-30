@@ -1,10 +1,10 @@
-//! 界面块放进各个位置（蓝图「界面块」第 2、4 条）：侧边栏接在自带的几段后面，首页接在工作目录下面，底栏一块一格。每个
-//! 位置的上限照 `layout.json` 的 `widgets`；放好的能点的地方记成 [`Spot`]，鼠标照它分。
+//! 界面块放进各个位置（蓝图「界面块」第 2、4 条）：侧边栏、底栏的块是挂载位的部件（「挂载位」第 6 条，`ui/sidebar/blocks.rs`、
+//! `ui/footer/right.rs`），首页接在工作目录下面。每个位置的上限照 `layout.json` 的 `widgets`；放好的能点的地方记成
+//! [`Spot`]，鼠标照它分。
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
 use ratatui::style::Style;
-use ratatui::text::Line;
 use ratatui::widgets::Paragraph;
 
 use super::{Drawn, Look, Mode, block};
@@ -63,6 +63,26 @@ fn put(
         .min(at.height);
     let area = Rect { height: tall, ..at };
     frame.render_widget(Paragraph::new(drawn.lines.clone()), area);
+    let shown = usize::from(tall);
+    mark(
+        frame,
+        area,
+        (0, shown),
+        (b, drawn, drawn.cut),
+        (pointer, spots),
+    );
+    tall
+}
+
+/// 一块画好了（字已经在 `area` 里）：照露出来的是它自己的第 `first` 行起的 `shown` 行，记下能点的地方，指针在能做事的那一处
+/// 上时铺悬停的底色；`toggle` 的整块点了展开收起（第 5 条）。
+pub fn mark(
+    frame: &mut Frame,
+    area: Rect,
+    (first, shown): (usize, usize),
+    (b, drawn, toggle): (&Block, &Drawn, bool),
+    (pointer, spots): (Option<ratatui::layout::Position>, &mut Vec<Spot>),
+) {
     let spot = |rect: Rect, what: Kind| Spot {
         rect,
         package: b.package.clone(),
@@ -70,10 +90,14 @@ fn put(
         what,
     };
     for hit in &drawn.hits {
-        let Ok(row) = u16::try_from(hit.row) else {
+        if !(first..first + shown).contains(&hit.row) {
+            continue;
+        }
+        let Ok(row) = u16::try_from(hit.row - first) else {
             continue;
         };
-        let rect = Rect::new(at.x + hit.from, at.y + row, hit.to - hit.from, 1).intersection(area);
+        let rect =
+            Rect::new(area.x + hit.from, area.y + row, hit.to - hit.from, 1).intersection(area);
         if rect.is_empty() {
             continue;
         }
@@ -83,63 +107,15 @@ fn put(
         spots.push(spot(rect, Kind::Act(hit.action.clone())));
     }
     // 能展开收起的：整块（能做事的那几处先认，鼠标照先后找）。
-    if drawn.cut {
+    if toggle {
         spots.push(spot(area, Kind::Toggle));
     }
-    tall
 }
 
-/// 侧边栏：自带的几段后面，一块一段、之间空一行；一块最多 `sidebar_rows` 行，点开了的不限；剩下的连下一块的标题和一行
-/// 内容都放不下就不画了，最后一行写 `… 还有 N 块`。交回画了字的每一行（给侧边栏的选字用）。
-pub fn sidebar(
-    frame: &mut Frame,
-    area: Rect,
-    seen: &Seen,
-    pointer: Option<ratatui::layout::Position>,
-    spots: &mut Vec<Spot>,
-) -> Vec<(u16, String)> {
-    let widgets = &seen.link.widgets;
-    let blocks: Vec<&Block> = widgets.shown(Place::Sidebar).collect();
-    let look = look(seen, Mode::Sidebar, area.width);
-    let cap = seen.config.layout.widgets.sidebar_rows;
-    let mut rows = Vec::new();
-    let mut y = area.y;
-    for (i, b) in blocks.iter().enumerate() {
-        let left = usize::from(area.bottom().saturating_sub(y));
-        // 后面还有块的，留一行写「还有 N 块」。
-        let reserve = usize::from(i + 1 < blocks.len());
-        let room = left.saturating_sub(reserve);
-        if room < 2 {
-            if left > 0 {
-                let more = look
-                    .texts
-                    .more_blocks
-                    .replace("{count}", &(blocks.len() - i).to_string());
-                let at = Rect::new(area.x, y, area.width, 1);
-                frame.render_widget(Paragraph::new(Line::styled(more.clone(), theme::dim())), at);
-                rows.push((y, more));
-            }
-            break;
-        }
-        let rows_cap = if widgets.is_expanded(b) {
-            room
-        } else {
-            cap.min(room)
-        };
-        let drawn = block(b, &look, Some(rows_cap));
-        let at = Rect::new(area.x, y, area.width, area.bottom().saturating_sub(y));
-        let tall = put(frame, at, (b, &drawn), pointer, spots);
-        rows.extend(
-            drawn
-                .lines
-                .iter()
-                .take(usize::from(tall))
-                .enumerate()
-                .map(|(n, l)| (y + u16::try_from(n).unwrap_or(0), l.to_string())),
-        );
-        y = y.saturating_add(tall + 1);
-    }
-    rows
+/// 侧边栏的一块（「挂载位」第 6 条：挂在 `side` 上的部件，排先后、件间空行、滚由挂载位管）：最多 `rows` 行（连标题），
+/// `None` 是不限。
+pub fn sidebar_block(seen: &Seen, b: &Block, width: u16, rows: Option<usize>) -> Drawn {
+    block(b, &look(seen, Mode::Sidebar, width), rows)
 }
 
 /// 首页要画的几块，照上限排好：最多 `home_blocks` 块，一块最多 `home_rows` 行，合起来连块之间的空行最多 `home_total` 行。
@@ -204,7 +180,8 @@ pub fn draw_home(
     }
 }
 
-/// 底栏的几格：最多 `status_cells` 格，一格是那一段字（一行，最多 `status_width` 列，长的截掉加 `…`），照语气着色。
+/// 底栏的几格，照核心推来的先后：一格是那一段字（一行，最多 `status_width` 列，长的截掉加 `…`），照语气着色。最多几格
+/// （`status_cells`）由底栏照配置排好、藏过以后数（`ui/footer/right.rs`）。
 pub fn status<'a>(seen: &Seen<'a>) -> Vec<(String, Style, &'a Block)> {
     let limits = &seen.config.layout.widgets;
     seen.link
@@ -223,6 +200,5 @@ pub fn status<'a>(seen: &Seen<'a>) -> Vec<(String, Style, &'a Block)> {
             ))
         })
         .filter(|(text, _, _)| !text.is_empty())
-        .take(limits.status_cells)
         .collect()
 }

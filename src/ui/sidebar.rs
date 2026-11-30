@@ -17,6 +17,7 @@ use crate::core::Usage;
 use crate::side_select::TextRow;
 use crate::transcript::Transcript;
 
+mod blocks;
 pub mod files;
 mod parts;
 use crate::{meter, theme};
@@ -220,7 +221,8 @@ pub(super) fn wrap_path(path: &str, room: usize) -> Vec<String> {
     lines
 }
 
-/// 画侧边栏：竖线；挂着的几件照「挂载位」排（第 4 条，一件之间空一行），包的界面块接在最后（「界面块」第 2 条）。
+/// 画侧边栏：竖线；挂着的几件照「挂载位」排（第 4 条，一件之间空一行），包的界面块也是挂着的部件，没写进配置的接在自带的
+/// 后面（第 6 条）。
 pub fn draw(
     frame: &mut Frame,
     area: Rect,
@@ -260,6 +262,7 @@ pub fn draw(
         mut jumps,
         mut files,
     ) = parts::all();
+    let mut packages = blocks::all(seen);
     let top = screen.side_top;
     let stacked = {
         let mut side = parts::Side {
@@ -267,7 +270,7 @@ pub fn draw(
             screen: &mut *screen,
             pet,
         };
-        let mut all: [&mut dyn Part<parts::Side>; 9] = [
+        let mut all: Vec<&mut dyn Part<parts::Side>> = vec![
             &mut avatar,
             &mut session,
             &mut cwd,
@@ -278,6 +281,7 @@ pub fn draw(
             &mut files,
             &mut recent,
         ];
+        all.extend(packages.iter_mut().map(|p| p as &mut dyn Part<parts::Side>));
         stack(
             frame,
             body,
@@ -300,27 +304,11 @@ pub fn draw(
         );
     }
     // 写了字的行记下来，给侧边栏的选字用（第 7 条）。
-    let mut text_rows: Vec<TextRow> = stacked
+    let text_rows: Vec<TextRow> = stacked
         .written
         .into_iter()
         .map(|(y, x, text, joined)| TextRow { y, x, text, joined })
         .collect();
-    // 扩展包放的界面块：接在后面（蓝图「界面块」第 2 条）。
-    let after = stacked.next;
-    let rest = Rect::new(
-        area.x + 1,
-        after,
-        inner,
-        area.bottom().saturating_sub(after),
-    );
-    let pointer = screen.pointer;
-    let rows = super::widget::sidebar(frame, rest, seen, pointer, &mut screen.widget_spots);
-    text_rows.extend(rows.into_iter().map(|(y, text)| TextRow {
-        y,
-        x: rest.x,
-        text,
-        joined: false,
-    }));
     // 选中的反色。
     for row in &text_rows {
         if let Some((from, to)) = screen.side_select.cols(row.y) {

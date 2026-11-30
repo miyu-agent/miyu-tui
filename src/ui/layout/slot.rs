@@ -29,10 +29,11 @@ impl Laid {
 
 /// 一件部件。`C` 是这一处画的时候要用的东西（侧边栏是 `sidebar::parts::Side`）。
 pub trait Part<C> {
-    /// 部件名：配置里写的那个（蓝图「挂载位」第 2、4 条）。
-    fn name(&self) -> &'static str;
-    /// 照宽度排。
-    fn lay(&mut self, ctx: &C, width: u16) -> Laid;
+    /// 部件名：配置里写的那个（蓝图「挂载位」第 2、4、6 条）。
+    fn name(&self) -> &str;
+    /// 照宽度排。`rows` 是配置里限的最多几行（0 是不限）：自己收得了的（包的块照「界面块」第 5 条收）照它收，只收一回、
+    /// 不画两行省略；比它长的挂载位截掉，最后一行写 `…`。
+    fn lay(&mut self, ctx: &C, width: u16, rows: usize) -> Laid;
     /// 画好了：`area` 是给它露出来的那一块，`first` 是这一块的第一行是它自己的第几行（往下滚过、上面几行滚出去的不是 0），
     /// 照字画的 `shown` 是它自己那几行露出来几行（截了的 `…` 那一行不算）。自己画的只在整块露出来时叫到（滚出去一截的
     /// 不画），在这里画；点击区照这里的位置记。
@@ -46,10 +47,9 @@ pub trait Part<C> {
 /// 照字画出来的一行：（行、列、字、是不是上一行折下来的），侧边栏选字用。
 pub type Written = (u16, u16, String, bool);
 
-/// 一处挂载位画完了：排到的下一行（最后一件下面空 `gap` 行以后）、照字画出来的那几行、限过的偏移、一共多高。
+/// 一处挂载位画完了：照字画出来的那几行、限过的偏移、一共多高。（原来还交回排到的下一行，给侧边栏把包的块接在后面画；
+/// 包的块 SL-4 起也是挂着的部件，没人接着画了。）
 pub struct Stacked {
-    /// 接着往下画从这一行起（照滚过的算）；一件都没画的是 `area` 的顶上。
-    pub next: u16,
     /// 照字画出来的每一行。
     pub written: Vec<Written>,
     /// 从第几行露起：交进来的限在 0 到「一共多高减一窗」之间。
@@ -68,15 +68,17 @@ pub fn stack<C>(
     (config, gap, top): (&[Slot], u16, u16),
     ctx: &mut C,
 ) -> Stacked {
-    let names: Vec<&'static str> = parts.iter().map(|p| p.name()).collect();
-    let (order, _) = arrange(&names, config);
+    let names: Vec<String> = parts.iter().map(|p| p.name().to_string()).collect();
+    let known: Vec<&str> = names.iter().map(String::as_str).collect();
+    let (order, _) = arrange(&known, config);
     // 先排：（第几件、排好截好的、截没截）。
     let mut laid = Vec::new();
     for (name, cap) in order {
-        let Some(at) = parts.iter().position(|p| p.name() == name) else {
+        let Some(at) = names.iter().position(|n| n == name) else {
             continue;
         };
-        let (one, cut) = clip(parts[at].lay(ctx, area.width), usize::from(cap));
+        let cap = usize::from(cap);
+        let (one, cut) = clip(parts[at].lay(ctx, area.width, cap), cap);
         if one.height() > 0 {
             laid.push((at, one, cut));
         }
@@ -124,11 +126,8 @@ pub fn stack<C>(
         }
         y += height;
     }
-    let end = if total > 0 { total + gap } else { 0 };
-    let next = area.y + u16::try_from(end.saturating_sub(top)).unwrap_or(u16::MAX);
     let top = u16::try_from(top).unwrap_or(u16::MAX);
     Stacked {
-        next,
         written,
         top,
         total,

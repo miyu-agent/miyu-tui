@@ -25,7 +25,7 @@ impl Part<Side<'_, '_>> for Files {
         NAMES[7]
     }
 
-    fn lay(&mut self, side: &Side, width: u16) -> Laid {
+    fn lay(&mut self, side: &Side, width: u16, _: usize) -> Laid {
         let seen = side.seen;
         let files = crate::changes::of(&seen.talk.transcript, &seen.config.timeline);
         let count = seen.config.layout.sidebar_files;

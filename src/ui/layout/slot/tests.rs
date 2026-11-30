@@ -13,11 +13,11 @@ type Placed = Vec<(&'static str, Rect, usize)>;
 struct Text(&'static str, usize);
 
 impl Part<Placed> for Text {
-    fn name(&self) -> &'static str {
+    fn name(&self) -> &str {
         self.0
     }
 
-    fn lay(&mut self, _: &Placed, _: u16) -> Laid {
+    fn lay(&mut self, _: &Placed, _: u16, _: usize) -> Laid {
         Laid::Lines(
             (0..self.1)
                 .map(|i| Line::raw(format!("{}{i}", self.0)))
@@ -40,11 +40,11 @@ impl Part<Placed> for Text {
 struct Picture(u16);
 
 impl Part<Placed> for Picture {
-    fn name(&self) -> &'static str {
+    fn name(&self) -> &str {
         "pic"
     }
 
-    fn lay(&mut self, _: &Placed, _: u16) -> Laid {
+    fn lay(&mut self, _: &Placed, _: u16, _: usize) -> Laid {
         Laid::Rows(self.0)
     }
 
@@ -67,12 +67,8 @@ fn slot(part: &str, hidden: bool, rows: u16) -> Slot {
     }
 }
 
-/// 画一帧：交回排到的下一行、照字画出来的字、各件拿到的那一块。
-fn run(
-    config: &[Slot],
-    parts: &mut [&mut dyn Part<Placed>],
-    height: u16,
-) -> (u16, Vec<String>, Placed) {
+/// 画一帧：交回照字画出来的字、各件拿到的那一块。
+fn run(config: &[Slot], parts: &mut [&mut dyn Part<Placed>], height: u16) -> (Vec<String>, Placed) {
     let mut term = Terminal::new(TestBackend::new(20, height)).unwrap();
     let mut placed = Vec::new();
     let mut out = None;
@@ -83,18 +79,17 @@ fn run(
     .unwrap();
     let stacked = out.unwrap();
     let words = stacked.written.into_iter().map(|(_, _, t, _)| t).collect();
-    (stacked.next, words, placed)
+    (words, placed)
 }
 
 #[test]
 fn parts_go_in_configured_order_with_a_gap_and_empty_ones_take_no_room() {
     let (mut a, mut b, mut c) = (Text("a", 2), Text("b", 0), Text("c", 1));
-    let (next, words, placed) = run(&[slot("c", false, 0)], &mut [&mut a, &mut b, &mut c], 20);
+    let (words, placed) = run(&[slot("c", false, 0)], &mut [&mut a, &mut b, &mut c], 20);
     assert_eq!(words, ["c0", "a0", "a1"], "写了的先，没写的照出厂接后面");
     assert_eq!(placed[0], ("c", Rect::new(0, 1, 20, 1), 1));
     assert_eq!(placed[1], ("a", Rect::new(0, 3, 20, 2), 2), "空一行");
     assert_eq!(placed.len(), 2, "没东西画的不占行");
-    assert_eq!(next, 6, "最后一件下面空一行再接");
 }
 
 #[test]
@@ -105,7 +100,7 @@ fn hidden_parts_drop_and_rows_cap_ends_with_an_ellipsis() {
         slot("b", true, 0),
         slot("pic", false, 2),
     ];
-    let (_, words, placed) = run(&config, &mut [&mut a, &mut b, &mut p], 20);
+    let (words, placed) = run(&config, &mut [&mut a, &mut b, &mut p], 20);
     assert_eq!(
         words,
         ["a0", "a1", "…"],
@@ -121,7 +116,7 @@ fn hidden_parts_drop_and_rows_cap_ends_with_an_ellipsis() {
 #[test]
 fn what_does_not_fit_is_cut_and_says_how_much_showed() {
     let (mut a, mut b) = (Text("a", 3), Text("b", 3));
-    let (_, words, placed) = run(&[], &mut [&mut a, &mut b], 6);
+    let (words, placed) = run(&[], &mut [&mut a, &mut b], 6);
     assert_eq!(words, ["a0", "a1", "a2", "b0"], "放不下的截掉");
     assert_eq!(placed[1], ("b", Rect::new(0, 5, 20, 1), 1));
 }
@@ -160,7 +155,7 @@ fn a_scrolled_stack_shows_the_window_from_top_and_clamps_it() {
         fn name(&self) -> &'static str {
             "a"
         }
-        fn lay(&mut self, _: &Vec<(usize, usize)>, _: u16) -> Laid {
+        fn lay(&mut self, _: &Vec<(usize, usize)>, _: u16, _: usize) -> Laid {
             Laid::Lines((0..6).map(|i| Line::raw(format!("a{i}"))).collect())
         }
         fn placed(
@@ -178,7 +173,7 @@ fn a_scrolled_stack_shows_the_window_from_top_and_clamps_it() {
         fn name(&self) -> &'static str {
             "pic"
         }
-        fn lay(&mut self, _: &Vec<(usize, usize)>, _: u16) -> Laid {
+        fn lay(&mut self, _: &Vec<(usize, usize)>, _: u16, _: usize) -> Laid {
             Laid::Rows(2)
         }
         fn placed(
@@ -236,7 +231,7 @@ fn wrapped_rows_are_marked_by_their_own_row_even_when_scrolled() {
         fn name(&self) -> &'static str {
             "path"
         }
-        fn lay(&mut self, _: &(), _: u16) -> Laid {
+        fn lay(&mut self, _: &(), _: u16, _: usize) -> Laid {
             Laid::Lines(["标题", "~/a/", "b/", "c"].map(Line::raw).to_vec())
         }
         fn continues(&self, row: usize) -> bool {
