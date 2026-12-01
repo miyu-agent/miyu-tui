@@ -169,8 +169,9 @@ impl Transcript {
         (!opening.is_empty()).then_some(opening)
     }
 
-    /// 这一轮在回答，她已经开始做事了：说了字或者调了工具（只在想不算）；没在回答的也算做了（不撤）。
-    fn started_work(&self) -> bool {
+    /// 这一轮在回答，她已经开始做事了：说了字或者调了工具（只在想不算）；没在回答的也算做了（不撤）。shell 集成里 Ctrl+C
+    /// 撤不撤也照它（`shellhook/say/turn/takeback.rs`）。
+    pub(crate) fn started_work(&self) -> bool {
         let (Some(_), Some(turn)) = (self.running, self.turn) else {
             return true;
         };

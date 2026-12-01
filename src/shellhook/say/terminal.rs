@@ -9,6 +9,8 @@ pub struct Terminal {
     pub session: String,
     /// 闲置久了换了新会话：旧会话最后一次动静的时刻。
     pub renewed: Option<jiff::Timestamp>,
+    /// 这一次问的时候核心新开的（还没指向过、指向的不在了：`created`）。
+    pub created: bool,
 }
 
 /// 这一句、这个斜杠命令问终端会话问得怎样（`Turn::terminal`）。每个终端各一个终端会话（核心 T-22，2026-10-23 项目主人：
@@ -23,6 +25,8 @@ pub struct Asked {
     pub none: bool,
     /// 闲置久了核心换了新会话：旧会话最后一次动静的时刻，印一行就拿走。
     pub renewed: Option<jiff::Timestamp>,
+    /// 接上的会话是这一次问的时候核心新开的（`created`、`renewed`）：Ctrl+C 撤掉这一轮以后连会话一起删（`turn/takeback.rs`）。
+    pub fresh: bool,
     /// 这一行是终端不认的斜杠命令：它的名字（不带 `/`）。还没有终端会话时先问核心认不认（排期第 34 条）。
     pub unknown: Option<String>,
     /// 核心的命令里也没有它（[`Asked::unknown`]）：写「命令不存在」，不叫人先说一句。
@@ -58,6 +62,9 @@ impl Asked {
         let found = result.and_then(read);
         self.none = self.only_ask && found.is_none();
         self.renewed = found.as_ref().and_then(|f| f.renewed);
+        self.fresh = found
+            .as_ref()
+            .is_some_and(|f| f.created || f.renewed.is_some());
         found
     }
 }
@@ -98,7 +105,12 @@ pub fn read(result: &Value) -> Option<Terminal> {
     let renewed = result["renewed"]["last"]
         .as_str()
         .and_then(|t| t.parse::<jiff::Timestamp>().ok());
-    Some(Terminal { session, renewed })
+    let created = result["created"].as_bool() == Some(true);
+    Some(Terminal {
+        session,
+        renewed,
+        created,
+    })
 }
 
 /// 隔了多久写成一个词：照分钟、小时、天，取最大的那一级（`3 小时`、`2 天`），不到一分钟的照一分钟。
@@ -189,16 +201,23 @@ mod tests {
             read(&json!({"session": "s", "renewed": {"last": "2026-10-20T01:00:00Z"}})),
             Some(Terminal {
                 session: "s".into(),
-                renewed: Some(at)
+                renewed: Some(at),
+                created: false,
             })
         );
-        assert_eq!(
-            read(&json!({"session": "s", "created": true}))
-                .unwrap()
-                .renewed,
-            None,
-            "新开的不算换"
-        );
+        let created = read(&json!({"session": "s", "created": true})).unwrap();
+        assert_eq!(created.renewed, None, "新开的不算换");
+        assert!(created.created);
+        // 新开的、闲置久了换的都算这一次新开的：Ctrl+C 撤掉这一轮时连会话一起删（`turn/takeback.rs`）。
+        let mut asked = super::Asked::default();
+        asked.answered(Some(&json!({"session": "s", "created": true})));
+        assert!(asked.fresh);
+        asked.answered(Some(
+            &json!({"session": "s", "renewed": {"last": "2026-10-20T01:00:00Z"}}),
+        ));
+        assert!(asked.fresh);
+        asked.answered(Some(&json!({"session": "s"})));
+        assert!(!asked.fresh, "接上原来那一个");
         assert_eq!(read(&json!({})), None);
     }
 

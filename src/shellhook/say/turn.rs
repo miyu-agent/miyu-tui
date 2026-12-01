@@ -86,6 +86,8 @@ pub struct Turn {
     pub typed: super::ahead::Ahead,
     /// 按过 Ctrl+C。
     pub interrupted: bool,
+    /// Ctrl+C 打断时 AI 还没开始做事：撤这一轮、删新开的会话走到哪一步（`turn/takeback.rs`）。
+    takeback: takeback::Takeback,
     /// 这句话开的那一轮怎么结束的：收工时照它弹通知。
     pub ended: Option<crate::core::EndReason>,
     /// 她说的语音放没放、放到哪（`turn/clips.rs`）。
@@ -176,6 +178,7 @@ impl Turn {
             terminal: super::terminal::Asked::default(),
             typed: super::ahead::Ahead::default(),
             interrupted: false,
+            takeback: takeback::Takeback::default(),
             ended: None,
             clips: clips::Clips::default(),
             done: false,
@@ -205,6 +208,9 @@ impl Turn {
             Update::StartRefused(refusal) => Update::Down(refusal.say(config.language.code())),
             update => update,
         };
+        if self.takeback_answer(&update, core) {
+            return;
+        }
         if self.clip_update(&update) {
             return;
         }
@@ -355,6 +361,7 @@ impl Turn {
             }
             update => self.transcript.update(update, &config.text),
         }
+        self.takeback_step(core);
         self.take_back();
         self.clip_arrived(core);
         // 这句话开的那一轮结束了：收工（接上的等最新一页补完；插的话没落着的不收，`turn/interject.rs`）。
@@ -362,6 +369,7 @@ impl Turn {
             && !self.paging
             && self.transcript.running.is_none()
             && !self.interject.waiting()
+            && !self.takeback.holding()
         {
             // 说话的那一句（`report.rs` 接上的不算：叫醒的那一轮归盯后台的记）：有任务在这一轮里结束的先等等。
             if self.unseen.owed() && !self.said.is_empty() {
@@ -466,6 +474,7 @@ mod clips;
 mod interject;
 mod keys;
 mod send;
+mod takeback;
 
 #[cfg(test)]
 mod tests;
