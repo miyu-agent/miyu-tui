@@ -11,8 +11,6 @@ pub struct Texts {
     pub asking: String,
     /// 包的守卫要人确认时的问题行（核心 HK-1）：`{package}` 包编号、`{tool}` 要调的工具。
     pub guard: String,
-    /// 跑命令的确认被认成高危命令时写的那一行（核心 5-17，2026-10-20 项目主人：「可以加『高危命令』四个字」）。
-    pub hazard: String,
     /// 确认还剩多久自动拒绝（核心 CD-1 的 `expires_at`，todolist 第 49 条）：`{time}` 是 `4:32`、一小时以上 `1:04:32`。
     pub auto_deny: String,
     /// 选项预览面板第一行。
@@ -87,7 +85,7 @@ pub struct Texts {
 
 crate::from_json::record! {
     Texts, deny {
-        asking, guard, hazard, auto_deny, preview, agent, elsewhere, answered_tab, review_tab,
+        asking, guard, auto_deny, preview, agent, elsewhere, answered_tab, review_tab,
         pointer, unchecked, checked, other, notes_label, decisions, reason_hint, reason_key,
         command_above, command_below, keys_scroll, keys_scroll_preview, preview_below, access,
         access_other, package, unanswered, keys, keys_multi, keys_approve, keys_review, keys_edit,

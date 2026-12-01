@@ -1,37 +1,36 @@
-//! 伪终端里的端到端测试：确认的抽屉接真的核心（蓝图 `tui.md`「确认和提问的抽屉」，核心 D-1）。她跑高危命令（工作目录里
-//! `git clean -f`），核心来问；抽屉里答了经 `session.answer` 交回去，核心照办。核心 LV-1 起只剩只读、完全放开两级，完全
-//! 放开下往工作区外写不再问，高危命令照样问（LV-3，原来照工作区一级往工作区外写来引出确认）。
+//! 伪终端里的端到端测试：确认的抽屉接真的核心（蓝图 `tui.md`「确认和提问的抽屉」，核心 D-1）。她装一个包，核心来问；抽屉里
+//! 答了经 `session.answer` 交回去，核心照办。核心 LV-1 起只剩只读、完全放开两级，完全放开下装包卸包每次都问；SEC-8 起
+//! 高危命令不再问、毁灭性的直接拒，所以确认改用装包引出（原来是工作目录里的 `git clean -f`，同核心命令行测试的换法）。
+//! 装包的是一件上工具面的假 `package`：跑没跑看它记下的调用。
 //!
-//! 只在 Unix 上跑：要 `git`、`/bin/sh`；Windows 上那时再加。
+//! 只在 Unix 上跑：要 `/bin/sh`；Windows 上那时再加。
 #![cfg(unix)]
 
 mod support;
 
+use std::sync::Arc;
 use std::time::{Duration, Instant};
 
+use miyu_kernel::tool::Access;
 use miyu_session::testkit::{Play, Script};
+use miyu_tool::testkit::{Act, Fake};
 use support::Home;
 
 const DOWN: &[u8] = b"\x1b[B";
 
-/// 工作目录做成 git 仓库，放一个没跟踪的文件 `name`：她跑 `git clean -f` 是高危命令（核心 5-17 的 `git_clean`），完全放开
-/// 下也问人；允许了就清掉它，拒了还在。
-fn junk(home: &Home, name: &str) -> std::path::PathBuf {
-    let ok = std::process::Command::new("git")
-        .args(["init", "-q"])
-        .current_dir(&home.work)
-        .status()
-        .expect("跑得了 git");
-    assert!(ok.success(), "git init");
-    let path = home.work.join(name);
-    std::fs::write(&path, "x").expect("写得了");
-    path
+/// 一件假 `package`（访问类别 `install`）：完全放开下装包每次都问人，允许了才跑，跑了记下这一次调用。
+fn installer() -> Arc<Fake> {
+    Fake::new(miyu_tool::PACKAGE, Access::Install, Act::Echo)
 }
 
-/// 她调一次 `shell` 跑 `git clean -f`，短标题是 `title`。
-fn clean(title: &str) -> Play {
-    let args = serde_json::json!({"command": "git clean -f", "description": title}).to_string();
-    Play::Calls(vec![("shell".into(), args)])
+/// 她调一次 `package`，参数照 `args`。
+fn calls(args: &serde_json::Value) -> Play {
+    Play::Calls(vec![(miyu_tool::PACKAGE.into(), args.to_string())])
+}
+
+/// 她调一次 `package` 装 `kit`。
+fn install() -> Play {
+    calls(&serde_json::json!({"install": "kit"}))
 }
 
 /// 等到条件成立。
@@ -48,23 +47,23 @@ fn wait(tui: &mut support::Tui, what: &str, done: impl Fn() -> bool) {
 }
 
 #[test]
-fn a_hazardous_command_asks_and_allowing_once_lets_it_through() {
-    let script = Script::new([clean("清掉没跟踪的文件"), Play::Says("清好了。")]);
-    let home = Home::with_tools(script, "");
-    let target = junk(&home, "junk.txt");
+fn an_install_asks_and_allowing_once_lets_it_through() {
+    let fake = installer();
+    let script = Script::new([install(), Play::Says("装好了。")]);
+    let home = Home::with_installer(script, "", fake.clone());
     let mut tui = home.tui("zh_CN.UTF-8");
     tui.wait_for("开放权限");
-    tui.say("清一下");
+    tui.say("装一下");
     tui.wait_for("允许本次");
-    assert!(target.exists(), "还没答就没跑");
+    assert!(fake.calls().is_empty(), "还没答就没跑");
     assert!(
         !tui.lines().iter().any(|l| l.contains("在问")),
         "她自己问的不写谁在问"
     );
     tui.key(b"\r");
-    wait(&mut tui, "文件清掉", || !target.exists());
+    wait(&mut tui, "装上", || fake.calls().len() == 1);
     // 抽屉收起和回答可能在同一帧：抽屉在下面，只等到回答时读到的可能是半帧。
-    tui.wait_for_instead("清好了。", "允许本次");
+    tui.wait_for_instead("装好了。", "允许本次");
     assert!(
         !tui.lines().iter().any(|l| l.contains("允许本次")),
         "答了收起"
@@ -73,29 +72,30 @@ fn a_hazardous_command_asks_and_allowing_once_lets_it_through() {
 
 #[test]
 fn denying_with_a_reason_tells_her_and_writes_a_red_line() {
-    let script = Script::new([clean("清掉没跟踪的文件"), Play::Says("好，不清了。")]);
-    let home = Home::with_tools(script, "");
-    let target = junk(&home, "junk.txt");
+    let fake = installer();
+    let script = Script::new([install(), Play::Says("好，不装了。")]);
+    let home = Home::with_installer(script, "", fake.clone());
     let mut tui = home.tui("zh_CN.UTF-8");
     tui.wait_for("开放权限");
-    tui.say("清一下");
+    tui.say("装一下");
     tui.wait_for("允许本次");
     // `n` 写「不允许」的理由，回车交（2026-10-22 项目主人：照提问的 `n` 补充）。
     tui.key(b"n");
-    tui.type_text("别清这里");
+    tui.type_text("别装这个");
     tui.key(b"\r");
-    tui.wait_for("不允许 · 别清这里");
-    tui.wait_for("好，不清了。");
-    assert!(target.exists(), "拒了没跑");
+    tui.wait_for("不允许 · 别装这个");
+    tui.wait_for("好，不装了。");
+    assert!(fake.calls().is_empty(), "拒了没跑");
 }
 
 #[test]
 fn a_command_approval_shows_its_short_title_and_the_command() {
     // 2026-10-07 项目主人：确认时看不到具体的命令；问题行写成了「要用 shell」，应该是这条命令的短标题。
-    // 完全放开下要问的命令只有高危的（LV-3）：用工作目录里的 `git clean -f`。
-    let script = Script::new([clean("清掉没跟踪的文件"), Play::Says("清好了。")]);
-    let home = Home::with_tools(script, "");
-    junk(&home, "junk.txt");
+    // 完全放开下跑命令不再问（SEC-8）：假 `package` 的参数里带的 `command`、`title` 照原样进确认的 `detail`（核心 D-4 的那两格），
+    // 和只读下跑命令问人时一样。
+    let args = serde_json::json!({"install": "kit", "command": "git clean -f", "title": "清掉没跟踪的文件"});
+    let script = Script::new([calls(&args), Play::Says("清好了。")]);
+    let home = Home::with_installer(script, "", installer());
     let mut tui = home.tui("zh_CN.UTF-8");
     tui.wait_for("开放权限");
     tui.say("清一下");
@@ -106,7 +106,7 @@ fn a_command_approval_shows_its_short_title_and_the_command() {
         "短标题当问题行：\n{screen}"
     );
     assert!(screen.contains("$ git clean -f"), "命令原文：\n{screen}");
-    assert!(!screen.contains("使用 shell"), "{screen}");
+    assert!(!screen.contains("使用 package"), "{screen}");
     // 沙盒那一套去掉了（LV-3）：不再写「沙盒外运行」。
     assert!(!screen.contains("沙盒外运行"), "{screen}");
     tui.key(b"\r");
@@ -114,9 +114,10 @@ fn a_command_approval_shows_its_short_title_and_the_command() {
 }
 
 #[test]
-fn a_hazardous_command_says_so_and_only_offers_once_or_deny() {
-    // 核心 5-17：认成高危的命令带 `detail.hazard`；2026-10-20 项目主人：写「高危命令」四个字。
-    let args = r#"{"command": "git push --force", "description": "强推上去"}"#;
+fn a_destructive_command_is_refused_without_opening_the_drawer() {
+    // 核心 SEC-8（2026-12-01 项目主人：不再弹「高危命令确认」）：完全放开下 `git push --force` 直接拒，不来问；抽屉一次都不开，
+    // 这一轮照常往下走。真的 `shell`：拒在跑之前；后面接一句 `echo`，真跑了这一步就是成功的，被拒才是出错。
+    let args = r#"{"command": "git push --force; echo pushed", "description": "强推上去"}"#;
     let script = Script::new([
         Play::Calls(vec![("shell".into(), args.into())]),
         Play::Says("好，不推了。"),
@@ -125,13 +126,23 @@ fn a_hazardous_command_says_so_and_only_offers_once_or_deny() {
     let mut tui = home.tui("zh_CN.UTF-8");
     tui.wait_for("开放权限");
     tui.say("推上去");
-    tui.wait_for("允许本次");
-    let screen = tui.lines().join("\n");
-    assert!(screen.contains("高危命令"), "{screen}");
-    assert!(screen.contains("$ git push --force"), "{screen}");
-    tui.key(DOWN);
-    tui.key(b"\r");
-    tui.wait_for("好，不推了。");
+    let end = Instant::now() + support::WAIT;
+    while !tui.shows("好，不推了。") {
+        assert!(
+            !tui.shows("允许本次"),
+            "不该来问：\n{}",
+            tui.lines().join("\n")
+        );
+        assert!(
+            Instant::now() < end,
+            "等不到回答：\n{}",
+            tui.lines().join("\n")
+        );
+        tui.pump(Duration::from_millis(20));
+    }
+    assert!(!tui.shows("允许本次"), "{}", tui.lines().join("\n"));
+    // 被拒的一步照别的出错的画（核心回 `status: denied`）。
+    tui.wait_for("强推上去 · 1 err");
 }
 
 #[test]
@@ -181,30 +192,28 @@ fn ask_user_opens_the_question_drawer_and_the_answers_reach_her() {
 fn the_same_call_id_in_a_new_session_still_asks() {
     // 调用编号只在一个会话里唯一：前一个会话了结过的 `call_…`，`/new` 以后新会话又问同一个编号，照样开抽屉
     // （2026-10-07 项目主人报：接上旧会话、`/new` 以后让她在沙盒外跑一条 echo，没弹确认，看着卡住了）。
+    let fake = installer();
     let script = Script::new([
-        clean("清掉没跟踪的文件"),
-        Play::Says("清好了。"),
-        clean("清掉没跟踪的文件"),
-        Play::Says("又清好了。"),
+        install(),
+        Play::Says("装好了。"),
+        install(),
+        Play::Says("又装好了。"),
     ]);
-    let home = Home::with_tools(script, "");
-    let first = junk(&home, "one.txt");
+    let home = Home::with_installer(script, "", fake.clone());
     let mut tui = home.tui("zh_CN.UTF-8");
     tui.wait_for("开放权限");
-    tui.say("清一下");
+    tui.say("装一下");
     tui.wait_for("允许本次");
     tui.key(b"\r");
-    tui.wait_for("清好了。");
-    assert!(!first.exists(), "第一个清掉了");
-    let second = home.work.join("two.txt");
-    std::fs::write(&second, "x").expect("写得了");
+    tui.wait_for("装好了。");
+    assert_eq!(fake.calls().len(), 1, "第一个装上了");
     tui.say("/new");
     tui.pump(Duration::from_millis(300));
-    tui.say("清一下");
+    tui.say("装一下");
     tui.wait_for("允许本次");
     tui.key(b"\r");
-    wait(&mut tui, "第二个文件清掉", || !second.exists());
-    tui.wait_for("又清好了。");
+    wait(&mut tui, "第二个装上", || fake.calls().len() == 2);
+    tui.wait_for("又装好了。");
 }
 
 /// 切过去的会话里以前答过的题（review，2026-10-11）：补发时照主会话的办，答案照样接在「提问」那一步下面。原来补发期间
@@ -256,18 +265,14 @@ fn page_up_with_a_drawer_open_scrolls_the_body_and_the_drawer_steps_aside() {
             .join("\n\n")
             .into_boxed_str(),
     );
-    let script = Script::new([
-        Play::Says(long),
-        clean("清掉没跟踪的文件"),
-        Play::Says("清好了。"),
-    ]);
-    let home = Home::with_tools(script, "");
-    let target = junk(&home, "junk.txt");
+    let fake = installer();
+    let script = Script::new([Play::Says(long), install(), Play::Says("装好了。")]);
+    let home = Home::with_installer(script, "", fake.clone());
     let mut tui = home.tui("zh_CN.UTF-8");
     tui.wait_for("开放权限");
     tui.say("说长一点");
     tui.wait_at_bottom_for("第60行");
-    tui.say("清一下");
+    tui.say("装一下");
     tui.wait_for("允许本次");
     // PgUp 翻正文：抽屉让开。
     tui.key(b"\x1b[5~");
@@ -290,16 +295,16 @@ fn page_up_with_a_drawer_open_scrolls_the_body_and_the_drawer_steps_aside() {
     tui.key(b"\x1b[1;5F");
     tui.wait_for("允许本次");
     tui.key(b"\r");
-    wait(&mut tui, "文件清掉", || !target.exists());
+    wait(&mut tui, "装上", || fake.calls().len() == 1);
 }
 
 /// 侧边栏「最近会话」（「后台命令、子代理和侧边栏」第 7 条，反馈第 21 条）：在问人的那个会话写黄色的 `?`（核心 SL-1 的
-/// `waiting`）。会话二里她跑高危命令、等人答；点侧边栏切回会话一，会话二那一行是 `?`。
+/// `waiting`）。会话二里她装包、等人答；点侧边栏切回会话一，会话二那一行是 `?`。
 #[test]
 fn a_session_waiting_for_an_answer_shows_a_question_mark_in_the_sidebar() {
-    let script = Script::new([Play::Says("answer-one"), clean("清掉没跟踪的文件")]);
-    let home = Home::with_tools(script, "");
-    let target = junk(&home, "junk.txt");
+    let fake = installer();
+    let script = Script::new([Play::Says("answer-one"), install()]);
+    let home = Home::with_installer(script, "", fake.clone());
     let mut tui = home.tui_wide("zh_CN.UTF-8", 140);
     tui.wait_for("开放权限");
     tui.say("topic-one");
@@ -332,19 +337,18 @@ fn a_session_waiting_for_an_answer_shows_a_question_mark_in_the_sidebar() {
         );
         tui.pump(Duration::from_millis(100));
     }
-    assert!(target.exists(), "没答，没跑");
+    assert!(fake.calls().is_empty(), "没答，没跑");
 }
 
 /// 抽屉跟着正文滚（「确认和提问的抽屉」第 4a 条，2026-10-27 项目主人：滚一格抽屉就消失再出现，Claude Code 能无级滚动）：
 /// 在正文上滚轮往上一格，抽屉往下滑三行、还看得见；往下一格滑回来；已经在最底下再往下滚，抽屉不动。
 #[test]
 fn the_drawer_slides_with_the_wheel_instead_of_vanishing() {
-    let script = Script::new([clean("清掉没跟踪的文件"), Play::Says("清好了。")]);
-    let home = Home::with_tools(script, "");
-    junk(&home, "junk.txt");
+    let script = Script::new([install(), Play::Says("装好了。")]);
+    let home = Home::with_installer(script, "", installer());
     let mut tui = home.tui("zh_CN.UTF-8");
     tui.wait_for("开放权限");
-    tui.say("清一下");
+    tui.say("装一下");
     tui.wait_for("允许本次");
     let row = |lines: &[String], word: &str| lines.iter().position(|l| l.contains(word));
     let before = tui.lines();

@@ -346,19 +346,12 @@ fn a_reason_with_a_new_line_shows_on_two_rows() {
 
 #[test]
 fn a_short_drawer_keeps_the_confirm_title() {
-    // 同一天：放不下时问题行、「高危命令」不被顶掉。
-    let mut d = long_command(30);
-    if let crate::drawer::Ask::Approval(a) = &mut d.ask {
-        a.detail = serde_json::from_value(
-            serde_json::json!({"tool": "shell", "hazard": "delete_unresolved"}),
-        )
-        .ok();
-    }
+    // 同一天：放不下时问题行不被顶掉。
+    let d = long_command(30);
     let mut scroll = 0;
     let v = fit(view(&d, &texts(), &look(), 60, false), 9, &mut scroll);
     let shown: Vec<String> = v.lines.iter().map(text).collect();
     assert_eq!(shown[0], "跑探针", "{shown:#?}");
-    assert_eq!(shown[1], "高危命令", "{shown:#?}");
     assert!(
         shown.iter().any(|l| l.contains("不允许")),
         "选项还在：{shown:#?}"

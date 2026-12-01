@@ -49,6 +49,9 @@ pub enum Tools {
     CommandShell,
     /// 只有这几件（带显示名的假工具这类，`miyu_tool::testkit`）。
     Only(Vec<Arc<dyn Tool>>),
+    /// 同 `Shipped`，`package` 所在的那一包换成这一件（访问类别 `install` 的假 `package`，同核心命令行测试的
+    /// `support/asking.rs`）：完全放开下装包每次都问人，端到端测试拿它引出确认（核心 SEC-8 起高危命令直接拒、不问）。
+    Installer(Arc<dyn Tool>),
 }
 
 impl Running {
@@ -199,6 +202,10 @@ fn build(root: &DataRoot, script: Arc<Script>, tools: Tools, token: String) -> C
             command_shell(miyu_core::tools(&shipped_root, &found()).expect("工具登记得上"))
         }
         Tools::Only(tools) => Catalog::new(tools).expect("登记得上"),
+        Tools::Installer(tool) => installer(
+            miyu_core::tools(&shipped_root, &found()).expect("工具登记得上"),
+            tool,
+        ),
         Tools::None => Catalog::default(),
     };
     Core::new(
@@ -231,4 +238,13 @@ fn command_shell(shipped: Catalog) -> Catalog {
         miyu_tool::testkit::Act::Commands,
     ));
     shipped.placing(&package, tools).expect("登记得上")
+}
+
+/// 出厂的那一份，`package` 所在的那一包换成 `tool`（[`Tools::Installer`]）。
+fn installer(shipped: Catalog, tool: Arc<dyn Tool>) -> Catalog {
+    let package = shipped
+        .package_of(miyu_tool::PACKAGE)
+        .expect("出厂有 package")
+        .to_string();
+    shipped.replacing(&package, vec![tool]).expect("登记得上")
 }

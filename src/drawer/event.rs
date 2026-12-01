@@ -70,9 +70,6 @@ pub struct Detail {
     /// 跑命令的：命令原文（核心 D-4 起带）。
     #[serde(default)]
     pub command: Option<String>,
-    /// 跑命令的：认出是高危命令的种类（`git_force_push` 这类，核心 5-17）；抽屉写一行红字「高危命令」。
-    #[serde(default)]
-    pub hazard: Option<String>,
     /// 装包的：包目录的路径（核心 F-10 下，`package` 工具）。
     #[serde(default)]
     pub install: Option<String>,
