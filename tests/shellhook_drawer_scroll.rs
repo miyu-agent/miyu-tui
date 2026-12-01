@@ -6,22 +6,26 @@ mod support;
 
 use std::time::{Duration, Instant};
 
+use miyu_kernel::tool::Access;
 use miyu_session::testkit::{Play, Script};
+use miyu_tool::testkit::{Act, Fake};
 use support::Home;
 
 #[test]
 fn ctrl_j_and_k_scroll_a_long_command_in_the_shell_drawer() {
-    // 末尾一行强推：高危命令完全放开下也问人（核心 LV-1；原来照沙盒外运行问），不答，只滚。
-    let mut command: Vec<String> = (1..=40).map(|n| format!("echo line-{n:02}")).collect();
-    command.push("git push --force".into());
+    // 完全放开下装包每次都问人（核心 LV-1；SEC-8 起高危命令不再问，原来末尾一行强推引出确认）：假 `package` 的参数里带的
+    // `command`、`title` 照原样进确认的 `detail`，抽屉照跑命令的那样画四十行。不答，只滚。
+    let command: Vec<String> = (1..=40).map(|n| format!("echo line-{n:02}")).collect();
     let args =
-        serde_json::json!({"command": command.join("\n"), "description": "数四十行"}).to_string();
-    let home = Home::with_tools(
+        serde_json::json!({"install": "kit", "command": command.join("\n"), "title": "数四十行"})
+            .to_string();
+    let home = Home::with_installer(
         Script::new([
-            Play::Calls(vec![("shell".into(), args)]),
+            Play::Calls(vec![(miyu_tool::PACKAGE.into(), args)]),
             Play::Says("好。"),
         ]),
         "",
+        Fake::new(miyu_tool::PACKAGE, Access::Install, Act::Echo),
     );
     let input = home.root().join("said");
     std::fs::write(&input, "数一下").expect("写得进去");

@@ -73,6 +73,15 @@ impl Home {
         Home::build(script, &welcomed(settings), Tools::CommandShell)
     }
 
+    /// 同 [`Home::with_tools`]，装包的那一件换成 `installer`（[`Tools::Installer`]）：她调它装包，完全放开下也来问。
+    pub fn with_installer(
+        script: Script,
+        settings: &str,
+        installer: Arc<dyn miyu_tool::Tool>,
+    ) -> Home {
+        Home::build(script, &welcomed(settings), Tools::Installer(installer))
+    }
+
     /// 同 [`Home::with_settings`]，核心只登记这一件工具（带显示名的假工具这类，`miyu_tool::testkit::Fake`）。
     pub fn with_tool(script: Script, settings: &str, tool: Arc<dyn miyu_tool::Tool>) -> Home {
         Home::build(script, &welcomed(settings), Tools::Only(vec![tool]))

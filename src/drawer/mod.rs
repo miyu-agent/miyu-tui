@@ -181,11 +181,6 @@ impl Drawer {
         drawer
     }
 
-    /// 这一次确认的命令被核心认成高危的（`detail.hazard`，核心 5-17）：抽屉写一行红字。
-    pub fn hazardous(&self) -> bool {
-        matches!(&self.ask, Ask::Approval(a) if a.detail.as_ref().is_some_and(|d| d.hazard.is_some()))
-    }
-
     fn new(who: Option<String>, call_id: String, ask: Ask, checked: Vec<Vec<bool>>) -> Self {
         let pages = checked.len();
         Self {

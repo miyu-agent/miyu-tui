@@ -388,20 +388,6 @@ fn a_command_ask_takes_its_title_and_command_from_the_core() {
         d.command.as_ref().map(|(_, c)| c.as_str()),
         Some("rm -rf build")
     );
-    assert!(!d.hazardous(), "没认成高危的不写");
-    assert_eq!(d.items(0).len(), 2, "只有允许本次、不允许");
-}
-
-#[test]
-fn a_hazardous_command_says_so_and_offers_only_once_or_deny() {
-    // 核心 5-17：认成高危的带 `detail.hazard`；2026-10-20 项目主人：写「高危命令」四个字。
-    let approval: Approval = serde_json::from_value(serde_json::json!({
-        "call_id": "c1", "access": "execute",
-        "detail": {"command": "git push --force", "hazard": "git_force_push", "tool": "shell"}
-    }))
-    .unwrap();
-    let d = Drawer::approval(None, approval);
-    assert!(d.hazardous());
     assert_eq!(d.items(0).len(), 2, "只有允许本次、不允许");
 }
 

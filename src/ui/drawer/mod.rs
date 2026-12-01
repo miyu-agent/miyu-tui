@@ -161,11 +161,7 @@ fn head(d: &Drawer, texts: &Texts, width: u16, v: &mut View) {
             .replace("{time}", &crate::drawer::expiry::clock(left));
         v.push(Line::styled(text, theme::dim()), None);
     }
-    // 认成高危命令的（核心 5-17 的 `detail.hazard`）：命令上面红字写一行「高危命令」（2026-10-20 项目主人定）。
-    if d.hazardous() {
-        v.push(Line::styled(texts.hazard.clone(), theme::error()), None);
-    }
-    // 确认的问题行和「高危命令」放不下时也留着（提问的照旧留问题的后半截；2026-10-22 项目主人截图：长命令把它们都顶掉了）。
+    // 确认的问题行放不下时也留着（提问的照旧留问题的后半截；2026-10-22 项目主人截图：长命令把它顶掉了）。
     if !d.is_question() {
         v.pinned = v.lines.len();
     }
