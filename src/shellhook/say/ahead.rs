@@ -61,7 +61,11 @@ impl Ahead {
     /// 括号粘贴：照全屏，长的收成块、本机的文件收成附件块。
     pub fn paste(&mut self, text: &str, config: &Config) {
         self.prepare(config);
-        if !self.input.paste_files(text) {
+        // macOS「终端」里 Command+V 贴「访达」复制的文件：送进来的只有名字，照剪贴板里的文件收成块（同全屏）。
+        let copied = crate::clipboard::pasted_files(text);
+        if !copied.is_some_and(|files| self.input.paste_files(&files))
+            && !self.input.paste_files(text)
+        {
             self.input.paste(text);
         }
     }

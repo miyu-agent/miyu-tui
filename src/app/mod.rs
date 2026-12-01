@@ -315,7 +315,7 @@ impl App {
             }
             Event::Key(key) => self.key(key),
             Event::Paste(text) => {
-                self.paste(&text);
+                self.terminal_paste(&text);
                 Action::None
             }
             Event::Mouse(mouse) => self.mouse(mouse),

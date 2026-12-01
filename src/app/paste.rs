@@ -71,6 +71,21 @@ impl App {
         }
     }
 
+    /// 终端送来的一次粘贴（括起来的）：进输入框的先看是不是 macOS「终端」里 Command+V 贴的「访达」复制的文件（送进来的只有
+    /// 名字，`clipboard/finder.rs`），是的照 `Ctrl+V` 收成块；别的照 [`App::paste`]。
+    pub(super) fn terminal_paste(&mut self, text: &str) {
+        let into_input = self.seen().start_pick().is_none()
+            && !self.typing.history.open
+            && !self.talk.drawers.open();
+        if into_input
+            && clipboard::pasted_files(text)
+                .is_some_and(|files| self.typing.input.paste_files(&files))
+        {
+            return;
+        }
+        self.paste(text);
+    }
+
     /// `Ctrl+V`（输入框、没开列表和抽屉时）：复制的是文件的收成块（图片是附件），剪贴板里有图的收成一块附件，读来的字
     /// 全是本机现成的文件的也收成块；别的照字粘贴（`tui.md`「输入框」第 12 条，2026-10-10 项目主人：「ctrl+shift+V
     /// 粘贴文字，ctrl+V 粘贴占位符」）。读不到、是空的，提示一句（「按键」）。

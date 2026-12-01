@@ -1,15 +1,21 @@
-//! 复制：走 OSC 52，让终端替我们写系统剪贴板。读剪贴板（`Ctrl+V`）在 `read.rs`。
+//! 复制：走 OSC 52，让终端替我们写系统剪贴板。读剪贴板（`Ctrl+V`）在 `read.rs`；macOS 上 Command+V 贴「访达」复制的文件
+//! 在 `finder.rs`。
 //!
 //! 全屏时鼠标被程序接管，终端自己的选区用不了，只能程序自己复制。OSC 52 不依赖
 //! 平台的剪贴板库，经 SSH 也能用（`13-终端界面.md` 第九节）。终端不认它时静悄悄地没效果。
 
 use std::io::{self, Write};
 
+mod finder;
 mod image;
+mod mac;
 mod read;
 mod staging;
 mod windows;
 
+pub use finder::pasted_files;
+#[cfg(test)]
+pub use finder::pasted_files_with;
 pub use image::{read_files, read_image};
 pub use read::{read, tools as read_tools};
 pub use staging::{Staging, is_staged, root as staging_root};

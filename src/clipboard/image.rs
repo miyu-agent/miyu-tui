@@ -3,7 +3,7 @@
 //! 再看有没有图（附了字也照图），有的存一份到给的目录（照内容起名，同一张不存两份），收成附件；都没有的照旧读字。
 //!
 //! Linux 有 Wayland、装了 `wl-paste` 的只问它（`--list-types`），没有 Wayland、没装 `wl-paste` 才问 `xclip` 的 `TARGETS`；
-//! macOS 用 `osascript`：复制的是文件（`«class furl»`）的不当图，取 `«class PNGf»`。每个命令最多等一会儿，卡住的放弃
+//! macOS 用 `osascript`：复制的是文件（`«class furl»`）的不当图，取 `«class PNGf»`；复制的文件照 `mac.rs` 问。每个命令最多等一会儿，卡住的放弃
 //! （`read.rs`）。
 
 use std::collections::hash_map::DefaultHasher;
@@ -38,13 +38,13 @@ pub fn read_image(dir: &Path) -> Option<PathBuf> {
 }
 
 /// 剪贴板里是复制的文件：交回 `text/uri-list` 那几行（`file://` 开头，一行一个）；不是的、读不到的交回 `None`。
-/// Windows 是路径一行一个（`windows.rs`）；macOS 不读（Finder 复制的文件另有一套，先不做）。
+/// Windows、macOS 是路径一行一个（`windows.rs`、`mac.rs`）。
 pub fn read_files() -> Option<String> {
     if cfg!(windows) {
         return super::windows::files();
     }
     if cfg!(target_os = "macos") {
-        return None;
+        return super::mac::files();
     }
     let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
     linux_files(wayland, &System)

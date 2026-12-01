@@ -247,3 +247,28 @@ fn a_terminal_paste_of_a_path_stays_text_and_only_ctrl_v_makes_blocks() {
     );
     std::fs::remove_dir_all(dir).unwrap_or_default();
 }
+
+#[test]
+fn a_terminal_paste_of_copied_file_names_takes_the_files_from_the_clipboard() {
+    // 2026-12-02 主人在 Mac 上报：「访达」里复制了文件，在「终端」里按 Command+V，送进来的只有文件名。剪贴板里是这几个
+    // 文件、送进来的正是它们的名字的，照 Ctrl+V 收成块；别的照旧当字（`clipboard/finder.rs`，读剪贴板换成假的）。
+    let (dir, f) = files("finder", &["晚霞.png", "说明.txt"]);
+    let copied = || Some(format!("{}\n{}", f[0].display(), f[1].display()));
+    let paste = |text: &str| {
+        let mut i = attaching();
+        let files = crate::clipboard::pasted_files_with(text, true, copied);
+        if !files.is_some_and(|files| i.paste_files(&files)) {
+            i.paste(text);
+        }
+        i.editor.text().to_string()
+    };
+    assert_eq!(paste("晚霞.png\n说明.txt"), "[图片 1] [说明.txt]");
+    assert_eq!(paste("晚霞.png 说明.txt"), "[图片 1] [说明.txt]");
+    assert_eq!(paste("晚霞"), "晚霞", "不是这几个名字：照字");
+    let mut i = attaching();
+    let files = crate::clipboard::pasted_files_with("晚霞.png", true, || None);
+    assert!(files.is_none(), "剪贴板里不是文件");
+    i.paste("晚霞.png");
+    assert_eq!(i.editor.text(), "晚霞.png");
+    std::fs::remove_dir_all(dir).unwrap();
+}
