@@ -49,8 +49,8 @@ fn sweep(
         .add_modifier(Modifier::BOLD)
 }
 
-/// 流光的点和用时：底色压暗（和没扫到的字一样），不跟着流光变。
-pub fn shimmer_rest_on(base: Color, look: &Shimmer) -> Style {
+/// 不跟着流光变的字（压缩那一行的计数）：底色压暗，和没扫到的字一样。
+fn shimmer_rest_on(base: Color, look: &Shimmer) -> Style {
     let Some((r, g, b)) = terminal_colors::rgb(base) else {
         return Style::new().fg(base).add_modifier(Modifier::DIM);
     };
