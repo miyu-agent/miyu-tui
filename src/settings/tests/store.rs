@@ -170,6 +170,32 @@ fn removing_asks_first_and_no_does_nothing() {
     assert!(sent(&mut page).is_empty(), "不卸");
 }
 
+/// 卸完写名字，不写编号：核心（PK-9 起）装卸在后台答，软件包变了的推送比回应先到时，列表先重读、卸掉的那个已经不在里面了
+/// （2026-12-01 换钉核心 911274bcc 时测出来，伪终端测试「已卸载 Weather」偶尔等不到，屏幕上写的是编号）。
+#[test]
+fn a_removed_package_is_named_even_if_the_list_reloaded_first() {
+    let mut page = opened();
+    page.more.store.tab = Tab::Installed;
+    press(&mut page, KeyCode::Char('d'));
+    let preview = sent(&mut page);
+    let got = json!({"package": "im", "version": "0.8.4"});
+    page.answer(preview[0].0, Ok(got), &texts());
+    page.more.store.ask = read_through(5);
+    // 卸的问法是按钮（PK-5），光标在「卸载」上，回车就卸
+    press(&mut page, KeyCode::Enter);
+    let remove = sent(&mut page);
+    assert_eq!(remove[0].2, json!({"package": "im"}));
+    // 回应还没到，推送先来了：列表重读，`im` 没了
+    page.more.store.local = page
+        .more
+        .store
+        .local
+        .take()
+        .map(|list| list.into_iter().filter(|p| p.id != "im").collect());
+    page.answer(remove[0].0, Ok(json!({"package": "im"})), &texts());
+    assert_eq!(status(&page), Some(("已卸载 名字im".into(), Tone::Good)));
+}
+
 #[test]
 fn turning_on_an_extension_that_needs_approval_asks_then_approves() {
     let mut page = opened();
