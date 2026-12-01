@@ -1,7 +1,8 @@
 //! 读按键的线程（蓝图 `tui.md`「她的回答：Markdown」第 10 条）：一直读终端的事件送进主循环；让出终端给编辑器时能
 //! 停下，不跟编辑器抢键。没有事件时一直睡着，不定时醒来看要不要停（蓝图「空闲不醒」第 2 条）：照 crossterm
 //! 的事件流等，要它停下时敲一下；扔掉事件流时 crossterm 用它自带的叫醒，让在等终端的那一下也收手。终端往输入里回的话
-//! （OSC）不当按键，截下来另交（`reader/replies.rs`）；不发括号粘贴的终端粘进来的一串按键认成粘贴（`reader/burst.rs`）。
+//! （OSC）不当按键，截下来另交（`reader/replies.rs`）；拆散成按键的鼠标上报认回鼠标（`reader/stray_mouse.rs`）；不发括号粘贴的
+//! 终端粘进来的一串按键认成粘贴（`reader/burst.rs`）。
 
 use std::future::poll_fn;
 use std::io::ErrorKind;
@@ -18,9 +19,11 @@ mod burst;
 #[cfg(target_os = "linux")]
 mod hangup;
 mod replies;
+mod stray_mouse;
 use burst::Burst;
 pub use replies::Read;
 use replies::Replies;
+use stray_mouse::StrayMouse;
 
 /// 读按键的线程的开关。
 #[derive(Clone, Default)]
@@ -87,10 +90,11 @@ impl Reader {
     }
 }
 
-/// 读到有人敲门为止，交回真；`send` 不收了、终端读不了交回假。终端的回话先截下（`reader/replies.rs`），一口气到的
-/// 一串按键再认是不是粘贴（`reader/burst.rs`）。
+/// 读到有人敲门为止，交回真；`send` 不收了、终端读不了交回假。拆散的鼠标上报先认回鼠标（`reader/stray_mouse.rs`），
+/// 终端的回话再截下（`reader/replies.rs`），一口气到的一串按键再认是不是粘贴（`reader/burst.rs`）。
 async fn read_until_knocked(send: &impl Fn(Read) -> bool, knock: &Notify) -> bool {
     let mut events = EventStream::new();
+    let mut strays = StrayMouse::default();
     let mut replies = Replies::default();
     let mut burst = Burst::default();
     let hand = |out: Vec<Read>| out.into_iter().all(send);
@@ -101,13 +105,22 @@ async fn read_until_knocked(send: &impl Fn(Read) -> bool, knock: &Notify) -> boo
             .flat_map(|read| burst.feed(read, now))
             .collect::<Vec<_>>()
     };
+    // 认回鼠标以后的几个事件截下回话：交回往下交的。
+    let sift = |replies: &mut Replies, events: Vec<Event>| {
+        events
+            .into_iter()
+            .flat_map(|event| replies.feed(event))
+            .collect::<Vec<_>>()
+    };
     loop {
-        let holding = replies.holding();
+        let holding = replies.holding() || strays.holding();
         let until = burst.deadline();
         tokio::select! {
             got = poll_fn(|cx| std::pin::Pin::new(&mut events).poll_next(cx)) => match got {
                 Some(Ok(event)) => {
-                    if !hand(through(&mut burst, replies.feed(backspace_from_ctrl_h(event)))) {
+                    let events = strays.feed(backspace_from_ctrl_h(event));
+                    let reads = sift(&mut replies, events);
+                    if !hand(through(&mut burst, reads)) {
                         return false;
                     }
                 }
@@ -116,7 +129,10 @@ async fn read_until_knocked(send: &impl Fn(Read) -> bool, knock: &Notify) -> boo
                 _ => return false,
             },
             () = tokio::time::sleep(replies::WAIT), if holding => {
-                if !hand(through(&mut burst, replies.expire())) {
+                let events = strays.expire();
+                let mut reads = sift(&mut replies, events);
+                reads.extend(replies.expire());
+                if !hand(through(&mut burst, reads)) {
                     return false;
                 }
             }
@@ -126,7 +142,10 @@ async fn read_until_knocked(send: &impl Fn(Read) -> bool, knock: &Notify) -> boo
                 }
             }
             () = knock.notified() => {
-                let mut out = through(&mut burst, replies.expire());
+                let events = strays.expire();
+                let mut reads = sift(&mut replies, events);
+                reads.extend(replies.expire());
+                let mut out = through(&mut burst, reads);
                 out.extend(burst.expire());
                 return hand(out);
             }
