@@ -116,6 +116,7 @@ impl Settings {
             mut queue,
             mut done,
             progress,
+            names,
         }) = self.more.store.flow.take()
         else {
             return;
@@ -129,6 +130,7 @@ impl Settings {
                 queue,
                 done,
                 progress,
+                names,
             });
             return;
         }
@@ -142,15 +144,17 @@ impl Settings {
 
     /// 卸、升级、批了能力再开，成了：升级的照回应的 `upgraded` 写升了哪几个。
     fn store_done(&mut self, got: &Value, texts: &Texts) {
-        let Some(Flow::Running { doing, .. }) = self.more.store.flow.take() else {
+        let Some(Flow::Running { doing, names, .. }) = self.more.store.flow.take() else {
             return;
         };
         let words = &texts.more.store;
+        // 名字照开始做时记下的（卸掉的那个可能已经不在重读过的列表里），记下以后才装上的照现在的列表，都没有的写编号
         let name = |id: &str| {
-            self.more
-                .store
-                .local(id)
-                .map_or(id, |p| p.name.as_str())
+            names
+                .get(id)
+                .map(String::as_str)
+                .or_else(|| self.more.store.local(id).map(|p| p.name.as_str()))
+                .unwrap_or(id)
                 .to_string()
         };
         let line = match &doing {

@@ -52,6 +52,9 @@ pub enum Flow {
         done: Vec<String>,
         /// 每个包到了哪一段（`package.progress`）。
         progress: Vec<Progress>,
+        /// 开始做的时候装着的包各叫什么（编号 → 名字）：卸完写「已卸载 名字」照它。核心（PK-9 起）装卸在后台答，软件包变了的推送
+        /// 可能比回应先到，列表先重读、卸掉的那个已经不在里面，回应来了再查就只剩编号（2026-12-01 换钉核心 911274bcc 时测出来）。
+        names: std::collections::HashMap<String, String>,
     },
 }
 
@@ -210,11 +213,18 @@ impl Settings {
                 self.ask("package.enable", params, Waiting::Store(Ask::Done));
             }
         }
+        let names = self
+            .more
+            .store
+            .locals()
+            .map(|p| (p.id.clone(), p.name.clone()))
+            .collect();
         self.more.store.flow = Some(Flow::Running {
             doing,
             queue,
             done: Vec::new(),
             progress: Vec::new(),
+            names,
         });
     }
 
