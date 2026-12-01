@@ -90,37 +90,23 @@ impl Reader {
     }
 }
 
-/// 读到有人敲门为止，交回真；`send` 不收了、终端读不了交回假。拆散的鼠标上报先认回鼠标（`reader/stray_mouse.rs`），
-/// 终端的回话再截下（`reader/replies.rs`），一口气到的一串按键再认是不是粘贴（`reader/burst.rs`）。
+/// 读到有人敲门为止，交回真；`send` 不收了、终端读不了交回假。读到一个事件，同一次读进来、已经在 crossterm 手里的接着拿
+/// （问一句还有没有，不等），一批一起认：拆散的鼠标上报认回鼠标（`reader/stray_mouse.rs`），终端的回话截下（`reader/replies.rs`），
+/// 一批里一口气来的一串按键认是不是粘贴（`reader/burst.rs`）。认完当场交出去，不设定时器等下一个（2026-12-02 主人：「无论如何
+/// 都不应该等」；原来每个写字的键先攒 8 毫秒看有没有下一个，lite2 的基准测试量出打一个字 9～14 毫秒才显示，`Esc`、`[` 还多等
+/// 20 毫秒）。一串被拆在两次读里的（`ESC` 正好落在上一次读的末尾）认不出来，照原样交回。
 async fn read_until_knocked(send: &impl Fn(Read) -> bool, knock: &Notify) -> bool {
     let mut events = EventStream::new();
     let mut strays = StrayMouse::default();
     let mut replies = Replies::default();
     let mut burst = Burst::default();
     let hand = |out: Vec<Read>| out.into_iter().all(send);
-    let through = |burst: &mut Burst, reads: Vec<Read>| {
-        let now = Instant::now();
-        reads
-            .into_iter()
-            .flat_map(|read| burst.feed(read, now))
-            .collect::<Vec<_>>()
-    };
-    // 认回鼠标以后的几个事件截下回话：交回往下交的。
-    let sift = |replies: &mut Replies, events: Vec<Event>| {
-        events
-            .into_iter()
-            .flat_map(|event| replies.feed(event))
-            .collect::<Vec<_>>()
-    };
     loop {
-        let holding = replies.holding() || strays.holding();
-        let until = burst.deadline();
         tokio::select! {
             got = poll_fn(|cx| std::pin::Pin::new(&mut events).poll_next(cx)) => match got {
                 Some(Ok(event)) => {
-                    let events = strays.feed(backspace_from_ctrl_h(event));
-                    let reads = sift(&mut replies, events);
-                    if !hand(through(&mut burst, reads)) {
+                    let (batch, alive) = ready_too(&mut events, event).await;
+                    if !hand(judge(&mut strays, &mut replies, &mut burst, batch)) || !alive {
                         return false;
                     }
                 }
@@ -128,29 +114,43 @@ async fn read_until_knocked(send: &impl Fn(Read) -> bool, knock: &Notify) -> boo
                 Some(Err(e)) if e.kind() == ErrorKind::Interrupted => {}
                 _ => return false,
             },
-            () = tokio::time::sleep(replies::WAIT), if holding => {
-                let events = strays.expire();
-                let mut reads = sift(&mut replies, events);
-                reads.extend(replies.expire());
-                if !hand(through(&mut burst, reads)) {
-                    return false;
-                }
-            }
-            () = sleep_until(until), if until.is_some() => {
-                if !hand(burst.expire()) {
-                    return false;
-                }
-            }
-            () = knock.notified() => {
-                let events = strays.expire();
-                let mut reads = sift(&mut replies, events);
-                reads.extend(replies.expire());
-                let mut out = through(&mut burst, reads);
-                out.extend(burst.expire());
-                return hand(out);
-            }
+            () = knock.notified() => return true,
         }
     }
+}
+
+/// 读到 `first` 以后，同一次读进来、已经在 crossterm 手里的接着拿：`poll(0)` 只问不等；刚交出一个事件时 crossterm 叫醒用的
+/// 那条线程闲着、不占着读的锁，问得准，再拿一个当场就有，不会把叫醒的那一路换成别的。交回这一批和终端还读不读得了。
+async fn ready_too(events: &mut EventStream, first: Event) -> (Vec<Event>, bool) {
+    let mut batch = vec![first];
+    while ratatui::crossterm::event::poll(Duration::ZERO).unwrap_or(false) {
+        match poll_fn(|cx| std::pin::Pin::new(&mut *events).poll_next(cx)).await {
+            Some(Ok(event)) => batch.push(event),
+            Some(Err(e)) if e.kind() == ErrorKind::Interrupted => break,
+            _ => return (batch, false),
+        }
+    }
+    (batch, true)
+}
+
+/// 一批认完交回：鼠标上报、回话、粘贴各认一遍，这一批里没凑成整串的照原样放回（不留到下一批）。
+fn judge(
+    strays: &mut StrayMouse,
+    replies: &mut Replies,
+    burst: &mut Burst,
+    batch: Vec<Event>,
+) -> Vec<Read> {
+    let mut events: Vec<Event> = batch
+        .into_iter()
+        .flat_map(|event| strays.feed(backspace_from_ctrl_h(event)))
+        .collect();
+    events.extend(strays.expire());
+    let mut reads: Vec<Read> = events
+        .into_iter()
+        .flat_map(|event| replies.feed(event))
+        .collect();
+    reads.extend(replies.expire());
+    burst.batch(reads)
 }
 
 /// 有的终端把退格键发成 `Ctrl+H`（0x08），crossterm 读成 `Ctrl` 加 `h`，原来哪都不认、删不了字（2026-11-25 查出）：
@@ -168,12 +168,5 @@ fn backspace_from_ctrl_h(event: Event) -> Event {
             })
         }
         other => other,
-    }
-}
-
-/// 等到 `until`；没有的当场就到（只在有的时候等）。
-async fn sleep_until(until: Option<Instant>) {
-    if let Some(until) = until {
-        tokio::time::sleep_until(tokio::time::Instant::from_std(until)).await;
     }
 }

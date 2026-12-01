@@ -2,28 +2,20 @@
 //! 记录，根本不产生 `Event::Paste`，粘进来的每一行末尾的回车就是按了回车，多行的字被拆成好几条消息发出去（2026-11-24
 //! 用户报）。Unix 上不发括号粘贴的终端也一样。
 //!
-//! 这里照到达的快慢认：一个写字的键（字、回车、Tab）先攒着，[`CHAR_GAP`] 里来了下一个的接着攒，一串里相邻两个都在
-//! [`STREAM_GAP`] 以内就算一口气到的；停下来以后，攒了至少 [`LEAST`] 个、有回车而且回车后面还跟着字的，整串当一次粘贴
-//! 交回（回车是换行、不是发送），别的照原样一个一个交回。人打字两个键之间少有快过 8 毫秒的，回车更不会紧跟在字后面这么快，
-//! 正常打字认不成粘贴。一串不从回车开始（打头的回车是发送）；回车只在最后的（字打完紧跟一个回车：语音输入、自动输入的
-//! 工具这样发一句）照原样交回、回车照旧是发送，同 LiteMiyu 的 `unbracketed.rs`；没有回车的一串不到 [`LONG`] 个字、或者
-//! 全是同一个字的照原样交回，打得快的、输入法一次上屏的几个字都和原来一样；够长的当一次粘贴（2026-11-28 lite2 转来，
-//! LiteMiyu PA-1）。每个写字的键最多晚 [`CHAR_GAP`] 交出去。
+//! 这里照一次读进来的那一批认（`reader.rs` 的 `ready_too`：同一次读进来、已经在 crossterm 手里的一起拿，问一句还有没有，
+//! 不等）：一批里写字的键（字、回车、Tab）连成一串，至少 [`LEAST`] 个、有回车而且回车后面还跟着字的，整串当一次粘贴交回（回车
+//! 是换行、不是发送），别的照原样一个一个交回。人打字一次只读进来一个键，回车更不会和后面的字一起读进来，正常打字认不成粘贴。
+//! 一串不从回车开始（打头的回车是发送）；回车只在最后的（字打完紧跟一个回车：语音输入、自动输入的工具这样发一句）照原样交回、
+//! 回车照旧是发送，同 LiteMiyu 的 `unbracketed.rs`；没有回车的一串不到 [`LONG`] 个字、或者全是同一个字的照原样交回，打得快的、
+//! 输入法一次上屏的几个字都和原来一样；够长的当一次粘贴（2026-11-28 lite2 转来，LiteMiyu PA-1）。
 //!
-//! 门槛照 Codex 的同一处（`codex-rs/tui/src/bottom_pane/paste_burst.rs`：相邻 8 毫秒、至少 3 个，Windows 上一串的间隔放宽
-//! 到 60 毫秒，「Windows 上见过更慢的粘贴」）。
-
-use std::time::{Duration, Instant};
+//! 一批认完当场交出去，不留到下一批、不设定时器等下一个（2026-12-02 主人：「无论如何都不应该等」）。原来照到达的快慢认：每个
+//! 写字的键先攒 8 毫秒看有没有下一个，lite2 的基准测试量出每打一个字晚 9～14 毫秒才显示（别家 1～3 毫秒）。一次粘的字太多、被拆在
+//! 几次读里的，各批各认，有回车跟着字的那几批照样是粘贴，别的照字交，字一个不少。
 
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
 use super::Read;
-
-/// 第一个键之后多久来了下一个，才算开始一口气到的一串。
-pub const CHAR_GAP: Duration = Duration::from_millis(8);
-
-/// 已经是一串了，相邻两个最多隔多久还算这一串。
-pub const STREAM_GAP: Duration = Duration::from_millis(if cfg!(windows) { 60 } else { 8 });
 
 /// 一串至少几个键才可能是粘贴。
 const LEAST: usize = 3;
@@ -46,25 +38,18 @@ pub struct Burst {
     lines: bool,
     /// 上一个是回车（认 `\r\n`）。
     returned: bool,
-    /// 最后一个键什么时候到的。
-    last: Option<Instant>,
 }
 
 impl Burst {
-    /// 在攒的话，到什么时候还等不到下一个就收（[`Burst::expire`]）。
-    pub fn deadline(&self) -> Option<Instant> {
-        let last = self.last?;
-        Some(
-            last + if self.held.len() > 1 {
-                STREAM_GAP
-            } else {
-                CHAR_GAP
-            },
-        )
+    /// 认一批（同一次读进来的）：交回该交给主循环的，认完不留着。
+    pub fn batch(&mut self, reads: Vec<Read>) -> Vec<Read> {
+        let mut out: Vec<Read> = reads.into_iter().flat_map(|read| self.feed(read)).collect();
+        out.extend(self.expire());
+        out
     }
 
-    /// 读到一个事件（`now` 是它到的时刻）：交回该交给主循环的。
-    pub fn feed(&mut self, read: Read, now: Instant) -> Vec<Read> {
+    /// 这一批里的一个事件：交回该交给主循环的（攒进这一串的先不交）。
+    fn feed(&mut self, read: Read) -> Vec<Read> {
         let Read::Event(event) = read else {
             return vec![read];
         };
@@ -78,22 +63,17 @@ impl Burst {
             return out;
         };
         let mut out = Vec::new();
-        if self.deadline().is_some_and(|until| now > until) {
-            out = self.expire();
-        }
         // 一串不从回车开始：打头的回车是发送，当场交出去（发完马上又有字进来的，例如别的程序替人打的下一句，不并成一段）。
         if self.held.is_empty() && matches!(piece, Piece::Return | Piece::Newline) {
             out.push(Read::Event(event));
             return out;
         }
         self.add(event, piece);
-        self.last = Some(now);
         out
     }
 
-    /// 到点了等不到下一个（或者要停下读）：这一串收掉，交回该交的。
-    pub fn expire(&mut self) -> Vec<Read> {
-        self.last = None;
+    /// 这一批完了：这一串收掉，交回该交的。
+    fn expire(&mut self) -> Vec<Read> {
         self.returned = false;
         let text = std::mem::take(&mut self.text);
         let held = std::mem::take(&mut self.held);

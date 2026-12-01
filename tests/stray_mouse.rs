@@ -16,10 +16,9 @@ fn a_split_mouse_report_is_not_typed_into_the_input_box() {
     tui.type_text("ab");
     // 打头的 ESC 读丢了（Windows 上看到的样子）：只剩后半截。
     tui.key(b"[<35;11;23M[<35;10;23M");
-    // ESC 单独先到、后半截隔几毫秒才到（落在两次读里）：crossterm 先交一个 `Esc`，后面的照字交。
-    tui.send(b"\x1b");
-    std::thread::sleep(Duration::from_millis(5));
-    tui.key(b"[<35;12;23M");
+    // 读成单独的 `Esc` 和后半截、但在同一次读里的（同一批）：照样认回鼠标。ESC 和后半截落在两次读里的不再认（2026-12-02 主人：
+    // 不应该等，原来等 20 毫秒看下一次读）。
+    tui.key(b"\x1b[<35;12;23M");
     tui.pump(Duration::from_millis(200));
     assert_eq!(
         tui.input(),

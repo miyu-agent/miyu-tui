@@ -128,7 +128,6 @@ fn what_a_person_types_comes_through_as_it_was() {
     ] {
         let events = typed(text);
         assert_eq!(feed(&mut strays, events.clone()), events, "{text:?}");
-        assert!(!strays.holding(), "{text:?}");
     }
     // 中途断了的，后面紧跟的又是一串上报：前面的照原样，后面的认回鼠标。
     let mut want = typed("[<");
@@ -137,13 +136,12 @@ fn what_a_person_types_comes_through_as_it_was() {
 }
 
 #[test]
-fn it_holds_only_while_a_report_could_still_be_coming() {
+fn a_lone_bracket_is_handed_back_when_the_batch_ends() {
     let mut strays = StrayMouse::default();
     assert!(strays.feed(typed("[").remove(0)).is_empty());
-    assert!(strays.holding(), "`[` 打头先攒着");
-    // 等不到下一个：是人按的。
+    // `[` 打头先攒着；这一批完了没凑成整串：是人按的。
     assert_eq!(strays.expire(), typed("["));
-    assert!(!strays.holding());
+    assert!(strays.expire().is_empty(), "交回以后不再攒着");
     let paste = Event::Paste("[<35;1;1M".into());
     assert_eq!(strays.feed(paste.clone()), [paste], "粘贴的照旧");
 }
