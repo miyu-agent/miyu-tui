@@ -115,6 +115,8 @@ struct Kept {
 struct Book {
     kept: HashMap<Question, Kept>,
     flying: usize,
+    /// 同时在问的最多几个（平常是 [`MOST_FLYING`]；测试可以调小，`test_support::cap_flying`）。
+    most_flying: usize,
     wake: Wake,
     back: Sender<(Question, Answer)>,
     returned: Receiver<(Question, Answer)>,
@@ -136,6 +138,7 @@ pub fn run_in_background(wake: Wake) {
         *book = Some(Book {
             kept: HashMap::new(),
             flying: 0,
+            most_flying: MOST_FLYING,
             wake,
             back,
             returned,
@@ -234,7 +237,7 @@ impl Book {
         if self.kept.len() >= MOST_KEPT && !self.kept.contains_key(&question) {
             self.kept.retain(|_, k| k.flying);
         }
-        let can_fly = self.flying < MOST_FLYING;
+        let can_fly = self.flying < self.most_flying;
         let kept = self.kept.entry(question.clone()).or_insert(Kept {
             answer: None,
             at: None,

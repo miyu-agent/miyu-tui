@@ -11,7 +11,7 @@ use serde_json::json;
 
 use super::super::{Plan, RowCache, build};
 use crate::core::ToolStatus;
-use crate::probe::{fs_calls, run_in_background, settle};
+use crate::probe::{cap_flying, fs_calls, run_in_background, settle};
 use crate::transcript::{Kind, Segment, Step, StepKind, ToolState, Transcript};
 use crate::ui::test_support::{Fixture, fresh_rows};
 
@@ -38,6 +38,19 @@ fn background() -> Arc<AtomicUsize> {
         count.fetch_add(1, Ordering::SeqCst);
     }));
     woke
+}
+
+/// 照主循环那样画到答案不再变：画一帧（问还不知道的），等后台在问的都回来，答案变了就再画一帧。交回最后一帧。
+fn until_answered<T>(mut draw: impl FnMut() -> T) -> T {
+    for _ in 0..20 {
+        let before = crate::probe::revision();
+        let rows = draw();
+        settle();
+        if crate::probe::revision() == before {
+            return rows;
+        }
+    }
+    panic!("画了 20 帧答案还在变");
 }
 
 /// 排好的行里每一行的字。
@@ -105,14 +118,13 @@ fn texts_of(rows: &[crate::ui::rows::Row]) -> Vec<String> {
     rows.iter().map(|r| r.line.to_string()).collect()
 }
 
-#[test]
-fn paths_in_live_step_titles_and_replies_link_only_once_known() {
-    let woke = background();
+/// 进行中的一段三步、一句回答，各带一个路径（三步的标题、回答里的一个）：交回装好人话的测具和正文。
+fn live_scene(tag: &str) -> (Fixture, Transcript) {
     let mut f = Fixture::new();
     let face = |name: &str| json!({"name": name, "subject": "path"});
     f.human = crate::human::Human::from_reply(&json!({"language": "zh", "tools": {
         "read": face("读取"), "edit": face("编辑"), "write": face("写入")}}));
-    let paths = scratch_files("live", &["甲.rs", "乙.rs", "丙.rs", "丁.rs"]);
+    let paths = scratch_files(tag, &["甲.rs", "乙.rs", "丙.rs", "丁.rs"]);
     let t0 = Instant::now();
     let mut seg = Segment::new();
     for (k, path) in paths[..3].iter().enumerate() {
@@ -139,6 +151,13 @@ fn paths_in_live_step_titles_and_replies_link_only_once_known() {
     t.entries.last_mut().unwrap().segment = Some(seg);
     // 每个路径头一帧只问一次（同一个问题后台问回来得快的，同一帧后面再问就知道了）。
     t.note(Kind::Reply, format!("改好了：`{}`", paths[3]));
+    (f, t)
+}
+
+#[test]
+fn paths_in_live_step_titles_and_replies_link_only_once_known() {
+    let woke = background();
+    let (f, t) = live_scene("live");
     let ctx = f.ctx();
     let cache = RefCell::new(RowCache::default());
     let links = |rows: &super::super::Rows| linked(rows.present());
@@ -150,9 +169,30 @@ fn paths_in_live_step_titles_and_replies_link_only_once_known() {
     assert_eq!(links(&rows), 0, "还不知道在不在的不画成能点的");
     settle();
     assert!(woke.load(Ordering::SeqCst) > 0);
-    let rows = build(&t.entries, &ctx, &cache, Plan::all());
+    // 同时在后台问的有上限（`probe` 的 `MOST_FLYING`）：超出的那几件这两帧没发出去，照主循环那样，问回来叫醒、重画时接着发，
+    // 画到答案不再变为止（2026-12-01：原来只等一次就断言，机器忙时第二帧位置还没空出来，剩下的没发，偶尔只有 1 个能点）
+    let rows = until_answered(|| build(&t.entries, &ctx, &cache, Plan::all()));
     assert_eq!(links(&rows), 4, "三步的标题、回答里的一个路径都能点了");
     assert_eq!(fs_calls(), before);
+}
+
+/// 排一条的半路答案回来了，不能当成已经照新答案排过（2026-12-01：行缓存原来排完才记账的版本，排的时候问到的答案半路回来、版本
+/// 加了，指纹里记的是新版本，排出来的却照「不知道」，以后答案不再变就一直用这份旧行，步骤标题里的路径一直不能点）。同时在问的
+/// 上限调成 2，问的比上限多，答案常在排的半路回来；跑 20 遍，原来大多数遍里只有 1 个能点。
+#[test]
+fn an_answer_that_comes_back_while_an_entry_is_laid_is_not_missed() {
+    for round in 0..20 {
+        let _woke = background();
+        cap_flying(2);
+        let (f, t) = live_scene(&format!("mid-{round}"));
+        let ctx = f.ctx();
+        let cache = RefCell::new(RowCache::default());
+        build(&t.entries, &ctx, &cache, Plan::all());
+        build(&t.entries, &ctx, &cache, Plan::all());
+        settle();
+        let rows = until_answered(|| build(&t.entries, &ctx, &cache, Plan::all()));
+        assert_eq!(linked(rows.present()), 4, "第 {round} 遍");
+    }
 }
 
 #[test]
