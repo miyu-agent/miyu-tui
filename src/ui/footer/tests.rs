@@ -74,8 +74,8 @@ fn a_long_part_that_does_not_fit_lets_a_shorter_one_in() {
 #[test]
 fn a_crowded_line_shortens_the_model_before_dropping_numbers() {
     // 2026-10-11 项目主人定：放不下时模型编号先只写最后一段，空出的地方给速度、上下文、累计；宽的照旧写全。
-    // 2026-10-19 项目主人：速度、花费比权限级别的字先丢；累计、上下文比它晚。格子的 `keep` 照真的：速度 1、花费 2、
-    // 累计 3、上下文 4。
+    // 2026-10-19 项目主人：界面块、花费比权限级别的字先丢；累计、上下文比它晚。2026-12-01 主人：累计比供应商名先丢。
+    // 格子的 `keep` 照真的：界面块 0、花费 2、累计 3、上下文 4（`usage_cell::KEEP_*`）。
     let full = || {
         vec![
             Span::raw("▣ 工作区 · "),
@@ -90,7 +90,7 @@ fn a_crowded_line_shortens_the_model_before_dropping_numbers() {
     };
     let cells = || {
         vec![
-            part(1, "41 tok/s"),
+            part(0, "build ok"),
             part(4, "342.6k/1M(32.7%)"),
             part(3, "Σ27.5M(C97.3%)"),
             part(2, "¥0.12"),
@@ -104,11 +104,11 @@ fn a_crowded_line_shortens_the_model_before_dropping_numbers() {
     assert_eq!(left.to_string(), "▣ 工作区 · deepseek-v4.1-flash dev · max");
     assert_eq!(
         right.to_string(),
-        "41 tok/s · 342.6k/1M(32.7%) · Σ27.5M(C97.3%) · ¥0.12"
+        "build ok · 342.6k/1M(32.7%) · Σ27.5M(C97.3%) · ¥0.12"
     );
     let (left, _, _) = split(lefts(), cells(), 0, 140);
     assert!(left.to_string().contains("relaypass/"), "宽的照旧写全");
-    // 再窄：速度、花费先丢，权限级别的字还在。
+    // 再窄：界面块、花费先丢，权限级别的字还在。
     let (left, right, _) = split(lefts(), cells(), 0, 82);
     assert_eq!(left.to_string(), "▣ 工作区 · deepseek-v4.1-flash dev · max");
     assert_eq!(right.to_string(), "342.6k/1M(32.7%) · Σ27.5M(C97.3%)");
@@ -116,9 +116,15 @@ fn a_crowded_line_shortens_the_model_before_dropping_numbers() {
     let (left, right, _) = split(lefts(), cells(), 0, 70);
     assert_eq!(left.to_string(), "▣ deepseek-v4.1-flash dev · max");
     assert_eq!(right.to_string(), "342.6k/1M(32.7%) · Σ27.5M(C97.3%)");
-    // 最窄：供应商名也收掉。
-    let (left, _, _) = split(lefts(), cells(), 0, 62);
+    // 再窄：累计比供应商名先丢（2026-12-01 主人：「总消耗应该比供应商更先隐藏」）。
+    // 累计放不下时短的花费照样能进（2026-10-11 那一条）。
+    let (left, right, _) = split(lefts(), cells(), 0, 62);
+    assert_eq!(left.to_string(), "▣ deepseek-v4.1-flash dev · max");
+    assert_eq!(right.to_string(), "342.6k/1M(32.7%) · ¥0.12");
+    // 最窄：供应商名也收掉，上下文留到最后。
+    let (left, right, _) = split(lefts(), cells(), 0, 46);
     assert_eq!(left.to_string(), "▣ deepseek-v4.1-flash · max");
+    assert_eq!(right.to_string(), "342.6k/1M(32.7%)");
 }
 
 #[test]
