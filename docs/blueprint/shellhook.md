@@ -12,6 +12,9 @@
 |---|---|
 | `src/shellhook/mod.rs` | 参数（都是具名的）、分给几个子命令、退出码 |
 | `src/shellhook/install.rs` | 装、删、看装没装 |
+| `src/shellhook/old.rs` | 旧版（0.7）装的那一份：认、备份再删、提醒（「旧版那一份」） |
+| `src/shellhook/lite.rs` | LiteMiyu 装的那一份：认、问要不要替换、停用（「LiteMiyu 那一份」） |
+| `src/shellhook/marks.rs`、`backup.rs` | 启动文件里带记号的一段怎么认、照字节去掉；动之前的备份（旧版、LiteMiyu 两份共用） |
 | `src/shellhook/script.rs` | shell 起来时现印的脚本 |
 | `src/shellhook/shells.rs` | 认得的三种 shell：叫什么、装在哪、引号怎么写、照上一层进程认 |
 | `src/shellhook/classify.rs` | 多行的一段是命令还是话（照旧版 `--shell-classify`） |
@@ -38,7 +41,7 @@
 
 | 命令 | 谁用 | 做什么 |
 |---|---|---|
-| `install [--shell <名字>] [--program <路径>]` | 人 | 装进 shell。`--shell` 没给的照上一层进程认（Linux 读 `/proc/<ppid>/comm`），再照 `SHELL`；Windows 上照 `PSModulePath` 里 PowerShell 自己加的用户模块目录认 5.1、7（系统目录 cmd 里也有，不算）；认不出的说一声、退出码 1 |
+| `install [--shell <名字>] [--program <路径>] [--replace]` | 人 | 装进 shell。`--replace`：LiteMiyu 的那一份也在的不问，停用它再装（「LiteMiyu 那一份」）。`--shell` 没给的照上一层进程认（Linux 读 `/proc/<ppid>/comm`），再照 `SHELL`；Windows 上照 `PSModulePath` 里 PowerShell 自己加的用户模块目录认 5.1、7（系统目录 cmd 里也有，不算）；认不出的说一声、退出码 1 |
 | `uninstall [--shell <名字>]` | 人 | 删掉 |
 | `status` | 人 | 三种 shell 各一行：装没装、装在哪；记的程序不在了的说要重装；旧版那一份也在的说一声（哪个文件、启动文件里的第几行；只说不删，删是 `install` 的事，见「旧版那一份」） |
 | `script --shell <名字> --program <路径>` | 装进去的那一行 | 印这种 shell 的脚本 |
@@ -49,7 +52,7 @@
 
 `-h` 的英文用法照认得的五种写全：`fish`、`bash`、`zsh`、`pwsh`、`powershell`（2026-11-15 三平台摸底：原来只写前三种，和中文报错的五种对不上）。
 
-终端界面的第一次引导不走命令行，直接调 `shellhook::setup`（2026-10-23 项目主人要引导里加一步「是否无缝集成至终端」）：`shells()` 列这台机器上有的 shell（PATH 上找得到的、找不到却装过的）和装没装，`install(名字)`、`uninstall(名字)` 照 `install`、`uninstall` 那一套装、删，不往标准输出印，失败交回给人看的一句。`install` 清旧版那一份的话（「旧版那一份」第 6 条）跟着交回：装成了的交回这几行，失败的那一句后面也跟着这几行，界面不丢。
+终端界面的第一次引导不走命令行，直接调 `shellhook::setup`（2026-10-23 项目主人要引导里加一步「是否无缝集成至终端」）：`shells()` 列这台机器上有的 shell（PATH 上找得到的、找不到却装过的）和装没装，`install(名字)`、`uninstall(名字)` 照 `install`、`uninstall` 那一套装、删，不往标准输出印，失败交回给人看的一句。`install` 清旧版那一份的话（「旧版那一份」第 6 条）跟着交回：装成了的交回这几行，失败的那一句后面也跟着这几行，界面不丢。LiteMiyu 的那一份也在的，`shells()` 那一种带 `litemiyu`，界面给「替换并安装」，选它调 `replace(名字)`（「LiteMiyu 那一份」第 5 条）。
 
 1. 帮助（`-h`）只列给人用的三个。用法写错了退出码 2，别的出错 1，同核心命令行（设计 22 O1）。
 2. `--program`：脚本调哪个程序，没给的照这个程序旁边的 `miyu`（随 Miyu 装的界面放在它旁边，设计 32 第六节），没有的调自己。不按名字去 PATH 里找：并行期 PATH 上的 `miyu` 是旧版（设计 27）。临时部署用包装脚本的，装的时候写 `--program <包装脚本>`。认自己在哪会解开链接（Linux 读 `/proc/self/exe`）：PATH 上有同名、指着同一个文件的另一个路径的，记 PATH 上那个（Homebrew 把程序放在 `Cellar/miyu/<版本>/bin/`、在 `bin` 里放链接，记真路径的升级、清掉旧版以后装进去的那一行就不起作用了，2026-10-26 项目主人问到升级时查出来）；只认同一个文件，PATH 上别的 `miyu` 照旧不算；它自己就在 PATH 上的照旧。
@@ -63,6 +66,7 @@
 4. 再装一次换掉原来那一段，不加第二段；回「已更新」。
 5. 顺着符号链接写到它指的文件，链接还是链接；先写在旁边再换过去，权限照原来的。
 6. 旧版那一份也在的：两份都接管回车，一句话会交两遍。`install` 先备份再删，`status`、`doctor` 只说一声（下面「旧版那一份」）。
+7. LiteMiyu 的那一份也在的：同样两份都接管回车。`install` 先问要不要替换（下面「LiteMiyu 那一份」）。
 
 ### 旧版那一份
 
@@ -83,6 +87,27 @@
 5. 哪一步出了错（备份写不了、原文件改不了）：那一处原样不动，说清原因，再照 `status` 的话提醒一遍旧的还在；新的照装，退出码照装的结果。装新段的那个文件（`.bashrc`、`.zshrc`）备份成了、写不进去的，新的也没装上：`install` 照失败（退出码 1），话里带着备份在哪、旧的还在，别处的旧的这时还没动。
 6. 说什么：每清一处一行，写清删的是哪个文件的第几行到第几行（动之前原文件里的行号；fish 是哪个文件，或哪个链接、原来指到哪）、备份在哪。终端界面第一次引导里（`setup::install`）不往标准输出印，这几行跟着结果交回去由界面显示。
 7. `status`、`doctor` 不删，只说一声：三种 shell 的都看（bash、zsh 写明哪个文件第几行），这种 shell 还没装这一版的也说，告诉人装上这种 shell 的集成时会备份后清掉。
+
+### LiteMiyu 那一份
+
+2026-12-01 项目主人定（LiteMiyu 的会话转来，主人原话「那就改进」）：LiteMiyu 也往 shell 里装一份集成，也接管回车，两份都装着时在 shell 里说一句会发两遍。LiteMiyu 装的时候已经会认 Miyu 的（含 0.7.x 旧版）；这边 `install` 也认它的，照下面问要不要替换。
+
+1. 认什么（照 LiteMiyu 的 `cli/shellhook/install.rs`、`shells.rs`：它和这边照同一套地方放）：
+   - bash 的 `~/.bashrc`、zsh 的 `$ZDOTDIR/.zshrc`（没设的 `~`）：一个整行的 `# >>> litemiyu shellhook >>>` 到它后面最近的那个整行的 `# <<< litemiyu shellhook <<<`，连两行记号；整行、配对、没有结尾的开头怎么算，同「旧版那一份」第 1 条。
+   - fish 的 `$XDG_CONFIG_HOME/fish/conf.d/litemiyu-shellhook.fish`（没设的 `~/.config`）：第一行以 `# >>> litemiyu shellhook >>>` 开头才认，认不出的不碰。
+   - 只看这次装的那种 shell 的。PowerShell LiteMiyu 不装，不找。
+2. 没发现的照常装。发现了的照这几种办，先对上哪种算哪种：
+   - 带 `--replace`：不问，停用它再装。
+   - LiteMiyu 的程序 `litemiyu` 不在 PATH 上（那一段调的程序已经没了）：不问，停用它再装，说清动了哪个文件。
+   - 标准输入是终端：在标准错误上说在哪发现的、问「是否替换成 Miyu 的？[y/N]」。答 `y`、`yes`（不分大小写）停用它再装；答别的不装、退出码 1，说一句带 `--replace` 的命令。
+   - 标准输入不是终端（脚本里调）：不装、退出码 1，在标准错误印出能直接复制的命令：先 `litemiyu shellhook uninstall --shell <名字>` 再 `miyu shellhook install --shell <名字>`，或者一步 `miyu shellhook install --shell <名字> --replace`。装的时候写了 `--program` 的，命令里照样带上。
+3. 怎么停用：
+   - `litemiyu` 在 PATH 上的先调 `litemiyu shellhook uninstall --shell <名字>`（标准输入接空；`HOME`、`XDG_CONFIG_HOME`、`ZDOTDIR` 给它这边认路径用的那一份），调完再看一遍。
+   - 程序不在的、调完还在的（它出了错、退出码不是 0 也走这一条）自己停用：启动文件先整份备份到同目录的 `<文件名>.litemiyu-hook.bak`（已有的不盖、往后编号，权限照原文件，写法同「旧版那一份」第 3 条），备份成了才去掉记号之间那一段连两行记号，别的字节一个不动；fish 的那个文件改名成 `litemiyu-shellhook.fish.litemiyu-hook.bak`（不以 `.fish` 结尾，fish 不读它）。
+   - 只有开头没有结尾的那一段：不动、不装，说在第几行、请手动删掉再装。备份、改写出了错的：那一处原样不动、不装，说清原因。
+   - 这边 fish 的那个文件不是自己写的（新的装不上）：LiteMiyu 那一份也不动，不问，照「装在哪、装进去什么」第 3 条报（不然两份都没了，同「旧版那一份」第 4 条）。
+4. 说什么：调了 `litemiyu` 的说调的是哪条命令；自己停用的每一处一行，写清哪个文件（启动文件写第几行到第几行，动之前原文件里的行号）、备份在哪。
+5. 引导（`setup`）：`shells()` 里装着 LiteMiyu 那一份的那种 shell 带 `litemiyu`，界面这时给一个「替换并安装」（字表的 `lite_choice`），选它调 `setup::replace(名字)`，同 `--replace`；`setup::install(名字)` 遇到 LiteMiyu 那一份、程序还在的不装，交回一句「选「替换并安装」会先停用它再装」。引导不问、不读标准输入。程序已经不在的同第 2 条，直接停用再装。
 
 ### shell 的脚本（fish、zsh、bash）
 

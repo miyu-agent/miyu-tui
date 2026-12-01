@@ -3,9 +3,12 @@
 //!
 //! 给人用的是 `install`、`uninstall`、`status`；`script`、`classify`、`say` 是 shell 脚本调的，帮助里不列。
 
+mod backup;
 mod classify;
 mod doctor;
 mod install;
+mod lite;
+mod marks;
 mod old;
 mod paste;
 mod say;
@@ -30,7 +33,7 @@ pub const USAGE: &str = "Usage: miyu shellhook <command> [options]
 Talk to Miyu from your shell: type a sentence at the prompt and press Enter.
 
 Commands:
-  install [--shell <fish|bash|zsh|pwsh|powershell>] [--program <path>]
+  install [--shell <fish|bash|zsh|pwsh|powershell>] [--program <path>] [--replace]
                  hook into the shell (detected from the parent process unless --shell is given)
   uninstall [--shell <fish|bash|zsh|pwsh|powershell>]
                  remove the hook
@@ -40,6 +43,7 @@ Commands:
 Options:
   --shell <name>     fish, bash, zsh, pwsh (PowerShell 7) or powershell (Windows PowerShell 5.1)
   --program <path>   the program the hook calls (default: the `miyu` next to this program)
+  --replace          turn off LiteMiyu's shell hook without asking, then install
   -h, --help         print this help
   -V, --version      print the version";
 
@@ -130,7 +134,7 @@ fn run(args: Vec<String>, words: &Words, stale: bool) -> ExitCode {
     };
     let result = match command {
         "install" => with_shell(&options, words, |shell| {
-            install::install(shell, options.program.clone(), words)
+            install::install(shell, options.program.clone(), options.replace, words)
         }),
         "uninstall" => with_shell(&options, words, |shell| install::uninstall(shell, words)),
         "status" => install::status(words),
@@ -233,6 +237,8 @@ struct Options {
     pending: bool,
     /// `say` 这一句是 `/edit` 改过的：替换上一轮重来。
     redo: bool,
+    /// `install` 遇到 LiteMiyu 的那一份不问，停用它再装（蓝图「LiteMiyu 那一份」）。
+    replace: bool,
 }
 
 impl Options {
@@ -253,6 +259,7 @@ impl Options {
                 "--watch" => options.watch = Some(args.next().ok_or_else(value)?.into()),
                 "--pending" => options.pending = true,
                 "--redo" => options.redo = true,
+                "--replace" => options.replace = true,
                 "--above" => {
                     let rows = args.next().ok_or_else(value)?;
                     options.above = Some(rows.parse().map_err(|_| format!("bad rows: {rows}"))?);

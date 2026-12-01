@@ -33,6 +33,12 @@ fn options_are_named_and_unknown_ones_are_refused() {
     let parsed = Options::parse(&args(&["--shell", "fish", "--program", "/x/miyu"])).unwrap();
     assert_eq!(parsed.shell, Some(Shell::Fish));
     assert_eq!(parsed.program, Some(PathBuf::from("/x/miyu")));
+    assert!(!parsed.replace);
+    let parsed = Options::parse(&args(&["--shell", "bash", "--replace"])).unwrap();
+    assert!(
+        parsed.replace,
+        "`install --replace`：LiteMiyu 的那一份不问，停用再装"
+    );
     for bad in [
         &["fish"][..],
         &["--shell"],

@@ -36,14 +36,21 @@ pub enum Done {
     Foreign,
 }
 
-/// 装进 `shell`：调 `program`，没给的照默认（[`default_program`]）。
+/// 装进 `shell`：调 `program`，没给的照默认（[`default_program`]）。LiteMiyu 的那一份也在的先照 `replace`（`--replace`）
+/// 问、停用或者不装（`lite.rs`）。
 ///
 /// # Errors
 ///
-/// 读写文件失败、找不到程序。
-pub fn install(shell: Shell, program: Option<PathBuf>, words: &Words) -> io::Result<()> {
+/// 读写文件失败、找不到程序、LiteMiyu 的那一份还在（话里说怎么办）。
+pub fn install(
+    shell: Shell,
+    program: Option<PathBuf>,
+    replace: bool,
+    words: &Words,
+) -> io::Result<()> {
     let env = |name: &str| std::env::var(name).ok();
     let path = shell.target(&env).ok_or_else(no_home)?;
+    let given = program.is_some();
     let program = match program {
         Some(program) => std::path::absolute(program)?,
         None => default_program()?,
@@ -55,6 +62,10 @@ pub fn install(shell: Shell, program: Option<PathBuf>, words: &Words) -> io::Res
             &[("program", &program)],
         )));
     }
+    // 停用 LiteMiyu 那一份的话先印（蓝图「LiteMiyu 那一份」第 4 条）。
+    for said in super::lite::from_cli(shell, &env, replace, given.then_some(&*program), words)? {
+        say(&said);
+    }
     let (done, said) = super::old::install(shell, &path, &program, &env, words)?;
     let shown = path.display().to_string();
     let values = [("path", shown.as_str()), ("shell", shell.name())];
@@ -63,19 +74,24 @@ pub fn install(shell: Shell, program: Option<PathBuf>, words: &Words) -> io::Res
         Done::Updated => println!("{}", fill(&words.updated, &values)),
         Done::Foreign => {}
     }
-    // 清旧版那一份的话（蓝图「旧版那一份」第 6 条）：清掉的同「已装」印到标准输出，出错、提醒的印到标准错误。
     for said in said {
-        if said.trouble {
-            eprintln!("{}", said.text);
-        } else {
-            println!("{}", said.text);
-        }
+        say(&said);
     }
     if done == Done::Foreign {
         return Err(io::Error::other(fill(&words.foreign, &values)));
     }
     warn_policy(shell, words);
     Ok(())
+}
+
+/// 清旧版那一份、停用 LiteMiyu 那一份的一句（蓝图「旧版那一份」第 6 条）：清掉的同「已装」印到标准输出，出错、提醒的
+/// 印到标准错误。
+fn say(said: &super::old::Said) {
+    if said.trouble {
+        eprintln!("{}", said.text);
+    } else {
+        println!("{}", said.text);
+    }
 }
 
 /// PowerShell 的执行策略不让跑启动文件（Windows 客户端默认 `Restricted`）：装了也不生效，说一声怎么改。不替人改：是安全设置。
