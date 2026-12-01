@@ -54,11 +54,11 @@ mod tests {
     #[test]
     fn the_list_and_one_persona_read_as_the_core_sends_them() {
         let got = read(&json!({"personas": [
-            {"persona": "engineer", "name": "软件工程师", "summary": null},
+            {"persona": "pirate", "name": "海盗", "summary": null},
             {"persona": "broken", "problem": "home persona.toml:2: unknown key"}
         ]}));
         assert_eq!(got.len(), 2);
-        assert_eq!(got[0].label(), "软件工程师");
+        assert_eq!(got[0].label(), "海盗");
         assert!(got[0].problem.is_none());
         assert_eq!(got[1].label(), "broken", "没名字的写编号");
         assert!(got[1].problem.is_some());

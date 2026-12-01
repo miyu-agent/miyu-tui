@@ -24,12 +24,12 @@ fn the_box_starts_on_the_last_pick_then_the_default() {
             row("", None),
             row("miyu", None),
             row("broken", Some("写错了")),
-            row("engineer", None),
+            row("pirate", None),
         ]),
         default: Some("miyu".into()),
         ..Pick::default()
     };
-    assert_eq!(pick.start(Some(Some("engineer"))), 3, "上一次选的");
+    assert_eq!(pick.start(Some(Some("pirate"))), 3, "上一次选的");
     assert_eq!(pick.start(Some(None)), 0, "上一次没带人格：无人格");
     assert_eq!(
         pick.start(Some(Some("broken"))),
