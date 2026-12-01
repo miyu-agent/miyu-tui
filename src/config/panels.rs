@@ -70,6 +70,11 @@ pub struct UsageCellTexts {
     pub compacting: String,
     /// 累计后面紧跟的缓存命中率（2026-11-10 项目主人：「xxxM(C99%)」）：`{percent}` 是命中 ÷ 输入。
     pub hit: String,
+    /// 平常的上下文（2026-12-01 主人去掉环，改回原来的写法）：`{used}` 用了多少，`{window}` 模型的窗口，`{percent}` 一位小数的
+    /// 占比。
+    pub context: String,
+    /// 平常的累计：`{tokens}` 写短的 token 数，后面接 `hit`。
+    pub total: String,
 }
 
-crate::from_json::record! { UsageCellTexts, deny { failed, over, compact, compacting, hit } }
+crate::from_json::record! { UsageCellTexts, deny { failed, over, compact, compacting, hit, context, total } }

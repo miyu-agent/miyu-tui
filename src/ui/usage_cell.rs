@@ -1,6 +1,6 @@
 //! 框下面那一行用量那一格（蓝图 `tui.md`「框下面那一行」用量那一格，反馈 1102 第 22 条，照网页 W-1053 的样板）：
-//! 平常 `◔ 128.4k · ¥0.42`（环、累计、花费，都连子代理）；会话卡住的两种整格换成红字、后面跟一个能点的「压缩」；
-//! 正在压缩的写转圈和「正在压缩上下文」。
+//! 平常 `8.5k/99.5k(8.5%) · Σ24.6k(C47%) · ¥0.42`（上下文、累计、花费，累计、花费连子代理；2026-12-01 主人去掉环，改回
+//! 换成环以前的写法）；会话卡住的两种整格换成红字、打头画环、后面跟一个能点的「压缩」；正在压缩的写转圈和「正在压缩上下文」。
 //!
 //! 只排成几截（[`Piece`]），挑哪几截放得下、画在哪由 `footer.rs` 办。
 
@@ -23,7 +23,7 @@ pub enum Hit {
 }
 
 /// 用量那一格各截的 `keep`（放不下时先丢小的，`footer.rs` 的 `split` 照它们定左边缩到哪一步）：花费最先丢，累计（卡住时的
-/// 「用了多少 / 线」同它）比供应商名先丢，上下文的环留到最后。
+/// 「用了多少 / 线」同它）比权限级别的字、供应商名先丢，上下文留到最后。
 pub const KEEP_SPENT: u8 = 2;
 pub const KEEP_TOTAL: u8 = 3;
 pub const KEEP_CONTEXT: u8 = 4;
@@ -63,7 +63,7 @@ pub struct Facts<'a> {
     pub spinner: &'a [String],
 }
 
-/// 用量那一格排成的几截；什么都还没有（环、累计都是 0）的是空的。`frame` 是转圈转到第几帧，`hovered` 是指针停在哪一截
+/// 用量那一格排成的几截；什么都还没有（上下文、累计都是 0）的是空的。`frame` 是转圈转到第几帧，`hovered` 是指针停在哪一截
 /// 上（加粗，「压缩」另加下划线）。
 pub fn pieces(facts: &Facts, frame: usize, hovered: Option<Hit>) -> Vec<Piece> {
     let (t, texts) = (facts.t, facts.texts);
@@ -132,16 +132,18 @@ pub fn pieces(facts: &Facts, frame: usize, hovered: Option<Hit>) -> Vec<Piece> {
     }
     let style = bold(Hit::Usage, theme::dim());
     let mut out = Vec::new();
-    // 会话的上下文上限不在这里写（2026-11-11 项目主人：「footer 都去掉会话上限 xk 的显示」，`/status`、上下文明细里有）。
-    out.push(Piece::new(
-        KEEP_CONTEXT,
-        false,
-        Some(Hit::Usage),
-        vec![Span::styled(ring(used, window), style)],
-    ));
-    // 累计和环之间一个空格，单独一截：放不下时比供应商名先收（2026-12-01 主人），环留到最后。
+    // 分母照核心给的窗口（`limits.window`，设了会话上限的已经是取了小的）；「会话上限」不在这里写（2026-11-11 项目主人：
+    // 「footer 都去掉会话上限 xk 的显示」，`/status`、上下文明细里有）。
+    if let Some(context) = context_text(used, window, texts) {
+        out.push(Piece::new(
+            KEEP_CONTEXT,
+            false,
+            Some(Hit::Usage),
+            vec![Span::styled(context, style)],
+        ));
+    }
     if tokens > 0 {
-        let mut total_text = meter::short(tokens);
+        let mut total_text = texts.total.replace("{tokens}", &meter::short(tokens));
         // 累计后面紧跟这个会话的缓存命中率（同收尾行的写法，2026-11-10 项目主人）；一次输入都没记下的不写。
         if total.input() > 0 {
             let rate = meter::hit_rate(total.cache_read, total.input());
@@ -149,7 +151,7 @@ pub fn pieces(facts: &Facts, frame: usize, hovered: Option<Hit>) -> Vec<Piece> {
         }
         out.push(Piece::new(
             KEEP_TOTAL,
-            true,
+            false,
             Some(Hit::Usage),
             vec![Span::styled(total_text, style)],
         ));
@@ -166,7 +168,23 @@ pub fn pieces(facts: &Facts, frame: usize, hovered: Option<Hit>) -> Vec<Piece> {
     out
 }
 
-/// 环：上下文占窗口不到 1/8、到 3/8、5/8、7/8、再往上（超出的画满）；没窗口的画空环（主题的 `marks.ring`）。
+/// 上下文：`8.5k/99.5k(8.5%)`；不知道窗口多大的只写用了多少；还是 0 的是 `None`。
+fn context_text(used: u64, window: Option<u64>, texts: &UsageCellTexts) -> Option<String> {
+    if used == 0 {
+        return None;
+    }
+    let short = meter::short(used);
+    Some(match window.filter(|w| *w > 0) {
+        None => short,
+        Some(window) => texts
+            .context
+            .replace("{used}", &short)
+            .replace("{window}", &meter::short(window))
+            .replace("{percent}", &meter::percent_tenths(used, window)),
+    })
+}
+
+/// 卡住时打头的环：上下文占窗口不到 1/8、到 3/8、5/8、7/8、再往上（超出的画满）；没窗口的画空环（主题的 `marks.ring`）。
 pub fn ring(used: u64, window: Option<u64>) -> String {
     let rings = crate::sheet::read(|s| s.marks.ring.clone());
     let level = match window.filter(|w| *w > 0) {
