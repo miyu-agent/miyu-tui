@@ -4,7 +4,7 @@ use ratatui::crossterm::event::{Event, KeyCode, KeyEventKind, KeyModifiers};
 
 use super::Turn;
 use crate::config::Config;
-use crate::core::{Command, Core};
+use crate::core::Core;
 
 impl Turn {
     /// 收工以后才处理到的按键：只记字（照全屏输入框，`ahead.rs`），不再打断、不再答抽屉、不插话。
@@ -39,13 +39,11 @@ impl Turn {
                 match key.code {
                     // 在整理的头一下叫停（`dreaming.rs`）。
                     KeyCode::Char('c') if ctrl && super::super::dreaming::stop(self, core) => {}
+                    // 打断；AI 还没开始做事的撤掉这一轮（`takeback.rs`）。
                     KeyCode::Char('c') if ctrl => {
-                        let give_up = self.interrupted || self.ours.is_none();
-                        self.interrupted = true;
-                        if give_up {
+                        if self.ctrl_c(core) {
                             return true;
                         }
-                        core.send(Command::Interrupt { send: false });
                     }
                     // 回车插话，Ctrl+回车当场打断、插的马上发（`interject.rs`）；Shift+回车、Alt+回车换行（同全屏）。
                     KeyCode::Enter if !alt && !key.modifiers.contains(KeyModifiers::SHIFT) => {

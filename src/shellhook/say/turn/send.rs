@@ -20,6 +20,10 @@ impl Turn {
 
     /// 那句话发出去：接上了终端会话的说进它，没问到的（核心旧）照新会话开。
     pub(super) fn send(&mut self, core: &Core) {
+        // 还没发出去就按了 Ctrl+C：不发了（`takeback.rs`）。
+        if self.takeback.unsent() {
+            return self.drop_unsent(core);
+        }
         if let Some(text) = self.pending.take() {
             self.sent = true;
             if self.bare_redo {
