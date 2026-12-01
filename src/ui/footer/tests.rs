@@ -55,26 +55,41 @@ fn fit_drops_the_least_kept_first_and_keeps_the_order() {
     assert_eq!(shown(fit(parts(), 25)), "回复中 3s · 1.7k/1M · Σ3k");
     assert_eq!(shown(fit(parts(), 20)), "回复中 3s · 1.7k/1M");
     assert_eq!(shown(fit(parts(), 8)), "1.7k/1M");
-    // 上下文都放不下了：放得下的照放（2026-10-11 项目主人：明明还有空，看不到别的）。
-    assert_eq!(shown(fit(parts(), 3)), "Σ3k");
+    // 上下文都放不下了：比它先丢的一格也不写（2026-12-01 起从右往左整段收，照 LiteMiyu）。
+    assert_eq!(shown(fit(parts(), 3)), "");
     assert_eq!(shown(fit(parts(), 2)), "");
 }
 
+/// 2026-12-01 主人：「如果窗口过窄，就按照现在litemiyu的逻辑缩略」。LiteMiyu 从右往左整段收：头一格放不下的，比它先丢的
+/// 短格子也不拿来补空（原来 2026-10-11 定的是跳过长的、短的照放，花费写着、累计却不见了）。
 #[test]
-fn a_long_part_that_does_not_fit_lets_a_shorter_one_in() {
-    // 2026-10-11 项目主人报：明明还有空，累计却看不到。花费那一格比累计晚丢，它太长放不下时累计跟着丢了。
+fn a_part_that_does_not_fit_drops_the_parts_that_go_before_it() {
     let parts = vec![
-        part(3, "342.6k/1M(32.7%)"),
-        part(1, "Σ27.5M(C97%)"),
+        part(4, "342.6k/1M(32.7%)"),
         part(2, "¥12.34 · $0.56 · €0.78"),
+        part(3, "Σ27.5M(C97%)"),
     ];
-    assert_eq!(shown(fit(parts, 32)), "342.6k/1M(32.7%) · Σ27.5M(C97%)");
+    // 累计放不下：比它先丢的花费哪怕放得下也不写。
+    let short = || {
+        vec![
+            part(4, "342.6k/1M(32.7%)"),
+            part(3, "Σ27.5M(C97%)"),
+            part(2, "¥1"),
+        ]
+    };
+    assert_eq!(shown(fit(short(), 22)), "342.6k/1M(32.7%)");
+    assert_eq!(shown(fit(short(), 34)), "342.6k/1M(32.7%) · Σ27.5M(C97%)");
+    assert_eq!(
+        shown(fit(parts, 34)),
+        "342.6k/1M(32.7%) · Σ27.5M(C97%)",
+        "长的花费放不下，照旧只丢它"
+    );
 }
 
 #[test]
 fn a_crowded_line_shortens_the_model_before_dropping_numbers() {
-    // 2026-10-11 项目主人定：放不下时模型编号先只写最后一段，空出的地方给速度、上下文、累计；宽的照旧写全。
-    // 2026-10-19 项目主人：界面块、花费比权限级别的字先丢；累计、上下文比它晚。2026-12-01 主人：累计比供应商名先丢。
+    // 2026-12-01 主人：「如果窗口过窄，就按照现在litemiyu的逻辑缩略」。先后：模型编号只写最后一段 → 界面块 → 花费 → 累计 →
+    // 权限级别的字 → 供应商名 → 上下文。模型编号先缩照 2026-10-11 项目主人定的（LiteMiyu 也是这样）：空出的地方给右边。
     // 格子的 `keep` 照真的：界面块 0、花费 2、累计 3、上下文 4（`usage_cell::KEEP_*`）。
     let full = || {
         vec![
@@ -91,40 +106,70 @@ fn a_crowded_line_shortens_the_model_before_dropping_numbers() {
     let cells = || {
         vec![
             part(0, "build ok"),
-            part(4, "342.6k/1M(32.7%)"),
+            part(4, "342.6k/1M(34.3%)"),
             part(3, "Σ27.5M(C97.3%)"),
             part(2, "¥0.12"),
         ]
     };
-    // 2026-10-23 项目主人：供应商名最后才收。
     let iconic = || vec![Span::raw("▣"), Span::raw(" deepseek-v4.1-flash dev · max")];
     let bare = || vec![Span::raw("▣"), Span::raw(" deepseek-v4.1-flash · max")];
     let lefts = || [full(), short(), iconic(), bare()];
-    let (left, right, _) = split(lefts(), cells(), 0, 95);
-    assert_eq!(left.to_string(), "▣ 工作区 · deepseek-v4.1-flash dev · max");
+    let at = |width: u16| {
+        let (left, right, _) = split(lefts(), cells(), 0, width);
+        (left.to_string(), right.to_string())
+    };
+    let all = "build ok · 342.6k/1M(34.3%) · Σ27.5M(C97.3%) · ¥0.12";
+    let (left, right) = at(140);
+    assert!(left.contains("relaypass/"), "宽的照旧写全：{left}");
+    assert_eq!(right, all);
+    let worded = "▣ 工作区 · deepseek-v4.1-flash dev · max";
+    // 先缩模型编号，右边照旧全写。
+    assert_eq!(at(95), (worded.into(), all.into()));
+    // 再窄：界面块先丢。
     assert_eq!(
-        right.to_string(),
-        "build ok · 342.6k/1M(32.7%) · Σ27.5M(C97.3%) · ¥0.12"
+        at(85),
+        (
+            worded.into(),
+            "342.6k/1M(34.3%) · Σ27.5M(C97.3%) · ¥0.12".into()
+        )
     );
-    let (left, _, _) = split(lefts(), cells(), 0, 140);
-    assert!(left.to_string().contains("relaypass/"), "宽的照旧写全");
-    // 再窄：界面块、花费先丢，权限级别的字还在。
-    let (left, right, _) = split(lefts(), cells(), 0, 82);
-    assert_eq!(left.to_string(), "▣ 工作区 · deepseek-v4.1-flash dev · max");
-    assert_eq!(right.to_string(), "342.6k/1M(32.7%) · Σ27.5M(C97.3%)");
-    // 再窄：连累计、上下文都要挤掉时，权限级别的字才收掉、只留图标（2026-10-18 项目主人）。
-    let (left, right, _) = split(lefts(), cells(), 0, 70);
-    assert_eq!(left.to_string(), "▣ deepseek-v4.1-flash dev · max");
-    assert_eq!(right.to_string(), "342.6k/1M(32.7%) · Σ27.5M(C97.3%)");
-    // 再窄：累计比供应商名先丢（2026-12-01 主人：「总消耗应该比供应商更先隐藏」）。
-    // 累计放不下时短的花费照样能进（2026-10-11 那一条）。
-    let (left, right, _) = split(lefts(), cells(), 0, 62);
-    assert_eq!(left.to_string(), "▣ deepseek-v4.1-flash dev · max");
-    assert_eq!(right.to_string(), "342.6k/1M(32.7%) · ¥0.12");
+    // 再窄：花费。
+    assert_eq!(
+        at(80),
+        (worded.into(), "342.6k/1M(34.3%) · Σ27.5M(C97.3%)".into())
+    );
+    // 再窄：累计比权限级别的字先丢。
+    assert_eq!(at(70), (worded.into(), "342.6k/1M(34.3%)".into()));
+    // 再窄：权限级别的字收掉、只留图标（2026-10-18 项目主人），供应商名还在。
+    assert_eq!(
+        at(50),
+        (
+            "▣ deepseek-v4.1-flash dev · max".into(),
+            "342.6k/1M(34.3%)".into()
+        )
+    );
     // 最窄：供应商名也收掉，上下文留到最后。
-    let (left, right, _) = split(lefts(), cells(), 0, 46);
-    assert_eq!(left.to_string(), "▣ deepseek-v4.1-flash · max");
-    assert_eq!(right.to_string(), "342.6k/1M(32.7%)");
+    assert_eq!(
+        at(46),
+        (
+            "▣ deepseek-v4.1-flash · max".into(),
+            "342.6k/1M(34.3%)".into()
+        )
+    );
+}
+
+/// 收掉了权限级别的字，空出来的地方不拿来补回累计：先后是累计在前、字在后（2026-12-01 主人）。
+#[test]
+fn dropping_the_level_words_does_not_bring_the_total_back() {
+    let worded = || vec![Span::raw("▣ 一个很长的权限级别名字 · "), Span::raw("m p")];
+    let iconic = || vec![Span::raw("▣"), Span::raw(" m p")];
+    let bare = || vec![Span::raw("▣"), Span::raw(" m")];
+    let lefts = || [worded(), worded(), iconic(), bare()];
+    let cells = || vec![part(4, "1k/1M(0.1%)"), part(3, "Σ5k")];
+    // 字连上下文放不下（30 + 2 + 11 > 40），收了字以后（5 + 2 + 11 + 3 + 3 ≤ 40）累计本来也放得下。
+    let (left, right, _) = split(lefts(), cells(), 0, 40);
+    assert_eq!(left.to_string(), "▣ m p");
+    assert_eq!(right.to_string(), "1k/1M(0.1%)");
 }
 
 #[test]

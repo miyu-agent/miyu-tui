@@ -50,18 +50,18 @@ fn the_sidebar_follows_the_configured_order_and_hides_what_is_hidden() {
     }
 }
 
-/// 底栏那一行里用量那一格（环 + 累计）的那一行：模型名和环都在。
+/// 底栏那一行里用量那一格（上下文 · 累计）的那一行：模型名和累计都在。
 fn footer_line(lines: &[String]) -> Option<String> {
     lines
         .iter()
         .rev()
-        .find(|l| l.contains("deepseek-v4") && l.contains(['○', '◔', '◑', '◕', '●']))
+        .find(|l| l.contains("deepseek-v4") && l.contains('Σ'))
         .cloned()
 }
 
 #[test]
 fn the_status_line_follows_the_configured_order_and_hides_what_is_hidden() {
-    // 底栏（SL-2）：左段藏起权限级别，右段只有用量那一格（排期第 22 条：环 + 累计 + 花费），照常写。
+    // 底栏（SL-2）：左段藏起权限级别，右段只有用量那一格（排期第 22 条：上下文 · 累计 · 花费），照常写。
     let script = Script::new([Play::Says("answer-one")]);
     let settings = "[[tui.footer]]\npart = \"level\"\nshown = false\n";
     let home = Home::with_settings(script, settings);
@@ -74,8 +74,12 @@ fn the_status_line_follows_the_configured_order_and_hides_what_is_hidden() {
     loop {
         if let Some(footer) = footer_line(&tui.lines()) {
             assert!(!footer.contains("开放权限"), "权限级别藏起来了：{footer}");
-            // 累计后面紧跟命中率（2026-11-10 项目主人要回来的：「xxxM(C99%)」）；Σ 照旧不写。
-            assert!(!footer.contains('Σ'), "不再写 Σ：{footer}");
+            // 2026-12-01 主人去掉环、改回原来的写法：累计写 `Σ数(C命中率%)`，不画环。
+            assert!(footer.contains("Σ110(C"), "累计写 Σ 和命中率：{footer}");
+            assert!(
+                !footer.contains(['○', '◔', '◑', '◕', '●']),
+                "不画环：{footer}"
+            );
             break;
         }
         assert!(
@@ -89,8 +93,8 @@ fn the_status_line_follows_the_configured_order_and_hides_what_is_hidden() {
     let lines = tui.lines();
     let footer = footer_line(&lines).expect("在");
     let row = lines.iter().rposition(|l| *l == footer).expect("在");
-    let ring = footer.find(['○', '◔', '◑', '◕', '●']).expect("有环");
-    let col = footer[..ring].chars().count() + 1;
+    let sigma = footer.find('Σ').expect("有累计");
+    let col = footer[..sigma].chars().count() + 1;
     tui.key(format!("\x1b[<0;{col};{0}M\x1b[<0;{col};{0}m", row + 1).as_bytes());
     tui.wait_for("上下文明细");
 }

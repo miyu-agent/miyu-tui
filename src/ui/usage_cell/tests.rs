@@ -47,7 +47,7 @@ fn the_ring_fills_by_eighths_of_the_window() {
 }
 
 #[test]
-fn ring_tokens_and_money_with_nothing_before_anything_is_used() {
+fn context_tokens_and_money_with_nothing_before_anything_is_used() {
     let config = Config::builtin().unwrap();
     let mut t = Transcript::default();
     assert!(
@@ -63,17 +63,17 @@ fn ring_tokens_and_money_with_nothing_before_anything_is_used() {
     // 累计连子代理由调用的一方给（`Talk::usage_total`），这里给多少写多少。
     assert_eq!(
         lay(&t, used(128_400), Some("¥0.42"), &config),
-        ["◔", "128.4k(C0%)", "¥0.42"]
+        ["300k/1M(30%)", "Σ128.4k(C0%)", "¥0.42"]
     );
     assert_eq!(
         lay(&t, used(128_400), None, &config),
-        ["◔", "128.4k(C0%)"],
+        ["300k/1M(30%)", "Σ128.4k(C0%)"],
         "算不出钱的不写"
     );
 }
 
 #[test]
-fn a_new_session_shows_the_previewed_ring_only() {
+fn a_new_session_shows_the_previewed_context_only() {
     let config = Config::builtin().unwrap();
     let t = Transcript::default();
     let facts = Facts {
@@ -84,7 +84,7 @@ fn a_new_session_shows_the_previewed_ring_only() {
         texts: &config.text.usage_cell,
         spinner: &config.timeline.spinner,
     };
-    assert_eq!(text(&pieces(&facts, 0, None)), ["◔"]);
+    assert_eq!(text(&pieces(&facts, 0, None)), ["342.6k/1M(34.3%)"]);
 }
 
 #[test]
@@ -99,7 +99,7 @@ fn a_failed_compaction_past_the_line_turns_red_with_a_compact_button_until_it_co
     t.context = 203_000;
     assert_eq!(
         lay(&t, used(1), None, &config),
-        ["◕", "1(C0%)"],
+        ["203k/256k(79.3%)", "Σ1(C0%)"],
         "失败以前只是到了线，不算卡住"
     );
     let failed = CallError {
@@ -134,7 +134,10 @@ fn a_failed_compaction_past_the_line_turns_red_with_a_compact_button_until_it_co
     };
     push(&mut t, Push::Compaction(done), &config);
     t.context = 31_000;
-    assert_eq!(lay(&t, used(1), None, &config), ["○", "1(C0%)"]);
+    assert_eq!(
+        lay(&t, used(1), None, &config),
+        ["31k/256k(12.1%)", "Σ1(C0%)"]
+    );
 }
 
 #[test]
@@ -155,7 +158,7 @@ fn a_paused_compaction_below_the_line_is_not_stuck_and_over_the_window_is() {
     push(&mut t, Push::Compaction(paused), &config);
     assert_eq!(
         lay(&t, used(1), None, &config),
-        ["◑", "1(C0%)"],
+        ["50k/128k(39.1%)", "Σ1(C0%)"],
         "没到线不算卡住"
     );
     // 换到了窗口小的模型：用量大于窗口。暂停着、也到了线的照压缩失败写。
@@ -200,7 +203,7 @@ fn a_session_cap_is_not_named_in_the_footer() {
     };
     assert_eq!(
         lay(&t, used(5_000), Some("¥0.42"), &config),
-        ["◔", "5k(C0%)", "¥0.42"]
+        ["30k/128k(23.4%)", "Σ5k(C0%)", "¥0.42"]
     );
 }
 
@@ -222,17 +225,20 @@ fn the_total_is_followed_by_the_cache_hit_rate() {
         output: 5_000,
         ..Usage::default()
     };
-    assert_eq!(lay(&t, total, None, &config), ["◔", "105k(C99%)"]);
+    assert_eq!(
+        lay(&t, total, None, &config),
+        ["30k/128k(23.4%)", "Σ105k(C99%)"]
+    );
     let aux = Usage {
         aux: 2_000,
         ..Usage::default()
     };
-    assert_eq!(lay(&t, aux, None, &config), ["◔", "2k"]);
+    assert_eq!(lay(&t, aux, None, &config), ["30k/128k(23.4%)", "Σ2k"]);
 }
 
-/// 累计单独一截、和环之间一个空格：放不下时比供应商名先收，环留到最后（2026-12-01 主人）。
+/// 上下文、累计、花费各一截、之间 ` · `：放不下时花费、累计先收，上下文留到最后（2026-12-01 主人）。
 #[test]
-fn the_total_is_its_own_piece_that_goes_before_the_ring() {
+fn the_total_is_its_own_piece_that_goes_before_the_context() {
     let config = Config::builtin().unwrap();
     let mut t = Transcript::default();
     t.context = 30_000;
@@ -255,9 +261,42 @@ fn the_total_is_its_own_piece_that_goes_before_the_ring() {
         keeps,
         [super::KEEP_CONTEXT, super::KEEP_TOTAL, super::KEEP_SPENT]
     );
-    assert!(laid[1].tight && !laid[2].tight, "环和累计之间一个空格");
+    assert!(laid.iter().all(|p| !p.tight), "几截之间都是 ` · `");
     assert!(
         laid.iter().all(|p| p.hit == Some(Hit::Usage)),
         "都能点开 /context"
+    );
+}
+
+/// 2026-12-01 主人：「我希望TUI右下角的圆环去掉，还是用之前的footer逻辑吧」，截图里要的是
+/// `8.5k/99.5k(8.5%) · Σ24.6k(C47%)`：上下文写「用了/窗口(占比)」，累计写「Σ数(C命中率)」，不画环；不知道窗口的只写用了多少。
+#[test]
+fn the_footer_writes_used_over_window_and_a_sigma_total_instead_of_a_ring() {
+    let config = Config::builtin().unwrap();
+    let mut t = Transcript::default();
+    t.context = 8_500;
+    t.limits = Limits {
+        window: Some(99_500),
+        compaction_line: Some(80_000),
+        context: None,
+    };
+    let total = Usage {
+        uncached: 10_000,
+        cache_read: 9_000,
+        output: 5_600,
+        ..Usage::default()
+    };
+    let laid = lay(&t, total, None, &config);
+    assert_eq!(laid, ["8.5k/99.5k(8.5%)", "Σ24.6k(C47%)"]);
+    let rings = ['○', '◔', '◑', '◕', '●'];
+    assert!(
+        laid.iter().all(|p| !p.contains(rings)),
+        "平常不画环：{laid:?}"
+    );
+    t.limits.window = None;
+    assert_eq!(
+        lay(&t, total, None, &config),
+        ["8.5k", "Σ24.6k(C47%)"],
+        "不知道窗口的只写用了多少"
     );
 }
