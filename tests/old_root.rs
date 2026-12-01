@@ -18,14 +18,14 @@ fn an_old_data_root_is_named_as_such() {
     .expect("写得进去");
     let mut tui = support::Tui::at(&home, &work, "zh_CN.UTF-8", &[]);
     // 整句写全（「连核心」第 8 条子条）：后半句怎么办也看得到，底栏只写「连不上核心」。照界面的语言写核心资源里的那一句
-    // （排期第 43 条），不是核心的原话。核心 85fb27c67 起那一句的后半句是「把 MIYU_HOME 设成一个空目录」（不再提迁移程序）；
-    // 等 `MIYU_HOME`：macOS 的临时目录长，汉字在哪折行不一定，英文词不会被拆开。
-    tui.wait_for("MIYU_HOME");
+    // （排期第 43 条），不是核心的原话。核心 FH-9 起那一句的后半句是「先把它移走，例如运行 mv … …-old，再打开 Miyu」（原来
+    // 叫人把 MIYU_HOME 设成一个空目录）；等 `mv`：macOS 的临时目录长，汉字在哪折行不一定，英文词不会被拆开。
+    tui.wait_for("mv");
     for l in tui.lines() {
         println!("|{l}|");
     }
     assert!(
-        tui.shows("旧版 Miyu 的数据根"),
+        tui.shows("旧版 Miyu 的数据目录"),
         "{}",
         tui.lines().join("\n")
     );
@@ -42,7 +42,7 @@ fn an_old_data_root_is_explained_in_the_interface_language() {
     std::fs::create_dir_all(&work).expect("建得了");
     std::fs::write(home.join(".miyu-root"), "").expect("写得进去");
     let mut tui = support::Tui::at(&home, &work, "en_US.UTF-8", &[("MIYU_CORE_BIN", "miyu")]);
-    tui.wait_for("MIYU_HOME");
+    tui.wait_for("mv");
     let lines = tui.lines();
     assert!(
         !lines.iter().any(|l| l.contains("旧版")),
