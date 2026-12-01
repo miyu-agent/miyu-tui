@@ -58,6 +58,7 @@ mod pick_box;
 mod pixel_mouse;
 mod pointer;
 mod pools;
+mod preedit;
 mod probe;
 mod pulse;
 mod quit_signals;
@@ -285,6 +286,8 @@ fn run(
     let mut log = frame_log::FrameLog::open(log_path.as_deref(), slow);
     // 画完过一阵没再画：放掉画面的缓冲，只留指纹（蓝图「每一帧」）。
     let mut parking = screen::idle::Parking::new(app.config.layout.screen_park_ms);
+    // macOS「终端」把输入法预编辑插进光标那一行、挤坏那一行：按了键以后整行重写（`preedit.rs`）。
+    let squeezes = preedit::squeezes(|name| std::env::var(name).ok());
     while !app.quit {
         app.tell_main_session();
         frame(terminal, &mut app, &mut pointer, depth, &mut log)?;
@@ -299,8 +302,10 @@ fn run(
             break;
         };
         let mut urgent = false;
+        let mut typed = false;
         while let Some(message) = next {
-            urgent |= matches!(&message, Incoming::Terminal(e) if pacing::urgent(e));
+            typed |= matches!(&message, Incoming::Terminal(e) if pacing::urgent(e));
+            urgent |= typed;
             dispatch(&mut app, message);
             urgent |= arrived(&app) || std::mem::take(&mut app.screen.draw_now);
             next = incoming.try_recv().ok();
@@ -318,6 +323,7 @@ fn run(
             match incoming.recv_timeout(left) {
                 Ok(message) => {
                     let key = matches!(&message, Incoming::Terminal(e) if pacing::urgent(e));
+                    typed |= key;
                     dispatch(&mut app, message);
                     if key || arrived(&app) || std::mem::take(&mut app.screen.draw_now) {
                         until = pacing::deadline(drawn_at, beat, Instant::now(), burst, true)
@@ -329,6 +335,9 @@ fn run(
             }
         }
         app.tick();
+        if squeezes && typed {
+            terminal.rewrite_rows(preedit::rows(app.screen.areas.frame, app.screen.caret.at));
+        }
         // 拿回焦点、主题跟着终端的颜色：再问一次终端的颜色（蓝图「主题」第 11 条）。
         if std::mem::take(&mut app.screen.ask_colors) {
             app.ask_colors_again(&reader)?;
