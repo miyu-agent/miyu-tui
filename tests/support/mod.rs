@@ -144,6 +144,8 @@ impl Tui {
             "MIYU_TUI_FRAME_LOG",
             "TMUX",
             "KITTY_WINDOW_ID",
+            // 在 macOS「终端」里跑测试时不带进去：按键以后整行重写（`src/preedit.rs`），量字节的测试照别的终端。
+            "TERM_PROGRAM",
             "LC_ALL",
             "LC_MESSAGES",
         ] {
@@ -344,6 +346,13 @@ impl Tui {
     /// 屏幕上有没有这串字。
     pub fn shows(&self, text: &str) -> bool {
         has(&self.lines(), text)
+    }
+
+    /// 照 macOS「终端」收回输入法预编辑以后那样，画坏第 `row` 行第 `col` 格往后（从 0 数，挤出窗口的成了空的）：只改这边
+    /// 的屏，界面不知道（`src/preedit.rs`）。
+    pub fn squeeze(&mut self, row: u16, col: u16) {
+        let bytes = format!("\x1b[{};{}H\x1b[K", row + 1, col + 1);
+        self.screen.process(bytes.as_bytes());
     }
 
     /// 光标在哪：（行, 列），从 0 数。

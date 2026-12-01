@@ -62,6 +62,9 @@ pub struct Screen<B> {
     glyphs: Vec<(u16, u16)>,
     /// 上一帧照多大画的；还没画过是 `None`。
     size: Option<Size>,
+    /// 下一帧整行重写的几行（照行号排好、不重复）：终端自己把这几行画坏了（macOS「终端」的输入法预编辑，
+    /// [`Screen::rewrite_rows`]），比出来没变的格子也写。
+    rewrite: Vec<u16>,
 }
 
 impl<B: Backend> Screen<B> {
@@ -74,7 +77,17 @@ impl<B: Backend> Screen<B> {
             heavy: Vec::new(),
             glyphs: Vec::new(),
             size: None,
+            rewrite: Vec::new(),
         }
+    }
+
+    /// 下一帧这几行整行重写，不只写变了的格子（蓝图「每一帧」：macOS「终端」把输入法还没上屏的字插进光标那一行，
+    /// 后面的字被挤出窗口，收回来时那几格空着，界面以为终端上还是原来的）。只管下一帧，画完就忘。图（重格子）没变的
+    /// 照旧不重写。
+    pub fn rewrite_rows(&mut self, rows: impl IntoIterator<Item = u16>) {
+        self.rewrite.extend(rows);
+        self.rewrite.sort_unstable();
+        self.rewrite.dedup();
     }
 
     /// 真的后端（直接写字节的地方要它）。
@@ -173,8 +186,17 @@ impl<B: Backend> Screen<B> {
         let mut changed = std::mem::take(&mut kept.backend_mut().changed);
         let buffer = kept.current_buffer_mut();
         let width = usize::from(buffer.area.width).max(1);
+        let rewrite = std::mem::take(&mut self.rewrite);
+        // 要整行重写的几行：这几行的格子全算进要写的里（只用来排截，变没变照旧看 `changed`）。
+        let whole;
+        let cells: &[(u16, u16)] = if rewrite.is_empty() {
+            &changed
+        } else {
+            whole = with_rows(&changed, &rewrite, buffer.area.width, buffer.area.height);
+            &whole
+        };
         let mut spans = Vec::new();
-        let rows = changed.chunk_by(|a, b| a.0 == b.0);
+        let rows = cells.chunk_by(|a, b| a.0 == b.0);
         for group in rows {
             let y = group[0].0;
             let start = usize::from(y) * width;
@@ -190,8 +212,9 @@ impl<B: Backend> Screen<B> {
         // 重格子：ratatui 比出来没变的（不在变了的格子里），终端上还是它，不重写。
         let changed_at = |x: u16, y: u16| changed.binary_search(&(y, x)).is_ok();
         let keep = |x: u16, y: u16, cell: &Cell| cell.symbol().len() <= HEAVY || changed_at(x, y);
-        // 带 VS16 的 emoji 盖住的格子：ratatui 比出来变了的照写（同它）。
-        let trail = |x: u16, y: u16, _: &Cell| changed_at(x, y);
+        // 带 VS16 的 emoji 盖住的格子：ratatui 比出来变了的照写（同它）；整行重写的那几行一律写。
+        let trail =
+            |x: u16, y: u16, _: &Cell| changed_at(x, y) || rewrite.binary_search(&y).is_ok();
         glyph_guard::spans(&mut self.backend, &spans, keep, trail)?;
         // 宽度认不准的字记着的位置照变了的格子改：变了的格子（连它盖住的）先去掉，这一帧写着这种字的再记上。
         for &(y, x) in &changed {
@@ -225,6 +248,7 @@ impl<B: Backend> Screen<B> {
         let mut spans = Vec::new();
         let mut glyphs = Vec::new();
         let mut dirty = Vec::with_capacity(per_row);
+        let rewrite = std::mem::take(&mut self.rewrite);
         for ((y, row), prints) in (0u16..)
             .zip(buffer.content.chunks(width))
             .zip(self.segments.chunks(per_row))
@@ -235,6 +259,10 @@ impl<B: Backend> Screen<B> {
                     .zip(prints)
                     .map(|(cells, last)| *last != fingerprint(cells)),
             );
+            // 要整行重写的：每一段都当变了。
+            if rewrite.binary_search(&y).is_ok() {
+                dirty.fill(true);
+            }
             let was = |x: usize| {
                 u16::try_from(x).is_ok_and(|x| self.glyphs.binary_search(&(y, x)).is_ok())
             };
@@ -262,6 +290,17 @@ impl<B: Backend> Screen<B> {
         self.shown = Shown::Kept(kept);
         Ok(cursor)
     }
+}
+
+/// 变了的格子（行、列，照行列排好）加上 `rows` 这几行的每一格，照行列排好、不重复；`rows` 里超出屏幕的不算。
+fn with_rows(changed: &[(u16, u16)], rows: &[u16], width: u16, height: u16) -> Vec<(u16, u16)> {
+    let whole = |y: &u16| rows.binary_search(y).is_ok();
+    let mut cells: Vec<(u16, u16)> = changed.iter().filter(|(y, _)| !whole(y)).copied().collect();
+    for &y in rows.iter().filter(|y| **y < height) {
+        cells.extend((0..width).map(|x| (y, x)));
+    }
+    cells.sort_unstable();
+    cells
 }
 
 /// 第 `y` 行（`row`）里写得出去的格子（宽字盖住的、图占着的不算）里的重格子和宽度认不准的字，记进 `heavy`、`glyphs`。
@@ -364,6 +403,8 @@ impl Backend for Blank {
 
 #[cfg(test)]
 mod park_tests;
+#[cfg(test)]
+mod rewrite_tests;
 #[cfg(test)]
 mod rig;
 #[cfg(test)]
