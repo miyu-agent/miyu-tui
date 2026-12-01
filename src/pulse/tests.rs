@@ -88,7 +88,6 @@ fn the_tier_follows_the_turn_and_a_new_turn_starts_over() {
         ["甲", "乙", "丙"].contains(&fresh.as_str()),
         "新的一轮回到第一档"
     );
-    assert_eq!(w.widest(), 4, "两个汉字四列");
 }
 
 #[test]

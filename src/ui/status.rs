@@ -1,5 +1,5 @@
 //! 输入框上面的一块（蓝图 `tui.md`「运行状态行和排队的消息」「提示」）：回答进行中是一个词（从词库挑，`pulse.rs`）
-//! 连着一到三个点（跟着流光轮换），一起被流光扫，再是这一轮的用时和重试；下面是排队的消息；提示是浮在上面的小框。
+//! 连着一到三个点（跟着流光轮换）、这一轮的用时，一起被流光扫，再是重试；下面是排队的消息；提示是浮在上面的小框。
 
 use std::time::Instant;
 
@@ -14,7 +14,7 @@ use crate::app::{MascotState, Seen};
 use crate::config::Dots;
 use crate::theme;
 
-/// 画那一行：从词库挑的词连着一到三个点，一起被流光扫（流光明暗），补到最宽的词那么宽，再写这一轮的用时、重试。
+/// 画那一行：从词库挑的词连着一到三个点、空一格接这一轮的用时，一起被流光扫（流光明暗），再写重试。
 pub fn draw(frame: &mut Frame, area: Rect, seen: &Seen, mascot: &mut MascotState) {
     let transcript = &seen.talk.transcript;
     let (Some(start), Some(ran)) = (transcript.running, transcript.ran(Instant::now())) else {
@@ -51,9 +51,8 @@ pub fn pulse_line(
     let t = pulse
         .shown()
         .map_or(0.0, |s| now.saturating_duration_since(s).as_secs_f64());
-    let chars: Vec<char> = swept(&word, &layout.dots, t, layout.shimmer.sweep_seconds)
-        .chars()
-        .collect();
+    let text = pulse_text(&word, &layout.dots, (t, layout.shimmer.sweep_seconds), ran);
+    let chars: Vec<char> = text.chars().collect();
     let mut spans: Vec<Span> = chars
         .iter()
         .enumerate()
@@ -64,16 +63,22 @@ pub fn pulse_line(
             )
         })
         .collect();
-    // 补到词库里最宽的词那么宽，用时的位置不跟着词长短跳。
-    let pad = config.pulse.widest().saturating_sub(word.width()) + 1;
-    spans.push(Span::raw(" ".repeat(pad)));
-    let rest = theme::shimmer_rest_on(base, &layout.shimmer);
-    spans.push(Span::styled(crate::meter::clock(ran.as_secs()), rest));
+    // 重试那一句不扫。
     if let Some(retry) = retry {
         spans.push(Span::styled(crate::sheet::sep(), theme::dim()));
         spans.push(Span::styled(retry.to_string(), theme::warn()));
     }
     Line::from(spans)
+}
+
+/// 被流光扫的一整截：词连着点（[`swept`]，没写满的格子留空），空一格接这一轮的用时（2026-12-01 主人：原来用时补到词库里
+/// 最宽的词后面、也不扫，词短的时候中间空出一大截）。`(t, sweep)` 同 [`swept`]。
+fn pulse_text(word: &str, dots: &Dots, (t, sweep): (f64, f64), ran: std::time::Duration) -> String {
+    format!(
+        "{} {}",
+        swept(word, dots, t, sweep),
+        crate::meter::clock(ran.as_secs())
+    )
 }
 
 /// 被流光扫的那一截：词后面接着点，同一道亮光一路扫过去；点的个数跟着流光轮换，一趟亮光轮一圈，
@@ -221,8 +226,26 @@ pub struct Queued<'a> {
 mod tests {
     use ratatui::layout::Rect;
 
-    use super::{Queued, fitted, folded, queued, swept, toast_area};
+    use super::{Queued, fitted, folded, pulse_text, queued, swept, toast_area};
     use crate::config::Config;
+
+    #[test]
+    fn the_time_follows_the_dots_instead_of_the_widest_word() {
+        // 2026-12-01 主人：「时间文字没有随着前面的文字长度变换位置，而是一直留着最大字符串的宽度」。
+        let config = Config::builtin().unwrap();
+        let dots = &config.layout.dots;
+        let sweep = config.layout.shimmer.sweep_seconds;
+        let ran = std::time::Duration::from_secs(12);
+        assert_eq!(
+            pulse_text("思考中", dots, (0.0, sweep), ran),
+            "思考中.   12s"
+        );
+        assert_eq!(
+            pulse_text("抽丝剥茧", dots, (sweep - 0.01, sweep), ran),
+            "抽丝剥茧... 12s",
+            "点写满了也只空一格"
+        );
+    }
 
     #[test]
     fn the_queued_line_under_the_pointer_says_a_click_takes_it_back() {

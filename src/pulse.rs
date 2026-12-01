@@ -5,8 +5,6 @@
 
 use std::time::{Duration, Instant};
 
-use unicode_width::UnicodeWidthStr;
-
 /// 一档：这一轮跑了 `after` 秒以后用这些词。
 #[derive(Debug, Clone)]
 #[cfg_attr(test, derive(serde::Deserialize, PartialEq))]
@@ -38,16 +36,6 @@ pub struct Words {
 crate::from_json::record! { Words, deny { dwell_ms, quiet_ms, idle_ms, tiers } }
 
 impl Words {
-    /// 最宽的词占几列：后面的用时照它留位置，换了长短不一的词不左右跳。
-    pub fn widest(&self) -> usize {
-        self.tiers
-            .iter()
-            .flat_map(|t| &t.words)
-            .map(|w| w.width())
-            .max()
-            .unwrap_or(0)
-    }
-
     /// 这一轮跑了 `ran` 该用哪一档的词：`after` 不超过它的最后一档；都超过的用第一档。
     fn pool(&self, ran: Duration) -> &[String] {
         let secs = ran.as_secs();
