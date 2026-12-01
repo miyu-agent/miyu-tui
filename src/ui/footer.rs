@@ -18,7 +18,7 @@ use crate::ui::widget::Spot;
 /// 左右两段之间至少空几列。
 const GAP: usize = 2;
 
-/// 画那一行。左边 `▣ 开放权限 · deepseek-flash deepseek`；右边是每秒 token · 上下文 · `Σ7.0k(C49%)`，
+/// 画那一行。左边 `▣ 开放权限 · deepseek-flash deepseek`；右边是上下文的环 · 累计 `7.0k(C49%)` · 花费，
 /// 还不知道的那一格不写。有后台命令在跑时，中间的空当正中是后台按钮（`tui.md`「后台命令、子代理和侧边栏」第 1 条）；
 /// 返回按钮的位置。
 ///
@@ -125,7 +125,8 @@ fn button_style(screen: &Screen, at: Rect, focused: bool) -> ratatui::style::Sty
 /// 一行怎么分：左边从全的到窄的四种（`lefts`：全的；模型编号只写最后一段的；再把权限级别的字收掉、只留图标的；最后才
 /// 收掉供应商名），右边的格子全放得下就用最宽的那种，空出的地方给右边；最窄的也放不下右边全部时再照 [`choose`] 挑格子
 /// （2026-10-11 项目主人定：原来模型编号一长，速度、累计先丢了，中间空着一大截；2026-10-18 项目主人：窄了「开放权限」这些字
-/// 可以收，图标留着；2026-10-23 项目主人：供应商名最后再收，不然不知道用的是哪家）。
+/// 可以收，图标留着；2026-10-23 项目主人：供应商名最后再收，不然不知道用的是哪家；2026-12-01 主人：累计比供应商名先收）。
+/// 挤的先后：界面块、花费 → 模型编号只写最后一段 → 权限级别的字 → 累计 → 供应商名 → 上下文。
 /// `button` 是后台按钮连两边的空占几列。交回左边、右边。
 fn split(
     lefts: [Vec<Span<'_>>; 4],
@@ -134,10 +135,10 @@ fn split(
     width: u16,
 ) -> (Line<'static>, Line<'static>, Vec<bool>) {
     let need = joined_width(&cells);
-    // 界面块、速度、花费这几格（`keep` 不过 [`EARLY`]）比权限级别的字先丢（2026-10-19 项目主人）：丢了它们放得下的，
-    // 照旧写字。
-    let late: Vec<&Part> = cells.iter().filter(|p| p.keep > EARLY).collect();
-    let need_late = joined_width_of(&late);
+    // 界面块、花费这几格（`keep` 不过 [`EARLY`]）比权限级别的字先丢（2026-10-19 项目主人）：丢了它们放得下的，照旧写字。
+    let need_late = joined_width_of(&above(&cells, EARLY));
+    // 累计（`keep` 不过 [`TOTAL`]）比供应商名先丢：丢了它放得下的，供应商名照写。
+    let need_last = joined_width_of(&above(&cells, TOTAL));
     let fits = |spans: &Vec<Span<'_>>, need: usize| {
         spans.iter().map(Span::width).sum::<usize>() + GAP + button + need <= usize::from(width)
     };
@@ -146,7 +147,7 @@ fn split(
         full
     } else if fits(&short, need_late) {
         short
-    } else if fits(&iconic, need_late) {
+    } else if fits(&iconic, need_last) {
         iconic
     } else {
         bare
@@ -156,6 +157,11 @@ fn split(
     let kept = choose(&cells, room);
     let right = Line::from(join(cells, &kept));
     (left, right, kept)
+}
+
+/// `keep` 高过 `floor` 的那几格。
+fn above(cells: &[Part], floor: u8) -> Vec<&Part> {
+    cells.iter().filter(|p| p.keep > floor).collect()
 }
 
 /// 这几格照 ` · ` 连起来有几列。
@@ -172,8 +178,11 @@ fn joined_width_of(parts: &[&Part]) -> usize {
         .sum()
 }
 
-/// `keep` 不过它的格子（界面块、速度、花费）比权限级别的字先丢。
-const EARLY: u8 = 2;
+/// `keep` 不过它的格子（界面块、花费）比权限级别的字先丢。
+const EARLY: u8 = usage_cell::KEEP_SPENT;
+
+/// `keep` 不过它的格子（再加上累计）比供应商名先丢。
+const TOTAL: u8 = usage_cell::KEEP_TOTAL;
 
 /// 按钮从第几列起：左右两段之间的空当（两边各留 `GAP`）正中；放不下是 `None`。
 fn middle(left: usize, right: usize, button: usize, width: usize) -> Option<usize> {

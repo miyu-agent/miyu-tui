@@ -22,6 +22,12 @@ pub enum Hit {
     Compact,
 }
 
+/// 用量那一格各截的 `keep`（放不下时先丢小的，`footer.rs` 的 `split` 照它们定左边缩到哪一步）：花费最先丢，累计（卡住时的
+/// 「用了多少 / 线」同它）比供应商名先丢，上下文的环留到最后。
+pub const KEEP_SPENT: u8 = 2;
+pub const KEEP_TOTAL: u8 = 3;
+pub const KEEP_CONTEXT: u8 = 4;
+
 /// 一截：放不下时先丢 `keep` 小的；`tight` 的和前一截只隔一个空格（不隔 ` · `）；`hit` 是点了做什么。
 #[derive(Debug, Clone)]
 pub struct Piece {
@@ -98,7 +104,12 @@ pub fn pieces(facts: &Facts, frame: usize, hovered: Option<Hit>) -> Vec<Piece> {
         };
         return vec![
             Piece::new(5, false, Some(Hit::Usage), vec![Span::styled(head, red)]),
-            Piece::new(3, true, Some(Hit::Usage), vec![Span::styled(ratio, red)]),
+            Piece::new(
+                KEEP_TOTAL,
+                true,
+                Some(Hit::Usage),
+                vec![Span::styled(ratio, red)],
+            ),
             Piece::new(
                 5,
                 true,
@@ -120,27 +131,33 @@ pub fn pieces(facts: &Facts, frame: usize, hovered: Option<Hit>) -> Vec<Piece> {
         return Vec::new();
     }
     let style = bold(Hit::Usage, theme::dim());
-    let mut head = ring(used, window);
-    if tokens > 0 {
-        head = format!("{head} {}", meter::short(tokens));
-    }
-    // 累计后面紧跟这个会话的缓存命中率（同收尾行的写法，2026-11-10 项目主人）；一次输入都没记下的不写。
-    if total.input() > 0 {
-        let rate = meter::hit_rate(total.cache_read, total.input());
-        head.push_str(&texts.hit.replace("{percent}", &rate));
-    }
     let mut out = Vec::new();
     // 会话的上下文上限不在这里写（2026-11-11 项目主人：「footer 都去掉会话上限 xk 的显示」，`/status`、上下文明细里有）。
     out.push(Piece::new(
-        4,
+        KEEP_CONTEXT,
         false,
         Some(Hit::Usage),
-        vec![Span::styled(head, style)],
+        vec![Span::styled(ring(used, window), style)],
     ));
-    // 花费：算不出钱的不写；放不下先收它（比权限级别的字先丢，`footer.rs` 的 `EARLY`）。
+    // 累计和环之间一个空格，单独一截：放不下时比供应商名先收（2026-12-01 主人），环留到最后。
+    if tokens > 0 {
+        let mut total_text = meter::short(tokens);
+        // 累计后面紧跟这个会话的缓存命中率（同收尾行的写法，2026-11-10 项目主人）；一次输入都没记下的不写。
+        if total.input() > 0 {
+            let rate = meter::hit_rate(total.cache_read, total.input());
+            total_text.push_str(&texts.hit.replace("{percent}", &rate));
+        }
+        out.push(Piece::new(
+            KEEP_TOTAL,
+            true,
+            Some(Hit::Usage),
+            vec![Span::styled(total_text, style)],
+        ));
+    }
+    // 花费：算不出钱的不写；放不下先收它（比缩模型编号、收权限级别的字都早，`footer.rs` 的 `split`）。
     if let Some(spent) = facts.spent.clone().filter(|_| preview.is_none()) {
         out.push(Piece::new(
-            2,
+            KEEP_SPENT,
             false,
             Some(Hit::Usage),
             vec![Span::styled(spent, style)],

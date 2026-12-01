@@ -63,11 +63,11 @@ fn ring_tokens_and_money_with_nothing_before_anything_is_used() {
     // 累计连子代理由调用的一方给（`Talk::usage_total`），这里给多少写多少。
     assert_eq!(
         lay(&t, used(128_400), Some("¥0.42"), &config),
-        ["◔ 128.4k(C0%)", "¥0.42"]
+        ["◔", "128.4k(C0%)", "¥0.42"]
     );
     assert_eq!(
         lay(&t, used(128_400), None, &config),
-        ["◔ 128.4k(C0%)"],
+        ["◔", "128.4k(C0%)"],
         "算不出钱的不写"
     );
 }
@@ -98,8 +98,8 @@ fn a_failed_compaction_past_the_line_turns_red_with_a_compact_button_until_it_co
     };
     t.context = 203_000;
     assert_eq!(
-        lay(&t, used(1), None, &config)[0],
-        "◕ 1(C0%)",
+        lay(&t, used(1), None, &config),
+        ["◕", "1(C0%)"],
         "失败以前只是到了线，不算卡住"
     );
     let failed = CallError {
@@ -134,7 +134,7 @@ fn a_failed_compaction_past_the_line_turns_red_with_a_compact_button_until_it_co
     };
     push(&mut t, Push::Compaction(done), &config);
     t.context = 31_000;
-    assert_eq!(lay(&t, used(1), None, &config), ["○ 1(C0%)"]);
+    assert_eq!(lay(&t, used(1), None, &config), ["○", "1(C0%)"]);
 }
 
 #[test]
@@ -155,7 +155,7 @@ fn a_paused_compaction_below_the_line_is_not_stuck_and_over_the_window_is() {
     push(&mut t, Push::Compaction(paused), &config);
     assert_eq!(
         lay(&t, used(1), None, &config),
-        ["◑ 1(C0%)"],
+        ["◑", "1(C0%)"],
         "没到线不算卡住"
     );
     // 换到了窗口小的模型：用量大于窗口。暂停着、也到了线的照压缩失败写。
@@ -200,7 +200,7 @@ fn a_session_cap_is_not_named_in_the_footer() {
     };
     assert_eq!(
         lay(&t, used(5_000), Some("¥0.42"), &config),
-        ["◔ 5k(C0%)", "¥0.42"]
+        ["◔", "5k(C0%)", "¥0.42"]
     );
 }
 
@@ -222,10 +222,42 @@ fn the_total_is_followed_by_the_cache_hit_rate() {
         output: 5_000,
         ..Usage::default()
     };
-    assert_eq!(lay(&t, total, None, &config), ["◔ 105k(C99%)"]);
+    assert_eq!(lay(&t, total, None, &config), ["◔", "105k(C99%)"]);
     let aux = Usage {
         aux: 2_000,
         ..Usage::default()
     };
-    assert_eq!(lay(&t, aux, None, &config), ["◔ 2k"]);
+    assert_eq!(lay(&t, aux, None, &config), ["◔", "2k"]);
+}
+
+/// 累计单独一截、和环之间一个空格：放不下时比供应商名先收，环留到最后（2026-12-01 主人）。
+#[test]
+fn the_total_is_its_own_piece_that_goes_before_the_ring() {
+    let config = Config::builtin().unwrap();
+    let mut t = Transcript::default();
+    t.context = 30_000;
+    t.limits = Limits {
+        window: Some(128_000),
+        compaction_line: Some(101_000),
+        context: None,
+    };
+    let facts = Facts {
+        t: &t,
+        preview: None,
+        total: used(5_000),
+        spent: Some("¥0.42".into()),
+        texts: &config.text.usage_cell,
+        spinner: &config.timeline.spinner,
+    };
+    let laid = pieces(&facts, 0, None);
+    let keeps: Vec<u8> = laid.iter().map(|p| p.keep).collect();
+    assert_eq!(
+        keeps,
+        [super::KEEP_CONTEXT, super::KEEP_TOTAL, super::KEEP_SPENT]
+    );
+    assert!(laid[1].tight && !laid[2].tight, "环和累计之间一个空格");
+    assert!(
+        laid.iter().all(|p| p.hit == Some(Hit::Usage)),
+        "都能点开 /context"
+    );
 }
