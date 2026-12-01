@@ -6,12 +6,14 @@ use std::fs;
 use std::io;
 use std::path::{Path, PathBuf};
 
-use self::backup::{backup, free};
+use super::backup::{backup, free};
 use super::install::{self, Done};
+use super::marks::{Block, scan as scan_marks, strip};
 use super::shells::Shell;
 use super::words::{Words, fill};
 
-mod backup;
+/// 旧版那一份的备份名后面加的这一截（`.bashrc.miyu-old-hook.bak`）。
+const SUFFIX: &str = ".miyu-old-hook.bak";
 
 /// 旧版给每份脚本盖的戳的开头（第一行 `# miyu shell hook · v<版本> · <指纹>`）。
 // 中点写成转义：代码里的记号字面量归主题管（`sheet/guard.rs`），这个是旧版文件里的字，不是画的记号。
@@ -25,14 +27,14 @@ pub struct Said {
 }
 
 impl Said {
-    fn done(text: String) -> Self {
+    pub(super) fn done(text: String) -> Self {
         Self {
             text,
             trouble: false,
         }
     }
 
-    fn trouble(text: String) -> Self {
+    pub(super) fn trouble(text: String) -> Self {
         Self {
             text,
             trouble: true,
@@ -60,14 +62,6 @@ enum Seen {
     Link(PathBuf),
     /// fish 的 `miyu.fish` 在，认不出是旧版的：不碰，只提醒。
     Foreign,
-}
-
-/// 启动文件里旧的一段：第几行到第几行（含两行记号），字节从哪到哪（含结尾记号那一行的换行）。
-struct Block {
-    first: usize,
-    last: usize,
-    start: usize,
-    end: usize,
 }
 
 /// 装进 `shell`（`target` 是装在哪），先清掉这种 shell 旧版的那一份（别的 shell 的不动）。交回装成哪种、每清一处
@@ -131,7 +125,7 @@ fn install_rc(
     if blocks.is_empty() {
         return install::put(shell, target, program, Some(text));
     }
-    let backup = match backup(target, &text, words) {
+    let backup = match backup(target, &text, SUFFIX, words) {
         Ok(backup) => backup,
         Err(e) => {
             said.push(Said::trouble(failed(&shown, &e, words)));
@@ -174,7 +168,7 @@ fn clean(spot: Spot, shell: Shell, words: &Words) -> Vec<Said> {
             if blocks.is_empty() {
                 return said;
             }
-            let trouble = match backup(&spot.path, &text, words) {
+            let trouble = match backup(&spot.path, &text, SUFFIX, words) {
                 Err(e) => failed(&shown, &e, words),
                 Ok(backup) => match install::write(&spot.path, &strip(&text, &blocks)) {
                     Ok(()) => {
@@ -189,7 +183,7 @@ fn clean(spot: Spot, shell: Shell, words: &Words) -> Vec<Said> {
             said
         }
         Seen::File => {
-            let renamed = free(&spot.path).and_then(|backup| {
+            let renamed = free(&spot.path, SUFFIX).and_then(|backup| {
                 fs::rename(&spot.path, &backup)?;
                 Ok(backup)
             });
@@ -291,50 +285,11 @@ fn identity(path: &Path) -> PathBuf {
     fs::canonicalize(path).unwrap_or_else(|_| path.to_path_buf())
 }
 
-/// 找出旧的几段：一段是一个整行（两头的空白、行尾的 `\r` 不算）的结尾记号和它前面最近的那个整行的开头记号之间。
-/// 开头后面没等到结尾又来一个开头的，前一个算没有结尾（被人动过的文件里，不从它一路删到后面那一段的结尾，连着中间
-/// 用户自己的行）；前面没有开着的开头的结尾不算。交回几段，和没有结尾的那几个开头在第几行。
+/// 找出旧的几段（[`scan_marks`]），记号是这种 shell 旧版的那一对。
 fn scan(text: &[u8], shell: Shell) -> (Vec<Block>, Vec<usize>) {
     let begin = format!("# >>> miyu {} hook >>>", shell.name());
     let end = format!("# <<< miyu {} hook <<<", shell.name());
-    let mut blocks = Vec::new();
-    let mut orphans = Vec::new();
-    let mut open: Option<(usize, usize)> = None;
-    let mut at = 0;
-    for (i, line) in text.split_inclusive(|&b| b == b'\n').enumerate() {
-        let bare = line.trim_ascii();
-        let next = at + line.len();
-        if bare == begin.as_bytes() {
-            if let Some((first, _)) = open {
-                orphans.push(first);
-            }
-            open = Some((i + 1, at));
-        } else if bare == end.as_bytes()
-            && let Some((first, start)) = open.take()
-        {
-            blocks.push(Block {
-                first,
-                last: i + 1,
-                start,
-                end: next,
-            });
-        }
-        at = next;
-    }
-    orphans.extend(open.map(|(first, _)| first));
-    (blocks, orphans)
-}
-
-/// 去掉那几段，别的字节一个不动。
-fn strip(text: &[u8], blocks: &[Block]) -> Vec<u8> {
-    let mut out = Vec::with_capacity(text.len());
-    let mut at = 0;
-    for block in blocks {
-        out.extend_from_slice(&text[at..block.start]);
-        at = block.end;
-    }
-    out.extend_from_slice(&text[at..]);
-    out
+    scan_marks(text, &begin, &end)
 }
 
 /// `status` 的话：这一处还在。

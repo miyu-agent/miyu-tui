@@ -40,6 +40,36 @@ pub struct Words {
     pub old_failed_kept: String,
     /// 备份 `{backup}` 读回来和原文件不一样。
     pub old_backup_differs: String,
+    /// LiteMiyu 那一段在 `{path}` 第 `{first}`–`{last}` 行（蓝图「LiteMiyu 那一份」）。
+    pub lite_found_block: String,
+    /// LiteMiyu 的 fish 文件 `{path}`。
+    pub lite_found_file: String,
+    /// 终端里问要不要替换，后面等人答。
+    pub lite_ask: String,
+    /// 人没答应：没装，`{replace}` 是带 `--replace` 的命令。
+    pub lite_declined: String,
+    /// 脚本里调的：没装，`{uninstall}`、`{install}`、`{replace}` 是能复制的命令。
+    pub lite_commands: String,
+    /// `litemiyu` 不在 PATH 上：不问，直接停用。
+    pub lite_no_program: String,
+    /// 调 `{command}` 停用了。
+    pub lite_uninstalled: String,
+    /// 调 `{command}` 没成（`{reason}`），改为自己停用。
+    pub lite_uninstall_failed: String,
+    /// 自己去掉了 `{path}` 第 `{first}`–`{last}` 行，原文件备份在 `{backup}`。
+    pub lite_cut: String,
+    /// fish 的文件 `{path}` 改名成了 `{backup}`。
+    pub lite_moved: String,
+    /// `{path}` 第 `{line}` 行是开头、没有结尾：没动、没装。
+    pub lite_unclosed: String,
+    /// 没停用 `{path}`（`{reason}`）：原样没动、没装。
+    pub lite_failed: String,
+    /// 备份成了、`{path}` 没改成（`{reason}`），备份留在 `{backup}`，没装。
+    pub lite_failed_kept: String,
+    /// 引导里那个选项的名字。
+    pub lite_choice: String,
+    /// 引导里没装时说的：选 `{choice}` 会先停用再装。
+    pub lite_setup: String,
     pub unknown_shell: String,
     pub status_installed: String,
     pub status_missing: String,
@@ -106,7 +136,10 @@ crate::from_json::record! {
     Words, deny {
         installed, updated, foreign, removed, not_installed, old_hook, old_block, old_file,
         old_unclosed, old_unreadable, old_cleaned_block, old_cleaned_file, old_cleaned_link,
-        old_failed, old_failed_kept, old_backup_differs, unknown_shell, status_installed,
+        old_failed, old_failed_kept, old_backup_differs, lite_found_block, lite_found_file,
+        lite_ask, lite_declined, lite_commands, lite_no_program, lite_uninstalled,
+        lite_uninstall_failed, lite_cut, lite_moved, lite_unclosed, lite_failed, lite_failed_kept,
+        lite_choice, lite_setup, unknown_shell, status_installed,
         status_missing, status_foreign, status_stale, no_program, ps_policy, no_session, too_long,
         too_long_attached, unknown_command, stale_hook, renewed, units, slash_skipped,
         slash_pending, slash_new, slash_model, slash_theme, slash_effort, slash_restored,

@@ -182,7 +182,7 @@ fn the_setup_gets_the_lines_back() {
     let home = Home::new("setup", None);
     let rc = home.at(".bashrc");
     fs::write(&rc, format!("a\n{}", old("bash"))).unwrap();
-    let lines = install_in("bash", &home.env(), program(), &words()).unwrap();
+    let lines = install_in("bash", &home.env(), program(), (false, None), &words()).unwrap();
     let bak = home.at(".bashrc.miyu-old-hook.bak");
     assert!(bak.exists());
     assert!(
