@@ -1,8 +1,8 @@
-use std::time::{Duration, Instant};
+use std::time::Duration;
 
 use ratatui::crossterm::event::{Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers};
 
-use super::{Burst, CHAR_GAP, STREAM_GAP};
+use super::Burst;
 use crate::reader::Read;
 
 /// 按下一个键。
@@ -28,16 +28,18 @@ fn keys(text: &str) -> Vec<Event> {
         .collect()
 }
 
-/// 照 `gap` 一个一个喂（过了点的 `feed` 自己先收掉上一串），最后到点收掉；交回主循环拿到的全部。
+/// 照 `gap` 分批喂：`gap` 是零的一次读进来（一批），别的每个键各自一次读（各一批）；交回主循环拿到的全部。
 fn feed_all(burst: &mut Burst, events: Vec<Event>, gap: Duration) -> Vec<Event> {
-    let mut now = Instant::now();
-    let mut out = Vec::new();
-    for event in events {
-        out.extend(burst.feed(Read::Event(event), now));
-        now += gap;
+    let reads: Vec<Read> = events.into_iter().map(Read::Event).collect();
+    if gap.is_zero() {
+        return events_of(burst.batch(reads));
     }
-    out.extend(burst.expire());
-    events_of(out)
+    events_of(
+        reads
+            .into_iter()
+            .flat_map(|read| burst.batch(vec![read]))
+            .collect(),
+    )
 }
 
 /// 交给主循环的都是事件。
@@ -148,18 +150,24 @@ fn another_key_ends_the_run_first() {
 }
 
 #[test]
-fn a_pause_longer_than_the_gap_starts_a_new_run() {
-    // 字打完停一下再回车：回车是发送，不并进前面那一串。
+fn the_next_read_starts_a_new_run() {
+    // 字打完停一下再回车：回车在下一次读里，是发送，不并进前面那一串（一批认完就交，不留到下一批）。
     let mut burst = Burst::default();
-    let now = Instant::now();
-    let mut out = Vec::new();
-    for e in keys("abc") {
-        out.extend(burst.feed(Read::Event(e), now));
-    }
-    let later = now + STREAM_GAP + CHAR_GAP + Duration::from_millis(1);
-    out.extend(burst.feed(Read::Event(press(KeyCode::Enter)), later));
-    out.extend(burst.expire());
+    let mut out = burst.batch(keys("abc").into_iter().map(Read::Event).collect());
+    out.extend(burst.batch(vec![Read::Event(press(KeyCode::Enter))]));
     assert_eq!(events_of(out), keys("abc\r"));
+}
+
+/// 2026-12-02 主人：「无论如何都不应该等」。一个键单独一次读进来，当场交出去，什么都不留着等下一个。
+#[test]
+fn a_key_read_on_its_own_goes_out_at_once() {
+    let mut burst = Burst::default();
+    for event in keys("a\r[") {
+        assert_eq!(
+            events_of(burst.batch(vec![Read::Event(event.clone())])),
+            vec![event]
+        );
+    }
 }
 
 #[test]

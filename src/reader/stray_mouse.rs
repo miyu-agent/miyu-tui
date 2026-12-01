@@ -3,7 +3,8 @@
 //! 2026-12-01 主人在 Windows Terminal、PowerShell 里点界面，输入框里出现 `[<35;11;23M[<35;10;23M`（35 是不按键移动）。
 //! 打头的 `ESC` 可能读丢了（Windows 上开着「虚拟终端输入」时读不到，`theme/terminal_colors/answer.rs`）、读成单独的 `Esc`
 //! （Unix 上 `ESC` 刚好落在一次读的末尾），或者和 `[` 一起读成 Alt+`[`。这里照这一串认：`Esc`、`[`、Alt+`[` 打头就先攒着，
-//! 攒成整串的换成鼠标事件；中途来了别的、[`WAIT`](super::replies::WAIT) 里没有下一个的，是人按的，攒着的照原样放回。
+//! 攒成整串的换成鼠标事件；中途来了别的、这一批（同一次读进来的）里没凑成整串的，是人按的，攒着的照原样放回（不等下一批，2026-12-02 主人：不应该等；
+//! 原来单独按 `Esc`、打 `[` 要多等 20 毫秒）。`ESC` 正好落在上一次读的末尾、后半截在下一次读里的认不出来，照字交回。
 //! 按键松开的事件（Windows 上每个字都有）夹在中间不算断。
 
 use ratatui::crossterm::event::{
@@ -38,11 +39,6 @@ pub struct StrayMouse {
 }
 
 impl StrayMouse {
-    /// 在攒：读的那一头要照 `WAIT` 等，等不到的 [`StrayMouse::expire`]。
-    pub fn holding(&self) -> bool {
-        self.step.is_some()
-    }
-
     /// 读到一个事件：交回该往下交的（攒着的时候是空的）。
     pub fn feed(&mut self, event: Event) -> Vec<Event> {
         let key = match &event {
@@ -100,7 +96,7 @@ impl StrayMouse {
         }
     }
 
-    /// 等不到下一个了：是人按的，攒着的照原样交回。
+    /// 这一批完了还没凑成整串：是人按的，攒着的照原样交回。
     pub fn expire(&mut self) -> Vec<Event> {
         let held = std::mem::take(&mut self.held);
         self.reset();
