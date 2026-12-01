@@ -129,6 +129,8 @@ fn mic_mark() -> String {
 }
 
 #[cfg(test)]
+mod no_emoji_tests;
+#[cfg(test)]
 mod tests {
     use unicode_width::UnicodeWidthStr;
 
@@ -139,7 +141,7 @@ mod tests {
         matches!(u32::from(c), 0xE000..=0xF8FF | 0xF_0000..=0x10_FFFD)
     }
 
-    fn every_icon(icons: &Icons) -> Vec<&str> {
+    pub(super) fn every_icon(icons: &Icons) -> Vec<&str> {
         let mut all: Vec<&str> = icons
             .tools
             .values()
@@ -169,10 +171,10 @@ mod tests {
             !glyphs.chars().any(private_use),
             "普通字符那一套没有 Nerd Font 的字形：{glyphs}"
         );
-        // 普通字符那一套不凑（设计 13 第三节第 9 条）：执行命令 `$`，别的工具一律 `⚙`。
+        // 普通字符那一套不凑（设计 13 第三节第 9 条）：执行命令 `$`，别的工具一律齿轮 `⛭`（2026-12-01 起不用有 emoji 形的 `⚙`）。
         assert_eq!(plain.tool("shell"), "$");
-        assert_eq!(plain.tool("read"), "⚙");
-        assert_eq!(plain.tool("没登记的"), "⚙");
+        assert_eq!(plain.tool("read"), "⛭");
+        assert_eq!(plain.tool("没登记的"), "⛭");
     }
 
     #[test]
@@ -265,7 +267,7 @@ mod tests {
         );
         assert_eq!(
             plain.tool_in("meme_send", Some("face-slightly-smiling")),
-            "⚙",
+            "⛭",
             "没有 Nerd Font 的照旧"
         );
         for name in [

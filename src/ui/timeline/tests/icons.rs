@@ -45,8 +45,8 @@ fn the_plain_set_draws_plain_icons() {
         .collect();
     assert_eq!(
         titles,
-        ["✳ 已思考 · 1.0s · 4", "$ 列目录", "✗ 列目录", "⚙ read"],
-        "思考 ✳、执行命令 $、出错 ✗、别的工具 ⚙：{lines:?}"
+        ["✲ 已思考 · 1.0s · 4", "$ 列目录", "✗ 列目录", "⛭ read"],
+        "思考 ✲、执行命令 $、出错 ✗、别的工具 ⛭：{lines:?}"
     );
 }
 
@@ -85,7 +85,7 @@ fn another_icon_set_redraws_the_steps_already_laid_out() {
     .collect();
     assert_eq!(cache.borrow().rebuilt, 1, "换了一套：排好的也重排");
     assert!(
-        after.iter().any(|l| l.contains("✳ 已思考")),
+        after.iter().any(|l| l.contains("✲ 已思考")),
         "照新的一套画：{after:?}"
     );
 }
