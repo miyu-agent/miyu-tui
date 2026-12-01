@@ -123,6 +123,9 @@ impl RowCache {
         self.rebuilt += 1;
         self.fresh.insert(entry.id);
         let before = asked(ctx);
+        // 账变过几次在排以前记：排的时候问到的答案可能半路回来（`probe` 问的时候顺手收下后台问回来的），版本跟着加了，排出来的
+        // 却还照「不知道」；排完再记的话指纹里是新的版本，以后答案不再变就一直用这份旧行（2026-12-01：路径偶尔一直不能点）
+        let books_before = books(ctx);
         let rows: Rc<[Row]> = rows::entry_rows(i, entry, ctx).into();
         let uses_books = asked(ctx) != before;
         let has_figures = rows
@@ -130,7 +133,7 @@ impl RowCache {
             .any(|r| r.figure().is_some() || r.figure_pending);
         let with = With {
             figures: has_figures.then_some(figures),
-            books: uses_books.then(|| books(ctx)),
+            books: uses_books.then_some(books_before),
         };
         if let Some(key) = fingerprint(i, entry, ctx, with) {
             let kept = Kept {

@@ -34,3 +34,12 @@ pub fn settle() {
         std::thread::sleep(Duration::from_millis(2));
     }
 }
+
+/// 这个线程上同时在后台问的最多几个调成 `n`（先 `run_in_background`）：问的比上限多时，答案会在排一条的半路回来。
+pub fn cap_flying(n: usize) {
+    super::BOOK.with_borrow_mut(|book| {
+        if let Some(book) = book.as_mut() {
+            book.most_flying = n;
+        }
+    });
+}
