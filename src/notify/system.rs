@@ -55,7 +55,7 @@ pub fn guard(program: &str) -> bool {
     allowed.extend(std::env::var_os("MIYU_HOME").map(|h| real(std::path::Path::new(&h))));
     assert!(
         allowed.iter().any(|dir| found.starts_with(dir)),
-        "测试里要拉起真的 {}（{}）：系统通知、放音要用测具的假程序（MIYU_TUI_FAKES）",
+        "测试里要拉起真的 {}（{}）：系统通知、放音、剪贴板要用测具的假程序（MIYU_TUI_FAKES）",
         program,
         found.display()
     );

@@ -2,6 +2,7 @@
 //! ctrl+V 粘贴占位符」）：先看复制的是不是文件（`text/uri-list`，文件管理器里复制的），是的交回那几行，由输入框收成块；
 //! 再看有没有图（附了字也照图），有的存一份到给的目录（照内容起名，同一张不存两份），收成附件；都没有的照旧读字。
 //!
+//! Windows 在进程里直接问系统（`system.rs`；2026-12-02 主人报 `Alt+V` 贴图慢：原来每次起一个 PowerShell）。
 //! Linux 有 Wayland、装了 `wl-paste` 的只问它（`--list-types`），没有 Wayland、没装 `wl-paste` 才问 `xclip` 的 `TARGETS`；
 //! macOS 用 `osascript`：复制的是文件（`«class furl»`）的不当图，取 `«class PNGf»`；复制的文件照 `mac.rs` 问。每个命令最多等一会儿，卡住的放弃
 //! （`read.rs`）。
@@ -40,18 +41,24 @@ pub fn read_image(dir: &Path) -> Option<PathBuf> {
 /// 剪贴板里是复制的文件：交回 `text/uri-list` 那几行（`file://` 开头，一行一个）；不是的、读不到的交回 `None`。
 /// Windows、macOS 是路径一行一个（`windows.rs`、`mac.rs`）。
 pub fn read_files() -> Option<String> {
+    if let Some(files) = super::system::files() {
+        return files;
+    }
+    // 进程里问不了的 Windows（测具起的界面）：当没有。
     if cfg!(windows) {
-        return super::windows::files();
+        return None;
     }
     if cfg!(target_os = "macos") {
         return super::mac::files();
     }
-    let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
-    linux_files(wayland, &System)
+    linux_files(super::read::wayland(), &System)
 }
 
 /// 照这台机器的剪贴板命令取图：字节和扩展名。
 fn grab() -> Option<(Vec<u8>, &'static str)> {
+    if let Some(found) = super::system::image() {
+        return found;
+    }
     if cfg!(target_os = "macos") {
         let info = run_bytes("osascript", &["-e", "clipboard info"], wait())?;
         if mac_has_files(&String::from_utf8_lossy(&info)) {
@@ -65,10 +72,9 @@ fn grab() -> Option<(Vec<u8>, &'static str)> {
         return mac_png(&String::from_utf8_lossy(&out)).map(|png| (png, "png"));
     }
     if cfg!(windows) {
-        return super::windows::image().map(|png| (png, "png"));
+        return None;
     }
-    let wayland = std::env::var_os("WAYLAND_DISPLAY").is_some();
-    linux_image(wayland, &System)
+    linux_image(super::read::wayland(), &System)
 }
 
 /// 跑剪贴板命令（测试里换成假的）。
@@ -88,6 +94,9 @@ impl Runner for System {
     }
 
     fn run(&self, cmd: &str, args: &[&str]) -> Option<Vec<u8>> {
+        if !super::allowed(cmd) {
+            return None;
+        }
         run_bytes(cmd, args, wait())
     }
 }

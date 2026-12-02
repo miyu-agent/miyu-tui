@@ -78,6 +78,9 @@ filedescriptor = "0.8.3"
 sys-locale = "0.3.2"
 # 问终端颜色时开控制台的「虚拟终端输入」（`theme/terminal_colors/answer.rs`），crossterm 带着的那份。
 crossterm_winapi = "0.9.1"
+# 剪贴板在进程里直接读写（`src/clipboard/windows.rs`，2026-12-02 主人报 `Alt+V` 贴图慢：原来每次起一个 PowerShell，冷启动
+# 一秒多）：字、复制的文件（`CF_HDROP`）、图（注册的 `PNG`，没有的读位图换成 PNG）。用它的安全接口，BSL-1.0。
+clipboard-win = "5"
 
 # 伪终端里的端到端测试（`tests/pty.rs`，蓝图「守着它的」）：测试进程里起一个照剧本回话的核心（和端点的测试同一套），
 # 在伪终端里起真的界面连上去，读屏幕、发按键。只在测试里用。

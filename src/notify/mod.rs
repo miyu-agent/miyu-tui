@@ -20,6 +20,7 @@ use std::path::PathBuf;
 use crate::config::{NotifyLook, NotifyTexts};
 pub use click::{Clicked, Wake, clicked};
 pub use herdr::State;
+pub use system::guard;
 
 /// 通知从哪条路出去（第 4 条）。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
