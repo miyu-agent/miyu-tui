@@ -118,7 +118,7 @@ fn path(word: &str, home: Option<&str>) -> Option<PathBuf> {
 }
 
 /// 解开 `%XX`：不成对的、解出来不是 UTF-8 的不算。
-fn unescape(text: &str) -> Option<String> {
+pub(crate) fn unescape(text: &str) -> Option<String> {
     let bytes = text.as_bytes();
     let mut out = Vec::with_capacity(bytes.len());
     let mut i = 0;

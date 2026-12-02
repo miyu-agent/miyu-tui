@@ -2,10 +2,9 @@
 //! ctrl+V 粘贴占位符」）：先看复制的是不是文件（`text/uri-list`，文件管理器里复制的），是的交回那几行，由输入框收成块；
 //! 再看有没有图（附了字也照图），有的存一份到给的目录（照内容起名，同一张不存两份），收成附件；都没有的照旧读字。
 //!
-//! Windows 在进程里直接问系统（`system.rs`；2026-12-02 主人报 `Alt+V` 贴图慢：原来每次起一个 PowerShell）。
-//! Linux 有 Wayland、装了 `wl-paste` 的只问它（`--list-types`），没有 Wayland、没装 `wl-paste` 才问 `xclip` 的 `TARGETS`；
-//! macOS 用 `osascript`：复制的是文件（`«class furl»`）的不当图，取 `«class PNGf»`；复制的文件照 `mac.rs` 问。每个命令最多等一会儿，卡住的放弃
-//! （`read.rs`）。
+//! macOS、Windows 在进程里直接问系统（`system.rs`；2026-12-02 主人报两边贴截图都慢：macOS 原来起三次 `osascript`，Windows
+//! 原来起一次 PowerShell）。Linux 有 Wayland、装了 `wl-paste` 的只问它（`--list-types`），没有 Wayland、没装 `wl-paste` 才问
+//! `xclip` 的 `TARGETS`。每个命令最多等一会儿，卡住的放弃（`read.rs`）。
 
 use std::collections::hash_map::DefaultHasher;
 use std::fs;
@@ -39,42 +38,41 @@ pub fn read_image(dir: &Path) -> Option<PathBuf> {
 }
 
 /// 剪贴板里是复制的文件：交回 `text/uri-list` 那几行（`file://` 开头，一行一个）；不是的、读不到的交回 `None`。
-/// Windows、macOS 是路径一行一个（`windows.rs`、`mac.rs`）。
+/// Windows、macOS 是路径一行一个（`windows.rs`、`apple.rs`）。
 pub fn read_files() -> Option<String> {
     if let Some(files) = super::system::files() {
         return files;
     }
-    // 进程里问不了的 Windows（测具起的界面）：当没有。
-    if cfg!(windows) {
+    // 进程里问不了的 macOS、Windows（测具起的界面）：当没有。
+    if cfg!(any(windows, target_os = "macos")) {
         return None;
-    }
-    if cfg!(target_os = "macos") {
-        return super::mac::files();
     }
     linux_files(super::read::wayland(), &System)
 }
 
-/// 照这台机器的剪贴板命令取图：字节和扩展名。
+/// 照这台机器的剪贴板取图：字节和扩展名。
 fn grab() -> Option<(Vec<u8>, &'static str)> {
     if let Some(found) = super::system::image() {
         return found;
     }
-    if cfg!(target_os = "macos") {
-        let info = run_bytes("osascript", &["-e", "clipboard info"], wait())?;
-        if mac_has_files(&String::from_utf8_lossy(&info)) {
-            return None;
-        }
-        let out = run_bytes(
-            "osascript",
-            &["-e", "the clipboard as «class PNGf»"],
-            wait(),
-        )?;
-        return mac_png(&String::from_utf8_lossy(&out)).map(|png| (png, "png"));
-    }
-    if cfg!(windows) {
+    if cfg!(any(windows, target_os = "macos")) {
         return None;
     }
     linux_image(super::read::wayland(), &System)
+}
+
+#[cfg(target_os = "macos")]
+/// macOS 剪贴板里只有 TIFF 的图（`apple.rs`）：起一次 `osascript` 要 PNG（AppleScript 替我们转），印出来的是十六进制。
+pub(super) fn tiff_as_png() -> Option<Vec<u8>> {
+    if !super::allowed("osascript") {
+        return None;
+    }
+    let out = run_bytes(
+        "osascript",
+        &["-e", "the clipboard as «class PNGf»"],
+        wait(),
+    )?;
+    mac_png(&String::from_utf8_lossy(&out))
 }
 
 /// 跑剪贴板命令（测试里换成假的）。
@@ -161,13 +159,8 @@ fn pick(types: &str) -> Option<(&'static str, &'static str)> {
     KINDS.into_iter().find(|(mime, _)| have.contains(mime))
 }
 
-/// macOS 的 `clipboard info`（`«class furl», 60, «class icns», 3000…`）里有复制的文件：Finder 复制文件时另附一张图标，
-/// 不当图收。
-fn mac_has_files(info: &str) -> bool {
-    info.split(',').map(str::trim).any(|t| t == "«class furl»")
-}
-
 /// `osascript` 取出来的是 `«data PNGf89504E47…»`：取出十六进制那一截换成字节；不是图的是 `None`。
+#[cfg(any(target_os = "macos", test))]
 fn mac_png(out: &str) -> Option<Vec<u8>> {
     let hex = out.trim().strip_prefix("«data PNGf")?.strip_suffix('»')?;
     (0..hex.len())
@@ -178,7 +171,7 @@ fn mac_png(out: &str) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
-    use super::{Runner, linux_files, linux_image, mac_has_files, mac_png, pick};
+    use super::{Runner, linux_files, linux_image, mac_png, pick};
 
     /// 假的剪贴板：Wayland 那一侧是字，X11 那一侧卡着一张旧图。
     struct Stale;
@@ -264,8 +257,6 @@ mod tests {
             None,
             "只有字的不是文件"
         );
-        assert!(mac_has_files("«class furl», 60, «class icns», 3000"));
-        assert!(!mac_has_files("«class PNGf», 120, «class utf8», 20"));
     }
 
     #[test]

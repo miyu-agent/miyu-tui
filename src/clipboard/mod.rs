@@ -1,16 +1,19 @@
 //! 复制：走 OSC 52，让终端替我们写系统剪贴板。读剪贴板（`Ctrl+V`）在 `read.rs`；macOS 上 Command+V 贴「访达」复制的文件
-//! 在 `finder.rs`。Windows 读剪贴板在进程里直接问系统（`system.rs`），图、复制的文件在 `image.rs`。
+//! 在 `finder.rs`。macOS、Windows 读剪贴板在进程里直接问系统（`system.rs`），图、复制的文件在 `image.rs`。
 //!
 //! 全屏时鼠标被程序接管，终端自己的选区用不了，只能程序自己复制。OSC 52 不依赖
 //! 平台的剪贴板库，经 SSH 也能用（`13-终端界面.md` 第九节）。终端不认它时静悄悄地没效果。
 
 use std::io::{self, Write};
 
+#[cfg(any(target_os = "macos", test))]
+mod apple;
 #[cfg(any(windows, test))]
 mod bitmap;
 mod finder;
 mod image;
-mod mac;
+#[cfg(target_os = "macos")]
+mod mac_board;
 mod read;
 mod staging;
 mod system;
