@@ -158,6 +158,28 @@ fn an_old_core_without_sections_keeps_the_flat_list() {
     );
 }
 
+/// 别的包引用同一个键（核心 PK-11）：`say.mimo.key` 在语音播报里归 MiMo 那一组，在对话包里归它自己的「朗读」组，两处各进各的。
+#[test]
+fn a_key_shown_in_two_packages_goes_to_the_section_of_each() {
+    let mut got = say(true);
+    got["groups"].as_array_mut().unwrap().push(json!({
+        "id": "chat", "name": "对话", "page": "packages",
+        "sections": [{"id": "voice", "name": "朗读"}]
+    }));
+    got["items"].as_array_mut().unwrap().push(json!({
+        "key": "say.mimo.key", "control": "text", "layers": ["system"], "name": "MiMo 的 key",
+        "page": "packages", "group": "chat", "section": "voice", "declared_by": "say"
+    }));
+    let schema = Schema::read(&got);
+    let at: Vec<(&str, &str)> = schema
+        .items
+        .iter()
+        .filter(|i| i.key == "say.mimo.key")
+        .map(|i| (i.group.as_str(), i.package.as_str()))
+        .collect();
+    assert_eq!(at, [("say#mimo", "say"), ("chat#voice", "chat")]);
+}
+
 #[test]
 fn shift_d_in_a_changed_section_asks_to_reset_every_written_item_of_it() {
     let config = Config::builtin().unwrap();
