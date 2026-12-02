@@ -43,12 +43,17 @@ const SEP: char = '#';
 
 /// 读 `config.schema` 的回应里包的分组：照 `sections` 在包那一组后面插组、把带 `section` 的项挪进去。包没写 `sections` 的、
 /// 项的 `section` 不在它写的组里的照旧留在包那一组。
+///
+/// 同一个键可以排在两个包里（别的包引用它，核心 PK-11），所以按「组、键」认它归哪一组，不只按键。
 pub fn split(schema: &mut Schema, got: &Value) {
-    let marked: HashMap<&str, &str> = got["items"]
+    let marked: HashMap<(&str, &str), &str> = got["items"]
         .as_array()
         .into_iter()
         .flatten()
-        .filter_map(|i| Some((i["key"].as_str()?, i["section"].as_str()?)))
+        .filter_map(|i| {
+            let at = (i["group"].as_str()?, i["key"].as_str()?);
+            Some((at, i["section"].as_str()?))
+        })
         .filter(|(_, s)| !s.is_empty())
         .collect();
     for raw in got["groups"].as_array().into_iter().flatten() {
@@ -74,7 +79,7 @@ pub fn split(schema: &mut Schema, got: &Value) {
                 (key.to_string(), is)
             });
             for item in schema.items.iter_mut().filter(|i| i.group == package) {
-                if marked.get(item.key.as_str()) == Some(&id) {
+                if marked.get(&(package.as_str(), item.key.as_str())) == Some(&id) {
                     if item.package.is_empty() {
                         item.package.clone_from(&package);
                     }
