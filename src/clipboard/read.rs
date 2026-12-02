@@ -1,4 +1,4 @@
-//! 读系统剪贴板里的字（`Ctrl+V`，蓝图 `tui.md`「按键」）：Windows 在进程里直接问系统（`system.rs`）；别的系统按顺序
+//! 读系统剪贴板里的字（`Ctrl+V`，蓝图 `tui.md`「按键」）：macOS、Windows 在进程里直接问系统（`system.rs`）；Linux 按顺序
 //! 试剪贴板命令，第一个读得到的算数，每个最多等一会儿（卡住的剪贴板命令不能把界面也卡住）。图、复制的文件在 `image.rs`。
 //!
 //! 经 SSH 连过来时读的是那台机器的剪贴板；要粘手边的东西，用终端自己的粘贴（走括号粘贴，不经这里）。
@@ -63,7 +63,8 @@ pub(super) enum Os {
     Windows,
 }
 
-/// 这种系统上依次试哪些命令（命令、参数）。Linux 有 Wayland 的先试 `wl-paste`。Windows 只在进程里问，不起程序（2026-12-02 主人报 `Alt+V` 贴图慢：原来每次
+/// 这种系统上依次试哪些命令（命令、参数）。Linux 有 Wayland 的先试 `wl-paste`。macOS 平常在进程里问（`system.rs`），
+/// `pbpaste` 是问不了时（测具起的界面里）的退路；Windows 只在进程里问，不起程序（2026-12-02 主人报 `Alt+V` 贴图慢：原来每次
 /// 起一个 PowerShell，冷启动一秒多）。
 pub(super) fn candidates(os: Os, wayland: bool) -> Vec<(&'static str, &'static [&'static str])> {
     match os {

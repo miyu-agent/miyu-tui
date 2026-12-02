@@ -27,6 +27,8 @@ use ratatui::layout::{Position, Rect};
 pub use attach::{AttachKind, AttachRule, Attachment};
 pub use desk::Desk;
 
+#[cfg(any(target_os = "macos", test))]
+pub(crate) use dropped::unescape;
 pub use dropped::{Dropped, dropped, quoted};
 pub use editor::Editor;
 pub use field::Field;
