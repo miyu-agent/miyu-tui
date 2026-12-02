@@ -66,8 +66,8 @@ fn a_sidebar_block_has_a_title_then_indented_content_and_clickable_rows() {
         texts(&drawn.lines),
         [
             "构建 · CI Watch",
-            "  ☑ #125",
-            "  ☑ #126",
+            "  ☒ #125",
+            "  ☒ #126",
             "  ■ #128 · main                   3m",
             "  ✗ #127 · pkg-approval           1h",
             "  ☐ #129",
@@ -103,7 +103,7 @@ fn a_crowded_list_folds_like_the_todo_list() {
             "■ #128 · main                         3m",
             "✗ #127 · pkg-approval                 1h",
             "… 还有 2 项",
-            "☑ 已完成 2 项"
+            "☒ 已完成 2 项"
         ],
         "做完的收成最底下一行（2026-10-18 项目主人：同待办），放不下的收成它上面一行；按钮整段放不下不画"
     );

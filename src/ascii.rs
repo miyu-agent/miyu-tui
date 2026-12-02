@@ -11,7 +11,7 @@ use ratatui::buffer::Buffer;
 use unicode_width::UnicodeWidthStr;
 
 /// 整串换的：先长后短（`↑/↓` 在 `↑` 前面）。引号换成单引号：这一层也用在 JSON 原文上，双引号会把字符串截断。
-const WORDS: [(&str, &str); 30] = [
+const WORDS: [(&str, &str); 32] = [
     ("↑/↓", "Up/Down"),
     ("↑↓", "Up/Down"),
     ("←/→", "Left/Right"),
@@ -22,6 +22,7 @@ const WORDS: [(&str, &str); 30] = [
     ("↓", "Down"),
     ("←", "<-"),
     ("→", "->"),
+    ("⟷", "<->"),
     ("×", "x"),
     ("●", "*"),
     ("↻", "~"),
@@ -33,6 +34,7 @@ const WORDS: [(&str, &str); 30] = [
     ("‘", "'"),
     ("’", "'"),
     ("▶", ">"),
+    ("►", ">"),
     ("▼", "v"),
     ("▪", "*"),
     ("•", "*"),

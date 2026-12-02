@@ -1,4 +1,4 @@
-//! 她说出来的语音（核心 SD-1，蓝图 `tui.md`「她说的语音」）：一行语音条，`▶ 0:01 · say-1.wav`，在放的打头换成 `■`。点这一行放，
+//! 她说出来的语音（核心 SD-1，蓝图 `tui.md`「她说的语音」）：一行语音条，`► 0:01 · say-1.wav`，在放的打头换成 `■`。点这一行放，
 //! 在放的再点停（经总线 `tts.play`、`tts.stop`，同 `/read-aloud`，`app/voice.rs`）。放不了的（总线上没有 `tts`、终端不认的格式）
 //! 照样画这一行，后面暗色写「无法播放」，点了没反应。
 
@@ -193,7 +193,7 @@ mod tests {
             )
         };
         let (line, links) = text(&f.ctx());
-        assert_eq!(line, "  ▶ 0:01 · say-1.wav · 无法播放");
+        assert_eq!(line, "  ► 0:01 · say-1.wav · 无法播放");
         assert!(links.is_empty(), "放不了的点不动");
         let mut ctx = f.ctx();
         ctx.speaker = Speaker {
@@ -201,7 +201,7 @@ mod tests {
             playing: None,
         };
         let (line, links) = text(&ctx);
-        assert_eq!(line, "  ▶ 0:01 · say-1.wav");
+        assert_eq!(line, "  ► 0:01 · say-1.wav");
         assert_eq!(links.first().map(|l| l.2.as_str()), Some("miyu-voice:7"));
         ctx.speaker.playing = Some("sha256:aa");
         assert_eq!(text(&ctx).0, "  ■ 0:01 · say-1.wav");

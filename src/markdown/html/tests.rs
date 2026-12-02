@@ -31,7 +31,7 @@ const FOLD: &str = "<details>\n<summary>点我展开</summary>\n\n里面的字�
 
 #[test]
 fn details_are_folded_until_flipped() {
-    assert_eq!(lines(FOLD, &[]), ["▶ 点我展开", "", "后面"]);
+    assert_eq!(lines(FOLD, &[]), ["► 点我展开", "", "后面"]);
     assert_eq!(
         lines(FOLD, &[0]),
         ["▼ 点我展开", "│ 里面的字。", "", "后面"]
@@ -42,7 +42,7 @@ fn details_are_folded_until_flipped() {
         ["▼ 默认展开", "│ 内容"],
         "写了 open 的默认展开"
     );
-    assert_eq!(lines(open, &[0]), ["▶ 默认展开"], "点过就收起");
+    assert_eq!(lines(open, &[0]), ["► 默认展开"], "点过就收起");
 }
 
 #[test]
@@ -52,34 +52,34 @@ fn the_title_row_is_clickable_and_its_marker_is_not_copied() {
     assert_eq!(title.details, Some(0), "点它开关第 0 个");
     assert_eq!(super::super::inline::plain(&title.folded), "点我展开");
     let lead: String = title.lead.iter().map(|s| s.content.as_ref()).collect();
-    assert_eq!(lead, "▶ ", "记号是引子，复制时不带");
+    assert_eq!(lead, "► ", "记号是引子，复制时不带");
     assert!(drawn.iter().skip(1).all(|l| l.details.is_none()));
 }
 
 #[test]
 fn nested_details_get_a_rail_each_and_count_in_order() {
     let text = "<details open>\n<summary>外</summary>\n\n外层的字\n\n<details>\n<summary>里</summary>\n\n里层内容\n\n</details>\n\n</details>";
-    assert_eq!(lines(text, &[]), ["▼ 外", "│ 外层的字", "│", "│ ▶ 里"]);
+    assert_eq!(lines(text, &[]), ["▼ 外", "│ 外层的字", "│", "│ ► 里"]);
     assert_eq!(
         lines(text, &[1]),
         ["▼ 外", "│ 外层的字", "│", "│ ▼ 里", "│ │ 里层内容"]
     );
-    assert_eq!(lines(text, &[0]), ["▶ 外"], "外层收着，里面的都不画");
+    assert_eq!(lines(text, &[0]), ["► 外"], "外层收着，里面的都不画");
 }
 
 #[test]
 fn details_without_a_summary_on_one_line_or_unfinished() {
     assert_eq!(
         lines("<details>\n\n内容\n\n</details>", &[]),
-        ["▶ 详细信息"]
+        ["► 详细信息"]
     );
     let one = "<details><summary>行内的</summary>一行里的内容</details>";
-    assert_eq!(lines(one, &[]), ["▶ 行内的"]);
+    assert_eq!(lines(one, &[]), ["► 行内的"]);
     assert_eq!(lines(one, &[0]), ["▼ 行内的", "│ 一行里的内容"]);
     // 还在流、`</details>` 没到：收着的照样不画里面的。
     assert_eq!(
         lines("<details>\n<summary>标题</summary>\n\n还在写的内容", &[]),
-        ["▶ 标题"]
+        ["► 标题"]
     );
 }
 
@@ -318,7 +318,7 @@ fn common_block_tags_are_drawn_like_their_markdown() {
     assert_eq!(lines("<h2>Title &amp; more</h2>", &[]), ["Title & more"]);
     assert_eq!(
         lines("<ul>\n<li>one</li>\n<li>two <b>bold</b></li>\n</ul>", &[]),
-        ["▪ one", "▪ two bold"]
+        ["■ one", "■ two bold"]
     );
     assert_eq!(
         lines("<blockquote>quoted</blockquote>\n\nafter", &[]),

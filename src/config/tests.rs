@@ -19,8 +19,13 @@ fn builtin_resources_parse() {
     );
     assert_eq!(
         icons.get(&crate::core::Level::ReadOnly).map(String::as_str),
-        Some("⏸ ")
+        Some("ǁ ")
     );
+    // 每个级别图标都只占一格、后面接一个空格（2026-12-02 起只读用 `ǁ`，原来的 `⏸` 有 emoji 形，Windows 上画成蓝色方块）。
+    for icon in icons.values() {
+        let glyph = icon.strip_suffix(' ').unwrap_or(icon);
+        assert_eq!(unicode_width::UnicodeWidthStr::width(glyph), 1, "{icon:?}");
+    }
 }
 
 #[test]

@@ -68,7 +68,7 @@ fn rendered(f: &Fixture, card: &Card, width: u16) -> Vec<crate::ui::rows::Row> {
     ctx.width = width;
     let pending = rows(&Span::raw(""), &[], "https://video.test", card, &ctx);
     assert!(
-        pending.iter().all(|r| !r.line.to_string().contains('▶')),
+        pending.iter().all(|r| !r.line.to_string().contains('►')),
         "尚未显示封面不出脚注"
     );
     let done = rx.recv_timeout(Duration::from_secs(5)).expect("图片解码");
@@ -87,7 +87,7 @@ fn video_footer_is_below_the_cover_and_links_to_the_video() {
             .any(|r| r.line.to_string().contains("哔哩哔哩 · 明日方舟"))
     );
     let footer = shown.last().unwrap();
-    assert_eq!(footer.line.to_string(), "▶ 6:48");
+    assert_eq!(footer.line.to_string(), "► 6:48");
     assert!(footer.figure().is_none());
     assert!(
         shown[..shown.len() - 1]
@@ -103,11 +103,11 @@ fn duration_is_written_as_minutes_or_hours_and_missing_duration_is_optional() {
     let f = Fixture::new();
     let _cover = Cover::new(&f);
     for (duration, expected) in [
-        (Some(213), "▶ 3:33"),
-        (Some(3723), "▶ 1:02:03"),
-        (Some(60), "▶ 1:00"),
-        (None, "▶"),
-        (Some(0), "▶"),
+        (Some(213), "► 3:33"),
+        (Some(3723), "► 1:02:03"),
+        (Some(60), "► 1:00"),
+        (None, "►"),
+        (Some(0), "►"),
     ] {
         let mut c = card(CardKind::Video);
         c.duration = duration;
@@ -126,7 +126,7 @@ fn other_kinds_and_videos_without_displayed_covers_have_no_footer() {
         assert!(
             rendered(&f, &card(kind), 60)
                 .iter()
-                .all(|r| !r.line.to_string().contains('▶'))
+                .all(|r| !r.line.to_string().contains('►'))
         );
     }
     let plain = Fixture::new();
@@ -134,7 +134,7 @@ fn other_kinds_and_videos_without_displayed_covers_have_no_footer() {
         let mut c = card(CardKind::Video);
         c.image = image;
         let shown = rows(&Span::raw(""), &[], "https://video.test", &c, &plain.ctx());
-        assert!(shown.iter().all(|r| !r.line.to_string().contains('▶')));
+        assert!(shown.iter().all(|r| !r.line.to_string().contains('►')));
     }
 }
 
@@ -226,7 +226,7 @@ fn a_failed_cover_keeps_the_text_without_a_play_footer() {
     assert!(
         shown
             .iter()
-            .all(|r| r.figure().is_none() && !r.line.to_string().contains('▶'))
+            .all(|r| r.figure().is_none() && !r.line.to_string().contains('►'))
     );
     assert!(
         shown
