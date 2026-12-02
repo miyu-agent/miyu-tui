@@ -43,6 +43,7 @@
 |---|---|---|
 | `install [--shell <名字>] [--program <路径>] [--replace]` | 人 | 装进 shell。`--replace`：LiteMiyu 的那一份也在的不问，停用它再装（「LiteMiyu 那一份」）。`--shell` 没给的照上一层进程认（Linux 读 `/proc/<ppid>/comm`），再照 `SHELL`；Windows 上照 `PSModulePath` 里 PowerShell 自己加的用户模块目录认 5.1、7（系统目录 cmd 里也有，不算）；认不出的说一声、退出码 1 |
 | `uninstall [--shell <名字>]` | 人 | 删掉 |
+| `remove [--shell <名字>]` | 人 | 同 `uninstall`，另一个名字（2026-12-02 主人要；LiteMiyu 那边同样加）。帮助里单列一行，写「same as uninstall」 |
 | `status` | 人 | 三种 shell 各一行：装没装、装在哪；记的程序不在了的说要重装；旧版那一份也在的说一声（哪个文件、启动文件里的第几行；只说不删，删是 `install` 的事，见「旧版那一份」） |
 | `script --shell <名字> --program <路径>` | 装进去的那一行 | 印这种 shell 的脚本 |
 | `classify --shell <名字>` | 脚本 | 标准输入是多行的一段：是命令退出码 0，是话 1 |
@@ -54,7 +55,7 @@
 
 终端界面的第一次引导不走命令行，直接调 `shellhook::setup`（2026-10-23 项目主人要引导里加一步「是否无缝集成至终端」）：`shells()` 列这台机器上有的 shell（PATH 上找得到的、找不到却装过的）和装没装，`install(名字)`、`uninstall(名字)` 照 `install`、`uninstall` 那一套装、删，不往标准输出印，失败交回给人看的一句。`install` 清旧版那一份的话（「旧版那一份」第 6 条）跟着交回：装成了的交回这几行，失败的那一句后面也跟着这几行，界面不丢。LiteMiyu 的那一份也在的，`shells()` 那一种带 `litemiyu`，界面给「替换并安装」，选它调 `replace(名字)`（「LiteMiyu 那一份」第 5 条）。
 
-1. 帮助（`-h`）只列给人用的三个。用法写错了退出码 2，别的出错 1，同核心命令行（设计 22 O1）。
+1. 帮助（`-h`）只列给人用的几个（`install`、`uninstall` 和它的别名 `remove`、`status`、`doctor`）。用法写错了退出码 2，别的出错 1，同核心命令行（设计 22 O1）。
 2. `--program`：脚本调哪个程序，没给的照这个程序旁边的 `miyu`（随 Miyu 装的界面放在它旁边，设计 32 第六节），没有的调自己。不按名字去 PATH 里找：并行期 PATH 上的 `miyu` 是旧版（设计 27）。临时部署用包装脚本的，装的时候写 `--program <包装脚本>`。认自己在哪会解开链接（Linux 读 `/proc/self/exe`）：PATH 上有同名、指着同一个文件的另一个路径的，记 PATH 上那个（Homebrew 把程序放在 `Cellar/miyu/<版本>/bin/`、在 `bin` 里放链接，记真路径的升级、清掉旧版以后装进去的那一行就不起作用了，2026-10-26 项目主人问到升级时查出来）；只认同一个文件，PATH 上别的 `miyu` 照旧不算；它自己就在 PATH 上的照旧。
    - 先认 `MIYU_PROGRAM`（排期第 47 条，2026-11-05 core1：设计 60 系统源分包以后终端在 `/usr/share/miyu/packages/tui/bin/`（2026-11-12 核心 PN-5 起包文件夹叫 `tui`；原来 `miyu-tui`），旁边没有 `miyu`；核心转交 `miyu shellhook …` 时一定设它，是主程序解开链接以后的真实位置），再照旁边的 `miyu`、再调自己。拿到的照旧换成 PATH 上指着同一个文件的那个（`/usr/bin/miyu`、`/opt/homebrew/bin/miyu`）再写进钩子：真实位置带版本号或在 `/usr/lib/miyu/` 里，升级就断；PATH 上找不到的才写真实位置。
 

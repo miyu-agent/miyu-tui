@@ -1,7 +1,7 @@
 //! 终端无缝集成（shellhook，设计 22 第七节，图纸 `docs/blueprint/shellhook.md`）：`miyu-tui shellhook …`，核心把
 //! `miyu shellhook …` 转交过来。在 shell 里直接和她说话，时间线照终端界面那一套画、配置项照 `tui.*` 那一套读。
 //!
-//! 给人用的是 `install`、`uninstall`、`status`；`script`、`classify`、`say` 是 shell 脚本调的，帮助里不列。
+//! 给人用的是 `install`、`uninstall`（`remove` 同它）、`status`；`script`、`classify`、`say` 是 shell 脚本调的，帮助里不列。
 
 mod backup;
 mod classify;
@@ -37,6 +37,8 @@ Commands:
                  hook into the shell (detected from the parent process unless --shell is given)
   uninstall [--shell <fish|bash|zsh|pwsh|powershell>]
                  remove the hook
+  remove [--shell <fish|bash|zsh|pwsh|powershell>]
+                 same as uninstall
   status         show which shells have the hook
   doctor         check the hook, the core, the terminal's colors and the clipboard
 
@@ -48,9 +50,10 @@ Options:
   -V, --version      print the version";
 
 /// 自己的子命令：不当斜杠命令认。
-const INTERNAL: [&str; 10] = [
+const INTERNAL: [&str; 11] = [
     "install",
     "uninstall",
+    REMOVE,
     "status",
     "doctor",
     "script",
@@ -60,6 +63,18 @@ const INTERNAL: [&str; 10] = [
     "report",
     "paste",
 ];
+
+/// `uninstall` 的另一个名字（2026-12-02 主人要：`shellhook remove` 和 `uninstall` 一样）。
+const REMOVE: &str = "remove";
+
+/// 子命令的正名：别名换成它代替的那一个，别的原样。
+fn canonical(command: &str) -> &str {
+    if command == REMOVE {
+        "uninstall"
+    } else {
+        command
+    }
+}
 
 /// 用法写错了：退出码 2，同核心命令行（设计 22 O1）。
 const BAD_USAGE: u8 = 2;
@@ -132,7 +147,7 @@ fn run(args: Vec<String>, words: &Words, stale: bool) -> ExitCode {
             return ExitCode::from(BAD_USAGE);
         }
     };
-    let result = match command {
+    let result = match canonical(command) {
         "install" => with_shell(&options, words, |shell| {
             install::install(shell, options.program.clone(), options.replace, words)
         }),
