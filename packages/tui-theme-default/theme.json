@@ -60,7 +60,7 @@
     "_task": "回答里的任务列表：没做、做完（两格宽）。",
     "task": {
       "todo": "☐ ",
-      "done": "☑ "
+      "done": "☒ "
     },
     "_chart": "用量柱状图一格里八分之一到八分之八高，照这个先后。",
     "chart": [
@@ -139,7 +139,7 @@
     "tick_mark": "✓ ",
     "level_icons": {
       "full": "▣ ",
-      "read_only": "⏸ "
+      "read_only": "ǁ "
     },
     "undo_icon": "↶ ",
     "current_mark": "●",
@@ -152,7 +152,7 @@
     "todo_marks": {
       "pending": "☐ ",
       "active": "■ ",
-      "done": "☑ "
+      "done": "☒ "
     },
     "drawer_preview": {
       "divider": "│"
@@ -161,7 +161,7 @@
       "marks": {
         "todo": "☐ ",
         "doing": "■ ",
-        "done": "☑ ",
+        "done": "☒ ",
         "failed": "✗ ",
         "off": "○ "
       }

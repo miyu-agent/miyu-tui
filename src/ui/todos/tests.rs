@@ -62,12 +62,12 @@ fn opened_it_lists_everything_wrapped_with_the_done_ones_last() {
     assert_eq!(text[0], "待办 1/4");
     let last = text.len() - 1;
     assert!(
-        text[last].starts_with("  ") || text[last].starts_with("☑ 第 0 项"),
+        text[last].starts_with("  ") || text[last].starts_with("☒ 第 0 项"),
         "做完的排到末尾（2026-10-17 项目主人）：{text:?}"
     );
     let done = text
         .iter()
-        .position(|t| t.starts_with("☑ 第 0 项"))
+        .position(|t| t.starts_with("☒ 第 0 项"))
         .unwrap();
     assert!(
         lines[done].spans[1]

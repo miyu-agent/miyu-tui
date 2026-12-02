@@ -100,13 +100,13 @@ fn the_sidebar_title_total_and_level_come_from_the_whole_session_not_the_latest_
     });
     // 剧本每次请求报 110 个 token（60 没命中、40 命中、10 输出）：22 次是 2.4k，只算最新一页的 20 次是 2.2k。
     first.wait_for("共 2.4k token");
-    assert!(first.shows("⏸ 只读"), "{}", first.lines().join("\n"));
+    assert!(first.shows("ǁ 只读"), "{}", first.lines().join("\n"));
     drop(first);
     let mut tui = home.tui_wide("zh_CN.UTF-8", 140);
     tui.wait_for("第 22 号的回答。");
     tui.pump(Duration::from_millis(500));
     assert!(tui.shows("共 2.4k token"), "{}", tui.lines().join("\n"));
-    assert!(tui.shows("⏸ 只读"), "{}", tui.lines().join("\n"));
+    assert!(tui.shows("ǁ 只读"), "{}", tui.lines().join("\n"));
     // 标题照会话列表：最新一页里没有改名的事件。
     assert!(tui.shows("很长的会话"), "{}", tui.lines().join("\n"));
 }

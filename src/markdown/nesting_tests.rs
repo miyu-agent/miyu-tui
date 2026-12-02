@@ -84,7 +84,7 @@ fn nesting_deeper_than_the_cap_does_not_grow_the_lead_and_keeps_every_word() {
 #[test]
 fn nesting_within_the_cap_draws_as_before() {
     let drawn = super::tests::lines("- a\n  - b\n    - c", 30);
-    assert_eq!(drawn, ["▪ a", "  • b", "    ◦ c"]);
+    assert_eq!(drawn, ["■ a", "  • b", "    ◦ c"]);
     let deep = list(super::MAX_NESTING);
     let drawn = draw(&deep, 200);
     let last = drawn

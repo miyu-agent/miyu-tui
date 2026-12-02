@@ -53,17 +53,17 @@ fn a_single_newline_stays_a_newline() {
 fn lists_nest_and_align_their_continuations() {
     assert_eq!(
         lines("- 一\n  - 二\n- 三四五六七八", 10),
-        vec!["▪ 一", "  • 二", "▪ 三四五六", "  七八"]
+        vec!["■ 一", "  • 二", "■ 三四五六", "  七八"]
     );
     // 第三层起一律 `◦`（2026-09-29 项目主人：原来依次是 • ◦ ▪，改成 ▪ • ◦）。
     assert_eq!(
         lines("- a\n  - b\n    - c\n      - d", 40),
-        vec!["▪ a", "  • b", "    ◦ c", "      ◦ d"]
+        vec!["■ a", "  • b", "    ◦ c", "      ◦ d"]
     );
     assert_eq!(lines("3. a\n4. b", 20), vec!["3. a", "4. b"]);
     assert_eq!(
         lines("- [x] 好了\n- [ ] 没好", 20),
-        vec!["☑ 好了", "☐ 没好"]
+        vec!["☒ 好了", "☐ 没好"]
     );
 }
 
@@ -73,7 +73,7 @@ fn list_markers_are_accented_and_quotes_are_dim_italic() {
     // 2026-09-29 项目主人：列表记号暗色和字分不开层次，换主题色；引用暗一些、斜体（先改过正体，又改回来）。
     let list = draw("- 苹果", 30);
     let marker = &list[0].lead[0];
-    assert_eq!(marker.content, "▪ ");
+    assert_eq!(marker.content, "■ ");
     assert_ne!(marker.style, theme::dim(), "记号不再是暗色");
     assert_eq!(marker.style, theme::md_list());
     let quoted = draw("> 引用的话", 30);
@@ -188,8 +188,8 @@ fn title_url_items_in_a_list_are_links_too() {
     assert_eq!(
         lines(text, 60),
         vec![
-            "▪ Rust 官网 （ https://www.rust-lang.org/ ）",
-            "▪ 裸的 https://a.com"
+            "■ Rust 官网 （ https://www.rust-lang.org/ ）",
+            "■ 裸的 https://a.com"
         ]
     );
     let item = &draw(text, 60)[0].folded;
@@ -320,7 +320,7 @@ fn each_image_is_drawn_under_its_own_line() {
             "[图片: b.png] </p/b.png>",
             "图 /p/b.png",
             "",
-            "▪ [图片: c.png] </p/c.png>",
+            "■ [图片: c.png] </p/c.png>",
             "图 /p/c.png",
             "  [图片: d.png] </p/d.png>",
             "图 /p/d.png",
@@ -450,7 +450,7 @@ fn local_paths_in_text_and_inline_code_open_but_keep_their_look() {
 fn a_code_block_that_opens_a_list_item_carries_the_marker_on_its_top_rule() {
     // 2026-10-23 review：原来记号单独占一行，代码框在下一行才开始。
     let drawn = lines("- ```rust\n  let x = 1;\n  ```", 40);
-    assert!(drawn[0].starts_with("▪ ╭─ code rust"), "{drawn:?}");
+    assert!(drawn[0].starts_with("■ ╭─ code rust"), "{drawn:?}");
     assert_eq!(drawn[1], "  let x = 1;");
 }
 

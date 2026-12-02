@@ -1,5 +1,5 @@
-//! 普通字符那一套里没有能画成 emoji 的字（蓝图 `tui.md`「图标」第 2 条，2026-12-01 主人报：Windows Terminal、PowerShell 里
-//! 「已思考」前面的 `✳`、「读取」前面的 `⚙` 画成了彩色 emoji）。
+//! 出厂画在界面上的字里没有能画成 emoji 的（蓝图 `tui.md`「图标」第 2、6 条，2026-12-01 主人报：Windows Terminal、PowerShell
+//! 里「已思考」前面的 `✳`、「读取」前面的 `⚙` 画成了彩色 emoji；12-02 又报底栏「只读」左边的 `⏸`）。
 
 use super::builtin;
 use super::tests::every_icon;
@@ -104,30 +104,76 @@ fn emoji(c: char) -> bool {
     c > 0xFFFF || c == 0xFE0F || EMOJI_BMP.iter().any(|&(a, b)| (a..=b).contains(&c))
 }
 
+/// 出厂会画在界面上的字（2026-12-02 主人在 Windows 上报：底栏「只读」左边的 `⏸` 画成了蓝色的 emoji 方块，原来这条只查普通
+/// 字符那一套，级别图标不在里面）：三套图标的每一个、编进程序的级别图标，加上仓库 `resources/`、`packages/` 下每一份 JSON 里的
+/// 每一个字符串（默认主题的记号、布局、时间线、公式、给人看的字……；`_` 开头的键是写给人看的说明，不画）。
 #[test]
-fn no_plain_icon_has_an_emoji_form() {
-    let sets = builtin().unwrap();
-    let plain = sets.iter().find(|s| s.name == "plain").unwrap();
-    let mut all = every_icon(plain);
-    all.extend([
-        plain.pin.as_str(),
-        plain.stash.as_str(),
-        plain.warn.as_str(),
-        plain.fork.as_str(),
-        plain.loop_mark.as_str(),
-        plain.mic.as_str(),
-    ]);
-    all.extend(plain.files.values().map(String::as_str));
-    let found: Vec<String> = all
-        .iter()
-        .flat_map(|icon| icon.chars())
-        .filter(|&c| emoji(c))
-        .map(|c| format!("{c} U+{:04X}", u32::from(c)))
-        .collect();
-    assert!(
-        found.is_empty(),
-        "普通字符那一套里有 emoji 形的字：{found:?}"
-    );
+fn no_shipped_glyph_has_an_emoji_form() {
+    let mut found = Vec::new();
+    let mut look = |place: &str, text: &str| {
+        for c in text.chars().filter(|&c| emoji(c)) {
+            found.push(format!("{place}：{c} U+{:04X}", u32::from(c)));
+        }
+    };
+    for set in builtin().unwrap() {
+        let mut all = every_icon(&set);
+        all.extend([
+            set.pin.as_str(),
+            set.stash.as_str(),
+            set.warn.as_str(),
+            set.fork.as_str(),
+            set.loop_mark.as_str(),
+            set.mic.as_str(),
+        ]);
+        all.extend(set.files.values().map(String::as_str));
+        for icon in all {
+            look(&format!("图标 {}", set.name), icon);
+        }
+    }
+    let config = crate::config::Config::builtin().unwrap();
+    for (level, icon) in &config.layout.level_icons {
+        look(&format!("级别图标 {level:?}"), icon);
+    }
+    let root = std::path::Path::new(env!("CARGO_MANIFEST_DIR"));
+    for dir in ["resources", "packages"] {
+        for file in json_files(&root.join(dir)) {
+            let text = std::fs::read_to_string(&file).unwrap();
+            let value: serde_json::Value = serde_json::from_str(&text).unwrap();
+            let place = file.strip_prefix(root).unwrap().display().to_string();
+            strings(&value, &mut |s| look(&place, s));
+        }
+    }
+    assert!(found.is_empty(), "出厂的字里有 emoji 形的：{found:#?}");
+}
+
+/// `dir` 下面（一层层往下）每一份 `.json`。
+fn json_files(dir: &std::path::Path) -> Vec<std::path::PathBuf> {
+    let mut out = Vec::new();
+    let mut dirs = vec![dir.to_path_buf()];
+    while let Some(dir) = dirs.pop() {
+        for entry in std::fs::read_dir(dir).unwrap() {
+            let path = entry.unwrap().path();
+            if path.is_dir() {
+                dirs.push(path);
+            } else if path.extension().is_some_and(|e| e == "json") {
+                out.push(path);
+            }
+        }
+    }
+    out
+}
+
+/// 一份 JSON 里的每一个字符串（键名不算），`_` 开头的键下面的不算。
+fn strings(value: &serde_json::Value, each: &mut impl FnMut(&str)) {
+    match value {
+        serde_json::Value::String(s) => each(s),
+        serde_json::Value::Array(list) => list.iter().for_each(|v| strings(v, each)),
+        serde_json::Value::Object(map) => map
+            .iter()
+            .filter(|(k, _)| !k.starts_with('_'))
+            .for_each(|(_, v)| strings(v, each)),
+        _ => {}
+    }
 }
 
 #[test]
@@ -135,4 +181,7 @@ fn the_table_knows_the_two_reported_glyphs() {
     // 主人截图里画成 emoji 的两个：齿轮 `U+2699`、八个角的星号 `U+2733`。表抄错了这里当场红。
     assert!(emoji('\u{2699}') && emoji('\u{2733}') && emoji('\u{25B6}'));
     assert!(!emoji('⛭') && !emoji('✲') && !emoji('►') && !emoji('$'));
+    // 12-02 底栏的只读 `⏸`、待办做完的 `☑`、列表的 `▪`：都在表里；换上的几个不在。
+    assert!(emoji('\u{23F8}') && emoji('\u{2611}') && emoji('\u{25AA}') && emoji('\u{2194}'));
+    assert!(!emoji('ǁ') && !emoji('☒') && !emoji('■') && !emoji('⟷') && !emoji('▣'));
 }
