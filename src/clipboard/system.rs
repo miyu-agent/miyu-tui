@@ -1,8 +1,8 @@
-//! 在进程里直接读系统剪贴板（macOS 的 `NSPasteboard`，`mac_board.rs`；Windows 的剪贴板接口，`windows.rs`）：不起程序。
+//! 在进程里直接问系统剪贴板（macOS 的 `NSPasteboard`，`mac_board.rs`；Windows 的剪贴板接口，`windows.rs`）：不起程序。
 //! Linux 没有这一层，照旧起 `wl-paste`、`xclip` 这些命令。
 //!
 //! 单元测试里、测具起的界面里（设了 `MIYU_TUI_FAKES`）不在进程里问：不碰跑测试那台机器上的剪贴板。这时 macOS 照命令那条路
-//! （测具放了假的 `pbpaste`），Windows 当读不到。
+//! （测具放了假的 `pbcopy`、`pbpaste`），Windows 当读不到、写不成（写的照 OSC 52）。
 
 /// 能在进程里直接问：macOS、Windows，不在测试里。
 pub(super) fn native() -> bool {
@@ -38,9 +38,14 @@ pub(super) fn image() -> Option<Option<(Vec<u8>, &'static str)>> {
     native().then(here::image)
 }
 
+/// 写字；写成了是 `true`，问不了的、没写成的是 `false`。
+pub(super) fn write(text: &str) -> bool {
+    native() && here::write(text)
+}
+
 #[cfg(target_os = "macos")]
 mod here {
-    pub(super) use super::super::mac_board::text;
+    pub(super) use super::super::mac_board::{text, write};
 
     use super::super::apple::{self, Picture};
     use super::super::mac_board::General;
@@ -61,7 +66,7 @@ mod here {
 
 #[cfg(windows)]
 mod here {
-    pub(super) use super::super::windows::{files, text};
+    pub(super) use super::super::windows::{files, text, write};
 
     pub(super) fn image() -> Option<(Vec<u8>, &'static str)> {
         super::super::windows::image().map(|png| (png, "png"))
@@ -81,5 +86,9 @@ mod here {
 
     pub(super) fn image() -> Option<(Vec<u8>, &'static str)> {
         None
+    }
+
+    pub(super) fn write(_: &str) -> bool {
+        false
     }
 }

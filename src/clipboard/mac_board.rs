@@ -1,4 +1,4 @@
-//! macOS 上在进程里问 `NSPasteboard`（只在 macOS 上编）：读字、读复制的文件、读图，都不起别的程序。挑哪一样的规矩在
+//! macOS 上在进程里问 `NSPasteboard`（只在 macOS 上编）：读字、读复制的文件、读图、写字，都不起别的程序。挑哪一样的规矩在
 //! `apple.rs`。用的是 `objc2-app-kit` 里标成安全的几个方法；每一下包在一个自动释放池里，借来的对象当场放掉。
 
 use objc2::rc::autoreleasepool;
@@ -53,5 +53,14 @@ pub(super) fn text() -> Option<String> {
         NSPasteboard::generalPasteboard()
             .stringForType(&NSString::from_str(TEXT))
             .map(|text| text.to_string())
+    })
+}
+
+/// 把字放进剪贴板（先清掉原来的）；放成了是 `true`。
+pub(super) fn write(text: &str) -> bool {
+    autoreleasepool(|_| {
+        let board = NSPasteboard::generalPasteboard();
+        board.clearContents();
+        board.setString_forType(&NSString::from_str(text), &NSString::from_str(TEXT))
     })
 }

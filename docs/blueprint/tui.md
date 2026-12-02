@@ -31,7 +31,7 @@
 | `src/widgets/`、`ui/widget/`、`app/widget_page.rs` | 界面块：读进来的样子和记着的那一份；六种段怎么排、收，放进首页、侧边栏、底栏，记下能点的地方；整页的画法、按键 |
 | `examples/widget_extension.rs` | 测试用的扩展：照给它的 JSON 推块，登记一个方法 `refresh`，记下收到的 `widget.watch`、`method.call`（`cargo test` 会编，发行不带） |
 | `src/diagrams.rs`、`core/mermaid.rs` | mermaid 的账：每份源码问没问过核心、交回了什么 SVG；`mermaid.render` 的回应读成 SVG 和三种记号色 |
-| `src/clipboard/` | 剪贴板：`mod.rs` 复制走 OSC 52；`read.rs` `Ctrl+V` 读系统剪贴板（按平台试命令，卡住的放弃）；`finder.rs` macOS 上 `Command+V` 贴「访达」复制的文件（送进来的只有名字，照剪贴板收成块）；`image.rs` 读复制的文件、图；`system.rs` macOS、Windows 在进程里直接问系统剪贴板，测试里不问；`apple.rs` macOS 挑哪一样（UTI），`mac_board.rs` 真去问 `NSPasteboard`（只在 macOS 上编）；`windows.rs` Windows 的剪贴板接口（只在 Windows 上编），`bitmap.rs` 位图换成 PNG |
+| `src/clipboard/` | 剪贴板（不靠哪一个终端的私有功能，各平台用系统剪贴板，2026-12-02 主人定）：`write.rs` 复制，先写系统剪贴板，用不了的才发 OSC 52；`read.rs` `Ctrl+V` 读字（Linux 按顺序试命令，卡住的放弃）；`image.rs` 读复制的文件、图；`system.rs` macOS、Windows 在进程里直接问系统，测试里不问；`apple.rs` macOS 挑哪一样（UTI），`mac_board.rs` 真去问 `NSPasteboard`（只在 macOS 上编）；`windows.rs` Windows 的剪贴板接口（只在 Windows 上编），`bitmap.rs` 位图换成 PNG；`finder.rs` macOS 上 `Command+V` 贴「访达」复制的文件（送进来的只有名字，照剪贴板收成块） |
 | `src/open.rs`、`local.rs` | 用系统的打开方式开一个地址；回答里写的本机地址指到哪个文件（点链接和画图片共用） |
 | `src/pointer.rs` | 鼠标指针的样子：悬停在链接上变手形 |
 | `src/pulse.rs` | 运行状态行的词：词库、按这一轮跑了多久分档、什么时候换词 |
@@ -1895,7 +1895,8 @@ LW-7 合起来（release，发行包 160×45 空闲，三次取中位，同一�
 - 单击、空选区不写剪贴板；拖选松开复制一次，双击输入框选词复制一次；拖出边界仍归原区域。
 - 展开的原文保留末尾空格和换行；只去掉显示布局的行尾空白。
 - 正文的复制范围映射和缓存行一起生成，不靠标签全文替换，不把完整原文重复存进每一个折行。
-- 输入框、正文、侧栏走同一个 OSC 52 通道和已有的成功、失败提示。
+- 输入框、正文、侧栏走同一个复制通道和已有的成功、失败提示。2026-12-02 起先写系统剪贴板（主人在 Mac 上报：选中的字没进剪贴板，粘出来还是旧的——原来只发 OSC 52，macOS 自带的「终端」不认，GNOME 终端这类也不认；主人定：不靠哪一个终端的私有功能，各平台用系统剪贴板兜底）：macOS 在进程里写 `NSPasteboard`（写不了的 `pbcopy`），Windows 在进程里写系统剪贴板，Linux 有 Wayland 的 `wl-copy`、有 X11 的 `xclip`、`xsel`（每个最多等 1 秒）；写成了就不再发 OSC 52。经 SSH 连过来的（`SSH_CONNECTION`、`SSH_TTY`、`SSH_CLIENT`：那台机器的剪贴板不是人手边的）、没有图形界面的、上面都失败的才发 OSC 52。守着它的：`clipboard/write` 的测试（挑哪几种办法、写成了不发 OSC 52、命令从标准输入收字、卡住的放弃），`tests/copy_system.rs`（伪终端里拖选，测具的假 `wl-copy`、`pbcopy` 收到原文，没有 OSC 52），`tests/pty.rs` 的 OSC 52 那条照 SSH 跑。测具起的界面不带跑测试那台机器的 `WAYLAND_DISPLAY`、`DISPLAY`、SSH 变量，剪贴板命令全是假的（`tests/support/fakes.rs`），真的找到了当场崩（`notify::guard`）。
+- 只为某一个终端写的（2026-12-02 照上面的规矩查过一遍）：复制、粘贴两边没有只认 kitty 的分支。留着的都是不止一家认的通用协议：括号粘贴；kitty 键盘协议（`Shift+Enter`、`Ctrl+Shift+V`、`Ctrl+Shift+C` 认得出来，foot、WezTerm、Ghostty、Alacritty、iTerm2 都认）；拖文件时 kitty 一行一个路径、别的终端照 shell 转义（`input/dropped.rs` 两种都认）；粘贴里的 `\r` 当换行。OSC 52 降成兜底。图片显示（kitty 图形协议、sixel、iTerm2）、系统通知（OSC 99、OSC 9）没有系统剪贴板这种替代，不在这次范围里。
 - 测试守住跨行、反向拖选、中文、同名块、部分标签、展开后的部分原文及文件路径。
 
 TUI 三平台测试（2026-10-03）：独立工作流 tui-demo.yml 检查 TUI；Unix 专用测试和导入按 cfg(unix) 限定（Ctrl+G 在 Windows 无实现，见「按键」）。PTY 列表测试在 WAIT 上限内等待列表行完整收到，标题到达不代表整帧完成。

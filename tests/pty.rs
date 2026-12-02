@@ -387,14 +387,15 @@ fn typing_does_not_toggle_the_cursor_off_and_on_every_frame() {
     );
 }
 
-/// 真界面处理鼠标事件后必须发出原文的 OSC 52；仅选区取字单测守不住这条链。
+/// 真界面处理鼠标事件后必须发出原文的 OSC 52；仅选区取字单测守不住这条链。经 SSH 连过来时（那台机器的剪贴板不是人手边的）
+/// 只发 OSC 52；本机有系统剪贴板的先写它（`tests/copy_system.rs`）。
 #[cfg_attr(windows, ignore = "ConPTY 测具不支持括号粘贴事件与 OSC52 原始字节透传")]
 #[test]
 fn mouse_selection_copies_expanded_text_to_osc52() {
     use base64::Engine;
     use unicode_width::UnicodeWidthStr;
     let home = Home::new(Script::new([Play::Says("收到。")]));
-    let mut tui = home.tui("zh_CN.UTF-8");
+    let mut tui = home.tui_with("zh_CN.UTF-8", &[("SSH_TTY", "/dev/pts/9")]);
     tui.wait_for("开放权限");
     let full = (1..=12)
         .map(|n| format!("原文第 {n} 行"))
