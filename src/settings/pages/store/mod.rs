@@ -79,6 +79,9 @@ pub struct Store {
     pub picked: BTreeSet<String>,
     /// 软件源里的（`package.search`）。
     pub source: Listing,
+    /// 核心照筛的字搜出来的（`package.search {query}`）：筛的字、搜出来的照核心给的先后。核心各种语言的名字、说明、来源仓库都认
+    /// （核心 PK-10；2026-12-02 主人：搜 voice 搜不到「朗读」——原来只照当前语言的字筛）。
+    pub searched: Option<(String, Vec<Remote>)>,
     /// 装着的（`package.list`）；还没读到的是 `None`。
     pub local: Option<Vec<Local>>,
     /// 能升级的：编号到新版本（`package.upgrades`）。
@@ -149,6 +152,14 @@ impl Store {
     /// 某一页列出来的。
     pub fn rows_of(&self, tab: Tab) -> Vec<Item<'_>> {
         match tab {
+            // 筛的字有核心搜出来的那一份：照它（不再照当前语言的字筛），照默认的照核心给的先后，另选了排法的照旧排；回来以前先照字筛着
+            Tab::Source if self.searched_now().is_some() => {
+                let list = self.searched_now().unwrap_or_default();
+                sort::shown(list, self.sort, "")
+                    .into_iter()
+                    .map(|i| Item::Remote(&list[i]))
+                    .collect()
+            }
             Tab::Source => match &self.source {
                 Listing::Got(list) => sort::shown(list, self.sort, &self.query)
                     .into_iter()
@@ -159,6 +170,15 @@ impl Store {
             Tab::Installed => self.found().map(Item::Local).collect(),
             Tab::Backstage => self.found().filter(|p| p.page).map(Item::Local).collect(),
         }
+    }
+
+    /// 核心照现在筛的字搜出来的那一份；没有字、还没回来、字变了的是 `None`。
+    pub fn searched_now(&self) -> Option<&[Remote]> {
+        let query = self.query.trim();
+        self.searched
+            .as_ref()
+            .filter(|(asked, _)| !query.is_empty() && asked == query)
+            .map(|(_, list)| list.as_slice())
     }
 
     fn locals(&self) -> impl Iterator<Item = &Local> {

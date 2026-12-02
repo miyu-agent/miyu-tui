@@ -149,3 +149,22 @@ fn the_filters_also_read_setting_keys_and_what_a_package_brings() {
     store.query = "web".into();
     assert_eq!(ids(&store), ["y"]);
 }
+
+/// 已安装的筛选也认英文的一句说明（`summary_en`，核心 PK-10，界面不是英文时才给）：中文名、中文说明里都没有 voice 的「朗读」照它找得到
+/// （2026-12-02 主人）。
+#[test]
+fn the_installed_filter_reads_the_english_summary_too() {
+    let got = serde_json::json!({"packages": [
+        {"package": "say", "name": "朗读", "summary": "把回答念出来", "version": "0.1.0",
+         "name_en": "Read aloud", "summary_en": "Reads replies aloud with a text-to-speech voice"},
+        {"package": "memes", "name": "表情包", "summary": "发表情", "version": "0.1.0"},
+    ]});
+    let mut store = Store {
+        tab: Tab::Installed,
+        local: Some(super::read::locals(&got)),
+        ..Store::default()
+    };
+    store.query = "voice".into();
+    let ids: Vec<String> = store.rows().iter().map(|r| r.id().to_string()).collect();
+    assert_eq!(ids, ["say"]);
+}
