@@ -23,7 +23,10 @@ fn the_readers_follow_the_platform() {
         "没有 Wayland 不试 wl-paste"
     );
     assert_eq!(names(&candidates(Os::Mac, false)), ["pbpaste"]);
-    assert_eq!(names(&candidates(Os::Windows, false)), ["powershell"]);
+    assert!(
+        candidates(Os::Windows, false).is_empty(),
+        "Windows 只在进程里问，不起 PowerShell"
+    );
 }
 
 #[cfg(unix)]

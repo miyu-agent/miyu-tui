@@ -1,0 +1,59 @@
+//! 在进程里直接读系统剪贴板（Windows 的剪贴板接口，`windows.rs`）：不起程序。别的系统没有这一层，照旧起 `pbpaste`、
+//! `osascript`、`wl-paste`、`xclip` 这些命令。
+//!
+//! 单元测试里、测具起的界面里（设了 `MIYU_TUI_FAKES`）不在进程里问：不碰跑测试那台机器上的剪贴板，Windows 当读不到。
+
+/// 能在进程里直接问：Windows，不在测试里。
+pub(super) fn native() -> bool {
+    cfg!(windows)
+        && !cfg!(test)
+        && std::env::var_os("MIYU_TUI_FAKES").is_none()
+}
+
+/// 进程里问的那一套叫什么（shellhook 的 `doctor` 写）；没有的是 `None`。
+pub fn native_name() -> Option<&'static str> {
+    if !native() {
+        return None;
+    }
+    Some("Windows clipboard")
+}
+
+/// 读字：进程里问得了的交回 `Some`（里面是 `None` 的是没有字），问不了的 `None`（照命令那条路）。
+pub(super) fn text() -> Option<Option<String>> {
+    native().then(here::text)
+}
+
+/// 复制的文件：交回 `Some`（里面是路径一行一个，没有的是 `None`），问不了的 `None`。
+pub(super) fn files() -> Option<Option<String>> {
+    native().then(here::files)
+}
+
+/// 图：交回 `Some`（里面是字节和扩展名，没有图的是 `None`），问不了的 `None`。
+pub(super) fn image() -> Option<Option<(Vec<u8>, &'static str)>> {
+    native().then(here::image)
+}
+
+#[cfg(windows)]
+mod here {
+    pub(super) use super::super::windows::{files, text};
+
+    pub(super) fn image() -> Option<(Vec<u8>, &'static str)> {
+        super::super::windows::image().map(|png| (png, "png"))
+    }
+}
+
+/// 别的系统没有进程里问的这一层（[`native`] 一定是 `false`，走不到这里）。
+#[cfg(not(windows))]
+mod here {
+    pub(super) fn text() -> Option<String> {
+        None
+    }
+
+    pub(super) fn files() -> Option<String> {
+        None
+    }
+
+    pub(super) fn image() -> Option<(Vec<u8>, &'static str)> {
+        None
+    }
+}

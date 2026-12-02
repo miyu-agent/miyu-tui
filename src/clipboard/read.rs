@@ -1,15 +1,15 @@
-//! 读系统剪贴板里的字（`Ctrl+V`，蓝图 `tui.md`「按键」）：按平台依次试剪贴板命令，第一个读得到的算数，
-//! 每个最多等一会儿（卡住的剪贴板命令不能把界面也卡住）。只读字，图片以后再说。
+//! 读系统剪贴板里的字（`Ctrl+V`，蓝图 `tui.md`「按键」）：Windows 在进程里直接问系统（`system.rs`）；别的系统按顺序
+//! 试剪贴板命令，第一个读得到的算数，每个最多等一会儿（卡住的剪贴板命令不能把界面也卡住）。图、复制的文件在 `image.rs`。
 //!
 //! 经 SSH 连过来时读的是那台机器的剪贴板；要粘手边的东西，用终端自己的粘贴（走括号粘贴，不经这里）。
 
 use std::io::Read;
-use std::process::{Command, Stdio};
+use std::process::{Child, Command, ExitStatus, Stdio};
 use std::time::{Duration, Instant};
 
-/// 一个剪贴板命令最多等多久：Windows 起一次 PowerShell 冷启动就要一秒（2026-10-26 虚拟机里实测），多等一会儿。
+/// 一个剪贴板命令最多等多久。
 pub(super) fn wait() -> Duration {
-    Duration::from_secs(if cfg!(windows) { 3 } else { 1 })
+    Duration::from_secs(1)
 }
 
 /// 读不到：这台机器上没有能用的剪贴板命令，或者都失败了、卡住了。
@@ -22,7 +22,15 @@ pub struct Unreadable;
 ///
 /// 每个剪贴板命令都读不到（没装、失败、卡住）时交回 [`Unreadable`]。
 pub fn read() -> Result<String, Unreadable> {
-    read_with(&candidates(this_os(), wayland()), wait())
+    if let Some(text) = super::system::text() {
+        return text.ok_or(Unreadable);
+    }
+    let list = candidates(this_os(), wayland());
+    let allowed: Vec<_> = list
+        .into_iter()
+        .filter(|(cmd, _)| super::allowed(cmd))
+        .collect();
+    read_with(&allowed, wait())
 }
 
 /// 这台机器上读剪贴板依次试的命令名（shellhook 的 `doctor` 照它查在不在）。
@@ -33,7 +41,7 @@ pub fn tools() -> Vec<&'static str> {
         .collect()
 }
 
-fn this_os() -> Os {
+pub(super) fn this_os() -> Os {
     if cfg!(target_os = "macos") {
         Os::Mac
     } else if cfg!(windows) {
@@ -43,7 +51,7 @@ fn this_os() -> Os {
     }
 }
 
-fn wayland() -> bool {
+pub(super) fn wayland() -> bool {
     std::env::var_os("WAYLAND_DISPLAY").is_some()
 }
 
@@ -55,21 +63,12 @@ pub(super) enum Os {
     Windows,
 }
 
-/// 这种系统上依次试哪些命令（命令、参数）。Linux 有 Wayland 的先试 `wl-paste`。
+/// 这种系统上依次试哪些命令（命令、参数）。Linux 有 Wayland 的先试 `wl-paste`。Windows 只在进程里问，不起程序（2026-12-02 主人报 `Alt+V` 贴图慢：原来每次
+/// 起一个 PowerShell，冷启动一秒多）。
 pub(super) fn candidates(os: Os, wayland: bool) -> Vec<(&'static str, &'static [&'static str])> {
     match os {
         Os::Mac => vec![("pbpaste", &[])],
-        Os::Windows => vec![(
-            "powershell",
-            // 照 UTF-8 印（5.1 照控制台代码页印，中文成了 GBK，当读不到；2026-10-26 实测），不带 BOM，后面不添换行。
-            &[
-                "-NoProfile",
-                "-NonInteractive",
-                "-Command",
-                "[Console]::OutputEncoding = New-Object Text.UTF8Encoding $false; \
-                 [Console]::Out.Write((Get-Clipboard -Raw))",
-            ],
-        )],
+        Os::Windows => Vec::new(),
         Os::Linux => {
             let mut list: Vec<(&str, &[&str])> = Vec::new();
             if wayland {
@@ -114,24 +113,30 @@ pub(super) fn run_bytes(cmd: &str, args: &[&str], wait: Duration) -> Option<Vec<
         drop(sender.send(stdout.read_to_end(&mut out).map(|_| out)));
     });
     let start = Instant::now();
-    let status = loop {
-        match child.try_wait() {
-            Ok(Some(status)) => break Some(status),
-            Ok(None) if start.elapsed() < wait => std::thread::sleep(Duration::from_millis(5)),
-            _ => {
-                // 杀不掉、等不到也没别的办法：到点就当读不到。
-                child.kill().unwrap_or_default();
-                child.wait().map(drop).unwrap_or_default();
-                break None;
-            }
-        }
-    };
+    let status = finish(&mut child, wait);
     // 命令退出了、输出也该读完了；到点前读不到头的（子进程拿着管道）也当读不到。留一点读最后一截的余量。
     let left = wait
         .saturating_sub(start.elapsed())
         .max(Duration::from_millis(100));
     status.filter(std::process::ExitStatus::success)?;
     read.recv_timeout(left).ok()?.ok()
+}
+
+/// 等命令退出，最多等 `wait`；到点还没退出的杀掉，交回 `None`。
+pub(super) fn finish(child: &mut Child, wait: Duration) -> Option<ExitStatus> {
+    let start = Instant::now();
+    loop {
+        match child.try_wait() {
+            Ok(Some(status)) => return Some(status),
+            Ok(None) if start.elapsed() < wait => std::thread::sleep(Duration::from_millis(5)),
+            _ => {
+                // 杀不掉、等不到也没别的办法：到点就当读不到。
+                child.kill().unwrap_or_default();
+                child.wait().map(drop).unwrap_or_default();
+                return None;
+            }
+        }
+    }
 }
 
 #[cfg(test)]

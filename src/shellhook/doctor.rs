@@ -120,9 +120,12 @@ fn colors() -> bool {
     ground.is_some() && sixteen.is_some()
 }
 
-/// `Ctrl+V` 读剪贴板用哪个命令：照 `clipboard::read` 试的那几个、同一个先后（Wayland 下的 `wl-paste`，再 `xclip`、`xsel`；
-/// macOS 的 `pbpaste`；Windows 的 `powershell`，2026-10-24 Windows 上原来照 Linux 的查，说找不到）。都没有的是 `None`。
+/// `Ctrl+V` 读剪贴板用哪个：macOS、Windows 在进程里直接问系统（`clipboard::native_name`）；Linux 照 `clipboard::read` 试的
+/// 那几个命令、同一个先后（Wayland 下的 `wl-paste`，再 `xclip`、`xsel`）。都没有的是 `None`。
 fn clipboard() -> Option<&'static str> {
+    if let Some(name) = crate::clipboard::native_name() {
+        return Some(name);
+    }
     crate::clipboard::read_tools()
         .into_iter()
         .find(|tool| on_path(tool))

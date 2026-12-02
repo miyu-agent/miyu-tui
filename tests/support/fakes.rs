@@ -45,8 +45,36 @@ pub fn fake_notifiers(home: &Path) -> PathBuf {
             std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755))
                 .expect("可执行");
         }
+        // 假的剪贴板命令（2026-12-02 起复制先写系统剪贴板）：写的把收到的字接进 `clipboard.log`（[`clipboard_log`]），读的一律
+        // 读不到。跑测试那台机器的剪贴板一个字节都不碰；要剪贴板里有东西的测试自己在 `PATH` 前面再放一个（`clipboard.rs`）。
+        let log = clipboard_log(home);
+        let keep = format!("cat >> '{}'", log.display());
+        for (name, body) in [
+            ("wl-copy", keep.clone()),
+            ("pbcopy", keep.clone()),
+            (
+                "xclip",
+                format!("case \" $* \" in *\" -i \"*) {keep} ;; *) exit 1 ;; esac"),
+            ),
+            (
+                "xsel",
+                format!("case \" $* \" in *\" --input \"*) {keep} ;; *) exit 1 ;; esac"),
+            ),
+            ("wl-paste", "exit 1".to_string()),
+            ("pbpaste", "exit 1".to_string()),
+        ] {
+            let file = dir.join(name);
+            std::fs::write(&file, format!("#!/bin/sh\n{body}\n")).expect("写得进假程序");
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755))
+                .expect("可执行");
+        }
     }
     dir
+}
+
+/// 假的剪贴板命令收到的字（[`fake_notifiers`]）：复制了几次就接着几段。
+pub fn clipboard_log(home: &Path) -> PathBuf {
+    fakes_dir(home).join("clipboard.log")
 }
 
 /// 放假程序的目录：数据根旁边，名字接 `-fakes`。

@@ -42,7 +42,7 @@ mod waits;
 pub use waits::{done_in, has, input_in};
 
 #[allow(unused_imports, reason = "只有自己拼 PATH、要看通知记下了什么的测试用")]
-pub use fakes::{fake_notifiers, notify_log};
+pub use fakes::{clipboard_log, fake_notifiers, notify_log};
 #[allow(
     unused_imports,
     reason = "不起核心的测试（连不上、数据根认不认）用不到它"
@@ -148,6 +148,12 @@ impl Tui {
             "TERM_PROGRAM",
             "LC_ALL",
             "LC_MESSAGES",
+            // 复制、读剪贴板照这几样挑办法（`src/clipboard/write.rs`）：不带跑测试这台机器的图形界面、SSH，要的测试自己设。
+            "WAYLAND_DISPLAY",
+            "DISPLAY",
+            "SSH_CONNECTION",
+            "SSH_TTY",
+            "SSH_CLIENT",
         ] {
             command.env_remove(name);
         }

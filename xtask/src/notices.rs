@@ -20,10 +20,12 @@ pub const PATH: &str = "THIRD-PARTY-LICENSES.txt";
 
 /// 包没带许可证文件时用的标准原文：SPDX 编号和原文，`{authors}` 换成清单里的作者。AGPL 用这个仓库自己的 LICENSE（照 git 钉住的
 /// 核心有的 crate 目录里不带许可证文件，同 miyu-im 施工 I-93）。
-const STANDARD: [(&str, &str); 4] = [
+const STANDARD: [(&str, &str); 5] = [
     ("MIT", include_str!("notices/MIT.txt")),
     ("Apache-2.0", include_str!("notices/Apache-2.0.txt")),
     ("BSD-3-Clause", include_str!("notices/BSD-3-Clause.txt")),
+    // clipboard-win 只写了 BSL-1.0、没带原文（Windows 读写剪贴板用，2026-12-02）。
+    ("BSL-1.0", include_str!("notices/BSL-1.0.txt")),
     ("AGPL-3.0-or-later", include_str!("../../LICENSE")),
 ];
 
