@@ -13,6 +13,8 @@ use crate::settings::{Settings, Texts, Tone};
 pub enum Ask {
     /// `package.search`。
     Search,
+    /// `package.search {query}`：照这几个字搜的。
+    Found(String),
     /// `package.sync {force: true}`（`r`，`sync.rs`）。
     Sync,
     /// `package.upgrades`。
@@ -62,6 +64,13 @@ impl Settings {
         match (ask, result) {
             (Ask::Search, Ok(got)) => store.source_read(read::remotes(&got)),
             (Ask::Search, Err(refusal)) => store.source = Listing::Failed(refusal.message),
+            // 照筛的字搜回来了：字还是这几个的记下（字变了的不要）；拒了的照旧照字筛
+            (Ask::Found(query), Ok(got)) => {
+                if store.query.trim() == query {
+                    store.searched = Some((query, read::remotes(&got)));
+                }
+            }
+            (Ask::Found(_), Err(_)) => {}
             (Ask::Sync, result) => self.store_synced(result, texts),
             (Ask::Upgrades, got) => {
                 store.upgrades = got.map(|g| read::upgrades(&g)).unwrap_or_default();

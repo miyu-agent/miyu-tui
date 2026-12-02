@@ -273,6 +273,8 @@ impl Settings {
         store.infos.clear();
         store.asked.clear();
         let searched = store.source != Listing::Unasked;
+        // 装了、卸了：照筛的字搜出来的那一份也作废，下面照字重搜
+        store.searched = None;
         self.ask("package.list", json!({}), Waiting::Mascots);
         // 装卸以后设置项跟着多、少，有的还换了 `hidden`（核心 F-5 补、UH-1）：重读清单，包自己那一页、「有没有设置」照新的。
         self.ask("config.schema", json!({}), Waiting::Schema);
@@ -280,6 +282,28 @@ impl Settings {
         if searched {
             self.ask("package.search", json!({}), Waiting::Store(Ask::Search));
         }
+        self.store_search();
+    }
+
+    /// 「下载软件」有筛的字、还没照这几个字搜过的：请核心搜（`package.search {query}`）。每改一个字问一次，回来时字变了的不要（不设定时器，
+    /// 2026-12-02 主人：无论如何都不应该等）。
+    pub(in crate::settings) fn store_search(&mut self) {
+        let store = &self.more.store;
+        let query = store.query.trim().to_string();
+        if store.tab != Tab::Source
+            || query.is_empty()
+            || store
+                .searched
+                .as_ref()
+                .is_some_and(|(asked, _)| *asked == query)
+        {
+            return;
+        }
+        self.ask(
+            "package.search",
+            json!({"query": query}),
+            Waiting::Store(Ask::Found(query)),
+        );
     }
 
     /// 进「软件包」、换到一页：要还没要过的（软件源只在进「下载软件」时要）。
@@ -288,6 +312,7 @@ impl Settings {
             self.more.store.source = Listing::Loading;
             self.ask("package.search", json!({}), Waiting::Store(Ask::Search));
         }
+        self.store_search();
         if let Some((source, id)) = self.more.store.wants_info() {
             let params = json!({"package": id, "source": source});
             self.ask(

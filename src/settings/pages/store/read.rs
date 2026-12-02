@@ -216,7 +216,13 @@ pub fn locals(got: &Value) -> Vec<Local> {
                 covers: covered.remove(&id),
                 access: super::access::of(p),
                 // 包的英文名也认（核心 NS-1 的 `name_en`，连接的语言不是英文的才有）。
-                words: [feature_words(p), text(&p["name_en"]).unwrap_or_default()].join("\n"),
+                // 英文名字、英文的一句说明（核心 NS-1、PK-10，界面不是英文时才有）也拿来筛：搜 voice 找得到「朗读」（2026-12-02 主人）
+                words: [
+                    feature_words(p),
+                    text(&p["name_en"]).unwrap_or_default(),
+                    text(&p["summary_en"]).unwrap_or_default(),
+                ]
+                .join("\n"),
                 id,
             })
         })

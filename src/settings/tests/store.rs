@@ -357,3 +357,56 @@ fn read_through(rows: usize) -> crate::settings::pages::store::AskView {
         room: rows,
     }
 }
+
+/// 「下载软件」筛的字照核心搜（`package.search {query}`，核心 PK-10）：核心各种语言、来源仓库都认，照它给的先后列；字变了的回应不要
+/// （2026-12-02 主人：搜 voice 搜不到「朗读」——中文名、中文说明里都没有 voice）。
+#[test]
+fn the_source_filter_asks_the_core_and_lists_what_it_found() {
+    let mut page = opened();
+    sent(&mut page);
+    press(&mut page, KeyCode::Char('/'));
+    for c in "voice".chars() {
+        press(&mut page, KeyCode::Char(c));
+    }
+    let asks = sent(&mut page);
+    let searches: Vec<&Value> = asks
+        .iter()
+        .filter(|(_, m, _)| *m == "package.search")
+        .map(|(_, _, p)| p)
+        .collect();
+    assert_eq!(
+        searches.last().copied(),
+        Some(&json!({"query": "voice"})),
+        "每改一个字问一次：{searches:?}"
+    );
+    assert!(
+        page.more.store.rows().is_empty(),
+        "回来以前照当前语言的字筛：一个都没有"
+    );
+    // 前几个字的回应晚到：字变了的不要
+    let tag = |query: &str| {
+        asks.iter()
+            .find(|(_, m, p)| *m == "package.search" && p["query"] == query)
+            .map(|(t, _, _)| *t)
+            .expect("问过")
+    };
+    page.answer(
+        tag("voic"),
+        Ok(json!({"packages": [{"package": "x", "name": "不要"}]})),
+        &texts(),
+    );
+    assert!(page.more.store.rows().is_empty());
+    let found = json!({"packages": [
+        {"package": "say", "name": "朗读", "version": "0.1.0", "summary": "把回答念出来"},
+        {"package": "voice-input", "name": "语音输入", "version": "0.2.0"},
+    ]});
+    page.answer(tag("voice"), Ok(found), &texts());
+    let ids: Vec<String> = page
+        .more
+        .store
+        .rows()
+        .iter()
+        .map(|r| r.id().to_string())
+        .collect();
+    assert_eq!(ids, ["say", "voice-input"], "照核心给的先后，不再照字筛");
+}
