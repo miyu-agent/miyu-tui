@@ -317,22 +317,46 @@ fn cache_key(text: &str, details: &[usize], language: &str) -> u64 {
 
 pub use super::md_cache::MdCache;
 
+/// 排 Markdown 用的几样：语言、公式、界面的字、制表符多宽。
+fn kit<'a>(ctx: &'a Ctx) -> markdown::Kit<'a> {
+    markdown::Kit {
+        languages: &ctx.config.languages,
+        math: &ctx.config.math,
+        labels: &ctx.config.text.markdown,
+        tab: ctx.config.layout.output.tab,
+    }
+}
+
 /// 她的回答：按 Markdown 排（蓝图 `tui.md`「她的回答：Markdown」），查缓存。
 fn reply_rows(index: usize, entry: &Entry, ctx: &Ctx) -> Vec<Row> {
     let text = entry.text.trim_matches('\n');
-    let hash = cache_key(text, &entry.details, ctx.config.language.code());
-    let lines = ctx
-        .md
-        .borrow_mut()
-        .lines(index, (hash, text.len()), ctx.width, || {
-            let kit = markdown::Kit {
-                languages: &ctx.config.languages,
-                math: &ctx.config.math,
-                labels: &ctx.config.text.markdown,
-                tab: ctx.config.layout.output.tab,
-            };
-            markdown::render(text, ctx.width, &kit, &entry.details)
-        });
+    let language = ctx.config.language.code();
+    let render = |part: &str| markdown::render(part, ctx.width, &kit(ctx), &entry.details);
+    // 正在收的：切口前面那一截排好记着，每帧只排后面那一截（W-1317，`markdown/stream.rs`）；整篇的缓存每帧都对不上，
+    // 不查它。写完了照整篇排、记进整篇的缓存，和两截接起来的一模一样（`stream_tests.rs` 守着）。
+    let streaming = ctx.writing == Some(entry.id);
+    // 前半截超过整篇缓存的上限（`md_cache::KEEP_UP_TO`）的照整篇现排，不多记一份。
+    let cut = streaming
+        .then(|| markdown::stream::split(text))
+        .flatten()
+        .filter(|at| *at <= super::md_cache::KEEP_UP_TO);
+    let lines = match cut {
+        Some(at) => {
+            let head = ctx.md.borrow_mut().head(
+                index,
+                cache_key(&text[..at], &entry.details, language),
+                ctx.width,
+                || render(&text[..at]),
+            );
+            markdown::stream::join(head, render(&text[at..]))
+        }
+        None => {
+            let hash = cache_key(text, &entry.details, language);
+            ctx.md
+                .borrow_mut()
+                .lines(index, (hash, text.len()), ctx.width, || render(text))
+        }
+    };
     // 写完了的回答里独占一行的链接：核心交回了卡片的换成卡片（蓝图「链接卡片」第 1 条）。
     let cards = ctx.writing != Some(entry.id);
     let mut out: Vec<Row> = Vec::new();
