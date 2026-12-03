@@ -135,7 +135,7 @@ impl RowCache {
             figures: has_figures.then_some(figures),
             books: uses_books.then_some(books_before),
         };
-        if let Some(key) = fingerprint(i, entry, ctx, with) {
+        if let Some(key) = fingerprint(i, entry, ctx, with, layout_key(ctx)) {
             let kept = Kept {
                 key,
                 rows: Some(rows.clone()),
@@ -154,6 +154,8 @@ impl RowCache {
 /// 行数的（离视口远、放掉了，[`shed_far`]）照样拼进去，只占几行、没有行；视口附近要的由 [`fill`] 当场排出来。
 pub fn build(entries: &[Entry], ctx: &Ctx, cache: &RefCell<RowCache>, plan: Plan) -> Rows {
     let figures = ctx.figures.borrow().revision();
+    // 排版的条件每帧只算一次（W-1317：原来每一条都把它们再哈希一遍，长会话转圈时指纹约占一帧的一成）。
+    let layout = layout_key(ctx);
     let mut cache = cache.borrow_mut();
     cache.rebuilt = 0;
     cache.stale = 0;
@@ -174,7 +176,7 @@ pub fn build(entries: &[Entry], ctx: &Ctx, cache: &RefCell<RowCache>, plan: Plan
             figures: kept.is_none_or(|kept| kept.figures).then_some(figures),
             books: kept.is_none_or(|kept| kept.books).then(|| books(ctx)),
         };
-        let key = fingerprint(i, entry, ctx, with);
+        let key = fingerprint(i, entry, ctx, with, layout);
         match (key, cache.entries.get(&entry.id)) {
             (Some(key), Some(kept)) if kept.key == key => chunks[k] = Some(kept.piece()),
             _ => todo.push(k),
@@ -195,7 +197,7 @@ pub fn build(entries: &[Entry], ctx: &Ctx, cache: &RefCell<RowCache>, plan: Plan
         let stale = over
             .then(|| cache.entries.get(&entry.id).map(Kept::piece))
             .flatten()
-            .filter(|_| fingerprint(i, entry, ctx, With::default()).is_some());
+            .filter(|_| fingerprint(i, entry, ctx, With::default(), layout).is_some());
         if let Some(piece) = stale {
             cache.stale += 1;
             cache.stale_ids.insert(entry.id);
@@ -228,9 +230,28 @@ struct With {
     books: Option<(u64, u64, u64)>,
 }
 
-/// 这一条和排版条件的指纹：变了就重排。在进行的那一段（还有步骤在转圈、在走表）、正在压缩的那一行（行首在转圈）
-/// 是 `None`，每帧重排。
-fn fingerprint(i: usize, entry: &Entry, ctx: &Ctx, with: With) -> Option<u64> {
+/// 每一条都要看的排版条件的指纹：颜色、图标烤在行里，宽度、缩进、语言、时间线的开关、`/images off` 变了都要重排。
+fn layout_key(ctx: &Ctx) -> u64 {
+    let mut h = DefaultHasher::new();
+    (
+        ctx.width,
+        ctx.indent.len(),
+        theme::generation(),
+        &ctx.config.icons.name,
+        // 时间线的几个开关（配置页能改，「时间线」第 18 条）。
+        ctx.config.timeline.shape(),
+        // 语言连同是不是自动：自动的中文和手动的中文代码一样，收起那一行却一个英文一个中文。
+        (ctx.config.language.code(), ctx.config.auto),
+        // `/images off` 关着时带图的也排成源码、记成不带图：开关换了每一条都重排，不然开回来图出不来（2026-10-19）。
+        ctx.figures.borrow().off(),
+    )
+        .hash(&mut h);
+    h.finish()
+}
+
+/// 这一条和排版条件（`layout`，[`layout_key`]）的指纹：变了就重排。在进行的那一段（还有步骤在转圈、在走表）、正在
+/// 压缩的那一行（行首在转圈）是 `None`，每帧重排。
+fn fingerprint(i: usize, entry: &Entry, ctx: &Ctx, with: With, layout: u64) -> Option<u64> {
     let figures = with.figures;
     if let Some(segment) = &entry.segment
         && (!segment.finished || segment.steps.iter().any(Step::busy))
@@ -245,20 +266,12 @@ fn fingerprint(i: usize, entry: &Entry, ctx: &Ctx, with: With) -> Option<u64> {
         return None;
     }
     let mut h = DefaultHasher::new();
-    // 排版的条件：行里带着条目的位置（点中的东西），颜色、图标烤在行里，图占几行看图做好没有（只算带图的条目）。
+    // 排版的条件：行里带着条目的位置（点中的东西），每一条都看的那几样（`layout`），图占几行看图做好没有（只算带图的
+    // 条目）。
     (
         i,
-        ctx.width,
-        ctx.indent.len(),
-        theme::generation(),
-        &ctx.config.icons.name,
-        // 时间线的几个开关（配置页能改，「时间线」第 18 条）。
-        ctx.config.timeline.shape(),
-        // 语言连同是不是自动：自动的中文和手动的中文代码一样，收起那一行却一个英文一个中文。
-        (ctx.config.language.code(), ctx.config.auto),
+        layout,
         figures,
-        // `/images off` 关着时带图的也排成源码、记成不带图：开关换了每一条都重排，不然开回来图出不来（2026-10-19）。
-        ctx.figures.borrow().off(),
         // 图占几行照屏高算（三分之一屏）：只改窗口高度时带图的也要重排（review C4，2026-10-11）。
         figures.map(|_| ctx.screen_rows),
         // 链接卡片、图、mermaid 图回来了：排的时候问过账的条目重排（卡片换掉那一行链接、图占的行数变了）。
