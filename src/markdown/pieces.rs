@@ -9,7 +9,8 @@ use super::links;
 use crate::theme;
 
 impl Renderer<'_> {
-    /// 链接收完：标题成链；标题和地址不一样的，后面跟 ` <地址>`。图片写成 `[图片: 说明] <地址>`。
+    /// 链接收完：标题成链，只写标题（W-1318，2026-12-03 项目主人：地址点开就看得到，悬停时底栏也写着，正文里不再跟
+    /// ` <地址>`）。图片照旧写成 `[图片: 说明] <地址>`。
     pub(super) fn end_link(&mut self, image: bool) {
         let Some((url, start)) = self.link_starts.pop() else {
             return;
@@ -33,9 +34,9 @@ impl Renderer<'_> {
                 .push(Piece::linked("]", theme::md_image(), &url));
             self.image(&url);
         }
-        if image || label.trim() != url {
+        if image {
             self.pieces.extend(links::address(&url));
-        } else {
+        } else if label.trim() == url {
             // 只有地址的（`<地址>`）用地址色，和 `<地址>` 里那一截一个样（蓝图第 9 条）。
             let style = self.style().patch(theme::md_url());
             for piece in &mut self.pieces[start..] {

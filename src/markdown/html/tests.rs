@@ -179,10 +179,7 @@ fn common_inline_tags_read_like_markdown() {
     assert_eq!(lines("H<sub>2</sub>O、x<sup>2</sup>", &[]), ["H₂O、x²"]);
     assert_eq!(lines("<sup>中</sup>", &[]), ["中"], "转不动的照原样");
     let link = draw("<a href=\"https://x.dev\">文档</a>", 80, &[]);
-    assert_eq!(
-        super::super::inline::plain(&link[0].folded),
-        "文档 <https://x.dev>"
-    );
+    assert_eq!(super::super::inline::plain(&link[0].folded), "文档");
     assert!(
         link[0]
             .folded

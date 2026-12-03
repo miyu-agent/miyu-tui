@@ -31,6 +31,14 @@ pub fn draw(
     screen: &Screen,
     spin: usize,
 ) -> (Rect, Vec<Spot>, Hits) {
+    let none = Rect::new(area.x, area.y, 0, 0);
+    // 指针停在正文的链接上：这一行换成它的地址（W-1318，2026-12-03 项目主人：链接只写标题，点之前要看得到指向哪里），
+    // 放不下的截掉后面；挪开了照旧。
+    if let Some(url) = hovered_link(screen) {
+        let shown = crate::cells::clip(url, usize::from(area.width));
+        frame.render_widget(Paragraph::new(Line::styled(shown, theme::dim())), area);
+        return (none, Vec::new(), Hits::default());
+    }
     let focus = seen.focus();
     let count = seen.talk.board.shells_running();
     let button = (count > 0).then(|| {
@@ -63,7 +71,6 @@ pub fn draw(
     let right_w = right.width();
     frame.render_widget(Paragraph::new(right.right_aligned()), area);
     let (spots, hits) = right::spots(area, right_w, (&cells_meta, &widths, &kept), &owners);
-    let none = Rect::new(area.x, area.y, 0, 0);
     let Some(button) = button else {
         return (none, spots, hits);
     };
@@ -91,6 +98,15 @@ pub fn draw(
 pub struct Hits {
     pub usage: Rect,
     pub compact: Rect,
+}
+
+/// 指针停在正文的哪个链接上；界面自己挂的地址（展示的卡片、语音条）不算。
+fn hovered_link(screen: &Screen) -> Option<&str> {
+    screen
+        .view
+        .hover_link
+        .as_deref()
+        .filter(|url| !super::body::internal_link(url))
 }
 
 /// 指针停在用量那一格的哪一截上（照上一帧的位置）。
