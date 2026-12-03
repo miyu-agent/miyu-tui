@@ -21,15 +21,17 @@ pub fn join(mut head: Vec<MdLine>, tail: Vec<MdLine>) -> Vec<MdLine> {
     head
 }
 
-/// 后半截从第几个字节起；没有能切的地方是 `None`。切口在一个空行后面：前面不在代码围栏里，后面那一行顶格写、不是列表、
-/// 引用、缩进的续行（那几种会接上前面那一块）。取最后一个切口，后半截最短。
-pub fn split(text: &str) -> Option<usize> {
+/// 能切的地方（字节位置，从小到大），每帧切在最后一个、后半截最短：在每一个切口切开，两截分开排、中间空一行接上，都和整篇排的一样。切口在一个空行
+/// 后面：前面不在代码围栏里，后面那一行顶格写、不是列表、引用、缩进的续行（那几种会接上前面那一块）。拿不准的写法一个
+/// 都没有。前半截照一个切口排好记着以后，字多了、最后一个切口往后挪了，只要原来那个还是切口，就只排两个切口中间那段
+/// 接上去（`md_cache.rs` 的 `head`）。
+pub fn cuts(text: &str) -> Vec<usize> {
+    let mut found = Vec::new();
     if risky(text) {
-        return None;
+        return found;
     }
     let mut fence: Option<(u8, usize)> = None;
     let mut blank_before = false;
-    let mut cut = None;
     let mut at = 0;
     for line in text.split_inclusive('\n') {
         let start = at;
@@ -47,12 +49,12 @@ pub fn split(text: &str) -> Option<usize> {
             continue;
         }
         if blank_before && start > 0 && starts_fresh(body) {
-            cut = Some(start);
+            found.push(start);
         }
         blank_before = false;
         fence = opens(body);
     }
-    cut
+    found
 }
 
 /// 整篇照旧排的写法：脚注、引用式链接的定义（后面的定义会改前面的链接）、顶格的 HTML 块（`<details>` 跨好几块、
