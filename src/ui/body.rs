@@ -153,6 +153,8 @@ pub fn draw(frame: &mut Frame, areas: Areas, seen: &Seen, screen: &mut Screen) {
     screen.view.rows = rows.clone();
     screen.view.older_shown =
         crate::body_view::BodyView::older_on_top(&rows, first, &seen.talk.transcript.entries);
+    // 照指针停着的那一格重算悬停：翻页、出字以后指针底下换了行（`body_view/hover.rs`）。
+    screen.view.rehover();
     // 悬停在链接上：这个链接露出来的每一截都加下划线。
     // 展示的卡片、图和 mermaid 大图挂的地址整行都能点，下划线只画在字下面（2026-10-17 项目主人：原来右边拖着一整行横线；
     // 同一天又要了悬停效果）。

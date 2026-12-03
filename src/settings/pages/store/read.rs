@@ -53,6 +53,8 @@ pub struct Local {
     pub on: bool,
     /// 有后台页（`page: true`）。
     pub page: bool,
+    /// 开着、进程被停了（核心 EX-9：`status` 是 `stopped`、`enabled` 是 `true`）：列表右边写「已停止」，和关着的分开。
+    pub stopped: bool,
     /// 卸掉了的出厂、系统安装的包（`removed`）：空格照编号装回（`package.install {package}`），不是开。
     pub removed: bool,
     /// 它盖住的那一份（核心 SD-1）；没盖住别的是 `None`。
@@ -212,6 +214,7 @@ pub fn locals(got: &Value) -> Vec<Local> {
                 summary: text(&p["summary"]).unwrap_or_default(),
                 on: p["enabled"] != Value::Bool(false) && p["removed"] != Value::Bool(true),
                 page: p["page"] == Value::Bool(true),
+                stopped: p["status"] == "stopped",
                 removed: p["removed"] == Value::Bool(true),
                 covers: covered.remove(&id),
                 access: super::access::of(p),

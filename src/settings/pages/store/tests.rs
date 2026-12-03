@@ -168,3 +168,24 @@ fn the_installed_filter_reads_the_english_summary_too() {
     let ids: Vec<String> = store.rows().iter().map(|r| r.id().to_string()).collect();
     assert_eq!(ids, ["say"]);
 }
+
+/// 停了的扩展（核心 EX-9：`status` 是 `stopped`、`enabled` 是 `true`）：认成开着、停了，和关着的分开（rc.11 实测：原来什么都不写）。
+#[test]
+fn a_stopped_extension_is_on_but_stopped() {
+    let got = serde_json::json!({"packages": [
+        {"package": "hello", "name": "打招呼", "status": "stopped", "enabled": true},
+        {"package": "quiet", "name": "关着的", "status": "off", "enabled": false},
+        {"package": "busy", "name": "跑着的", "status": "running", "enabled": true}]});
+    let flags: Vec<(String, bool, bool)> = super::read::locals(&got)
+        .into_iter()
+        .map(|p| (p.id, p.on, p.stopped))
+        .collect();
+    assert_eq!(
+        flags,
+        [
+            ("quiet".to_string(), false, false),
+            ("hello".to_string(), true, true),
+            ("busy".to_string(), true, false),
+        ]
+    );
+}
