@@ -1,6 +1,6 @@
 use ratatui::text::Span;
 
-use super::{Model, Part, fit, left_line, level_label, middle, model_spans, split};
+use super::{Model, Part, fit, left_line, level_label, middle, model_spans, split, visible_url};
 
 #[test]
 fn a_narrow_left_side_is_clipped_with_an_ellipsis() {
@@ -271,4 +271,26 @@ fn the_left_side_follows_the_configured_order() {
     assert_eq!(joined(&[slot("model", false)], model()), format!("M{sep}L"));
     assert_eq!(joined(&[slot("level", true)], model()), "M");
     assert_eq!(joined(&[], Vec::new()), "L", "没有模型不留分隔");
+}
+
+/// 底栏写的地址（W-1318）：控制字符、换行、零宽、方向控制符写成 `%XX`，看到的主机名和真的一样；别的字（中文路径）照原样。
+#[test]
+fn hidden_characters_in_an_address_are_shown_as_percent_codes() {
+    assert_eq!(
+        visible_url("https://a.com/x\u{1b}[2Jy"),
+        "https://a.com/x%1B[2Jy"
+    );
+    assert_eq!(visible_url("https://a.com/\nnext"), "https://a.com/%0Anext");
+    assert_eq!(
+        visible_url("https://evil.com\u{202E}moc.elgoog"),
+        "https://evil.com%E2%80%AEmoc.elgoog"
+    );
+    assert_eq!(
+        visible_url("https://a\u{200B}b.com"),
+        "https://a%E2%80%8Bb.com"
+    );
+    assert_eq!(
+        visible_url("https://例子.com/路径"),
+        "https://例子.com/路径"
+    );
 }

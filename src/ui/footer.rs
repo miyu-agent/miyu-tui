@@ -35,7 +35,7 @@ pub fn draw(
     // 指针停在正文的链接上：这一行换成它的地址（W-1318，2026-12-03 项目主人：链接只写标题，点之前要看得到指向哪里），
     // 放不下的截掉后面；挪开了照旧。
     if let Some(url) = hovered_link(screen) {
-        let shown = crate::cells::clip(url, usize::from(area.width));
+        let shown = crate::cells::clip(&visible_url(url), usize::from(area.width));
         frame.render_widget(Paragraph::new(Line::styled(shown, theme::dim())), area);
         return (none, Vec::new(), Hits::default());
     }
@@ -107,6 +107,27 @@ fn hovered_link(screen: &Screen) -> Option<&str> {
         .hover_link
         .as_deref()
         .filter(|url| !super::body::internal_link(url))
+}
+
+/// 底栏写的地址：地址是模型写的，控制字符、换行、零宽字符、左右方向控制符照原样画会弄乱终端，或者让看到的主机名和真的
+/// 不一样（lite2 12-03 提，同 LiteMiyu）；这些字写成 `%XX`（照 UTF-8 的字节），别的照原样。
+pub(super) fn visible_url(url: &str) -> String {
+    let hidden = |c: char| {
+        c.is_control()
+            || matches!(c, '\u{200B}'..='\u{200F}' | '\u{2028}'..='\u{202E}' | '\u{2060}'..='\u{2069}' | '\u{FEFF}' | '\u{061C}' | '\u{00AD}')
+    };
+    let mut out = String::with_capacity(url.len());
+    for c in url.chars() {
+        if hidden(c) {
+            let mut bytes = [0; 4];
+            for b in c.encode_utf8(&mut bytes).bytes() {
+                out.push_str(&format!("%{b:02X}"));
+            }
+        } else {
+            out.push(c);
+        }
+    }
+    out
 }
 
 /// 指针停在用量那一格的哪一截上（照上一帧的位置）。
