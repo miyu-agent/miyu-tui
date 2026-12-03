@@ -1,7 +1,27 @@
 //! 独占一行的链接（蓝图 `tui.md`「链接卡片」第 1 条，2026-10-02 项目主人定）：一段字照换行切成一行行，一行里不是空白的
 //! 字都属于同一个链接的，这一行能换成一张卡片。别的行原样。
 
+use super::Container;
 use super::inline::Piece;
+
+/// 一段的字切开、认出能换成卡片的行：独占一行的「标题 (地址)」先改写成链接（蓝图「Markdown」第 9 条）。它和列表项里的链接
+/// 都不做卡片，照普通链接画（同网页：只给段落里独占一行的链接做；rc.11 实测两头不一致：模型写的标题被网页自己的标题顶掉，
+/// 嵌套列表里的卡片每一行前都画一个「•」）。
+pub(super) fn cut(
+    pieces: Vec<Piece>,
+    containers: &[Container],
+) -> Vec<(Vec<Piece>, Option<String>)> {
+    let text: String = pieces.iter().map(|p| p.text.as_str()).collect();
+    let titled = !text.contains('\n') && super::links::title_url(&text).is_some();
+    let listed = containers
+        .iter()
+        .any(|c| matches!(c, Container::Item { .. }));
+    let pieces = super::links::relink_title(pieces);
+    if titled || listed {
+        return vec![(pieces, None)];
+    }
+    split(pieces)
+}
 
 /// 把一段的字切开：连着的普通行一块，能换成卡片的那一行单独一块，带着它的地址。
 pub fn split(pieces: Vec<Piece>) -> Vec<(Vec<Piece>, Option<String>)> {
@@ -110,6 +130,38 @@ mod tests {
             lone_url("https://a.dev/x。"),
             None,
             "末尾的标点不算地址，这一行就不只一个地址"
+        );
+    }
+
+    #[test]
+    fn titled_lines_and_list_items_stay_links() {
+        use super::{Container, cut};
+        let cards = |pieces: Vec<Piece>, containers: &[Container]| -> Vec<Option<String>> {
+            cut(pieces, containers)
+                .into_iter()
+                .map(|(_, c)| c)
+                .collect()
+        };
+        let lone = || vec![link("https://a.dev/x", "https://a.dev/x")];
+        assert_eq!(
+            cards(lone(), &[]),
+            [Some("https://a.dev/x".to_string())],
+            "段落里独占一行的照旧"
+        );
+        let item = Container::Item {
+            marker: "• ".into(),
+            used: true,
+        };
+        assert_eq!(cards(lone(), &[item]), [None], "列表项里的不做");
+        let titled = vec![
+            text("Axum 官方示例 ("),
+            link("https://a.dev/x", "https://a.dev/x"),
+            text(")"),
+        ];
+        assert_eq!(
+            cards(titled, &[]),
+            [None],
+            "「标题 (地址)」不做，模型写的标题留着"
         );
     }
 

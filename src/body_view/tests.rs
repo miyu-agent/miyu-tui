@@ -180,3 +180,33 @@ fn mouse_on_a_zero_height_body_does_not_panic() {
         modifiers: KeyModifiers::NONE,
     });
 }
+
+#[test]
+fn the_hovered_link_follows_the_rows_under_a_still_pointer() {
+    // rc.11 实测：指针停在链接上按 PgDn，链接滚走了、指针没动，底栏照旧写那个地址。
+    use ratatui::crossterm::event::{KeyModifiers, MouseEvent, MouseEventKind};
+    let mut linked = row("see docs");
+    linked.set_links(vec![(4, 8, "https://a.dev".into())]);
+    let mut v = view_of(vec![linked, row("plain text")]);
+    let moved = |column, row| MouseEvent {
+        kind: MouseEventKind::Moved,
+        column,
+        row,
+        modifiers: KeyModifiers::NONE,
+    };
+    v.mouse(moved(9, 0));
+    assert_eq!(v.hover_link.as_deref(), Some("https://a.dev"));
+    v.first = 1;
+    v.rehover();
+    assert_eq!(v.hover_link, None, "链接滚走了，指针底下是别的字");
+    v.first = 0;
+    v.rehover();
+    assert_eq!(
+        v.hover_link.as_deref(),
+        Some("https://a.dev"),
+        "滚回来又在指针底下"
+    );
+    v.unhover();
+    v.rehover();
+    assert_eq!(v.hover_link, None, "指针离开正文以后不再按旧的位置找回来");
+}

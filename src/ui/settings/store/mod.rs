@@ -239,6 +239,8 @@ pub(super) fn rows(store: &Store, words: &StoreTexts, width: u16) -> Vec<Painted
                             (say("covered_newer"), theme::accent())
                         }
                         None if !p.on => (say("off"), theme::dim()),
+                        // 开着、进程被停了（核心 EX-9）：和关着的分开写，和运行中的也不一样（rc.11 实测：原来什么都不写）。
+                        None if p.stopped => (say("stopped"), theme::dim()),
                         None => (String::new(), Style::new()),
                     };
                     let version = if store.tab == Tab::Backstage {

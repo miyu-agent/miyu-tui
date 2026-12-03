@@ -20,7 +20,7 @@ pub struct StoreTexts {
     pub sorts: [String; 3],
     /// 搜索那一行打头的字。
     pub search: String,
-    /// 列表右边的状态：`installed`、`upgradable`、`blocked`、`off`、`upgrade_to`（`{to}`）。
+    /// 列表右边的状态：`installed`、`upgradable`、`blocked`、`off`、`stopped`、`upgrade_to`（`{to}`）。
     pub states: HashMap<String, String>,
     /// 在读软件源。
     pub loading_source: String,

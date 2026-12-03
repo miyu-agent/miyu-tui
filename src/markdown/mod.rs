@@ -441,7 +441,7 @@ impl Renderer<'_> {
         if !pieces.is_empty() {
             // 独占一行的链接单独排、记下地址，能换成卡片（`cards.rs`）。
             let mut first = true;
-            for (part, card) in cards::split(links::relink_title(pieces)) {
+            for (part, card) in cards::cut(pieces, &self.containers) {
                 let from = self.out.len();
                 self.emit_from(part, true, first);
                 first = false;

@@ -45,6 +45,8 @@ pub struct BodyView {
     pub hover: Option<Target>,
     /// 鼠标悬在哪个链接上。
     pub hover_link: Option<String>,
+    /// 指针最后停在哪一格（屏幕坐标）：翻页、出字以后照它重算悬停（`body_view/hover.rs`）。
+    pointer: Option<(u16, u16)>,
     /// 上一帧第一行露出的是第几行。
     pub first: usize,
     /// `/jump` 跳到的那一条（条目编号）和亮到几时：它的竖线亮一下（「跳到说过的话」第 3 条）。
@@ -120,8 +122,8 @@ impl BodyView {
         let at = self.point(event.column, event.row);
         match event.kind {
             MouseEventKind::Moved => {
-                self.hover = at.and_then(|(r, _)| self.rows.get(r)?.target);
-                self.hover_link = at.and_then(|p| self.link_at(p));
+                self.pointer = Some((event.column, event.row));
+                self.rehover();
             }
             MouseEventKind::Down(MouseButton::Left) => {
                 self.press = at;
@@ -486,6 +488,7 @@ pub(crate) fn slice(text: &str, from: u16, to: u16) -> String {
     out
 }
 
+mod hover;
 mod slide;
 
 #[cfg(test)]

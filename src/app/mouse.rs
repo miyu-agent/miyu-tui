@@ -133,10 +133,9 @@ impl App {
             _ => under,
         };
         if owner != Some(Grab::Body) {
-            self.screen.view.hover = None;
             self.screen.view.bar_hover = false;
             // 链接的悬停也放掉：挪到正文左边的空白、输入框这些地方时，下划线和手形指针不留着（2026-10-13 验收 T-225）。
-            self.screen.view.hover_link = None;
+            self.screen.view.unhover();
         }
         if owner != Some(Grab::Input) {
             self.typing.input.unhover();
