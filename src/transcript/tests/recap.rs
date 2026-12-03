@@ -56,11 +56,11 @@ fn a_recap_goes_away_with_the_turn_it_covers_and_comes_back_with_it() {
             .unwrap()
             .hidden
     };
-    apply(&mut t, vec![Push::Reverted(vec![2])]);
+    apply(&mut t, vec![Push::Reverted(vec![2].into())]);
     assert!(recap(&t), "撤了它讲到的那一轮：藏起来");
-    apply(&mut t, vec![Push::Unreverted(vec![2])]);
+    apply(&mut t, vec![Push::Unreverted(vec![2].into())]);
     assert!(!recap(&t), "恢复了：再露出来");
-    apply(&mut t, vec![Push::Reverted(vec![3])]);
+    apply(&mut t, vec![Push::Reverted(vec![3].into())]);
     assert!(!recap(&t), "撤的是它后面的：不动");
 }
 

@@ -29,7 +29,7 @@ fn the_sentence_that_opened_the_last_turn_is_the_one_to_redo() {
     turn(&mut t, 1, "一");
     turn(&mut t, 2, "二");
     assert_eq!(said(&t), Some("二"));
-    apply(&mut t, vec![Push::Reverted(vec![2])]);
+    apply(&mut t, vec![Push::Reverted(vec![2].into())]);
     assert_eq!(said(&t), Some("一"), "撤掉的不算");
     // 最后一轮不是你说的话开的（回报叫醒的）：不能重做。
     apply(
@@ -73,7 +73,8 @@ fn the_redone_turn_hides_at_once_and_comes_back_if_refused() {
     let mut t = Transcript::default();
     turn(&mut t, 1, "一");
     turn(&mut t, 2, "二");
-    assert_eq!(t.hide_last_turn(), Some(2));
+    let hid = t.hide_last_said().unwrap();
+    assert_eq!(hid.turns, [2]);
     let shown: Vec<&str> = t
         .entries
         .iter()
@@ -81,6 +82,6 @@ fn the_redone_turn_hides_at_once_and_comes_back_if_refused() {
         .map(|e| e.text.as_str())
         .collect();
     assert_eq!(shown, ["一"], "第 2 轮先藏起来");
-    t.show_turn(2);
+    t.show_span(&hid);
     assert_eq!(said(&t), Some("二"), "拒了的显示回来");
 }

@@ -154,8 +154,8 @@ struct Unsent {
     draft: Option<Draft>,
     /// 编辑上一句的，改之前的那句：放回去以后接着编辑。
     original: Option<Draft>,
-    /// 重做先藏掉的那一轮：显示回来。
-    turn: Option<u64>,
+    /// 重做先藏掉的那一截：显示回来。
+    turn: Option<crate::core::Span>,
 }
 
 /// 整个程序的状态。

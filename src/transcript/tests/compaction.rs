@@ -455,6 +455,6 @@ fn a_clear_turn_leaves_one_green_line_and_no_done_line() {
     );
     assert!(!t.busy());
     // 撤掉清空那一轮：这一行跟着藏起来（2026-09-30 真模型实测：原来归不到这一轮，撤了还在）。
-    apply(&mut t, vec![Push::Reverted(vec![1])]);
+    apply(&mut t, vec![Push::Reverted(vec![1].into())]);
     assert!(t.entries.iter().all(|e| e.hidden), "撤掉那一轮就藏起来");
 }

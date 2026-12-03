@@ -133,8 +133,8 @@ fn a_replayed_undo_draws_its_line_and_a_restore_or_redo_takes_it_away() {
         pushes
             .into_iter()
             .filter_map(|p| match p {
-                Push::Reverted(t) => Some(format!("reverted {t:?}")),
-                Push::Unreverted(t) => Some(format!("unreverted {t:?}")),
+                Push::Reverted(t) => Some(format!("reverted {:?}", t.turns)),
+                Push::Unreverted(t) => Some(format!("unreverted {:?}", t.turns)),
                 Push::UndoLine => Some("line".into()),
                 Push::UndoGone => Some("gone".into()),
                 Push::Said { .. } => Some("said".into()),

@@ -103,7 +103,7 @@ pub enum Run {
     Revert,
     /// 恢复刚才的撤销（`session.unrevert`）。
     Unrevert,
-    /// 这一轮原样重来一遍（`session.redo`，蓝图「斜杠命令」`/redo`）。
+    /// 你最近说的那一句原样重来一遍（`session.redo`，蓝图「斜杠命令」`/redo`；核心 UN-2 起针对最近那一句）。
     Redo,
     /// 编辑上一句：放进输入框改，回车照改过的重来（蓝图「输入框」第 13 条）。
     Edit,

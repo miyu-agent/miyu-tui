@@ -97,7 +97,7 @@ pub use snapshot::{Snapshot, Spent};
 pub use spawn::spawn;
 pub use todos::TodoItem;
 pub use types::{Head, OutputRead, Refusal, Start};
-pub use undo::{Report, UndoFile};
+pub use undo::{Report, Span, UndoFile};
 
 /// 界面要核心做的事。
 #[derive(Debug)]

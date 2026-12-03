@@ -37,6 +37,6 @@ fn copy_takes_her_last_turns_reply_joined_and_skips_undone_ones() {
         t.last_reply().as_deref(),
         Some("**先看看**\n\n看完了：`a.rs` 没问题")
     );
-    apply(&mut t, vec![Push::Reverted(vec![2])]);
+    apply(&mut t, vec![Push::Reverted(vec![2].into())]);
     assert_eq!(t.last_reply().as_deref(), Some("第一轮"), "撤掉的不算");
 }

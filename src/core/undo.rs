@@ -59,12 +59,57 @@ impl UndoFile {
     }
 }
 
+/// 撤掉（恢复）的那一截（`turn.reverted`、`turn.unreverted` 的 `turns`、`from`、`messages`）：撤整轮的只有几轮；只撤你最近
+/// 说的一句的（核心 UN-2）第一轮里从那一句起往后，`from` 是那一刻的序号，`messages` 是跟着撤、放回输入框的那几句。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
+pub struct Span {
+    /// 几轮，第一轮在前。
+    pub turns: Vec<u64>,
+    /// 第一轮从这个序号起撤；撤整轮的是 `None`。
+    pub from: Option<u64>,
+    /// 跟着撤的那几句的序号（都比 `from` 小）；撤整轮的是空的。
+    pub messages: Vec<u64>,
+}
+
+impl Span {
+    /// 从事件的 `body` 里读。
+    pub fn read(body: &Value) -> Self {
+        let seqs = |list: &Value| {
+            list.as_array()
+                .map(|l| l.iter().filter_map(Value::as_u64).collect())
+                .unwrap_or_default()
+        };
+        Self {
+            turns: seqs(&body["turns"]),
+            from: body["from"].as_u64(),
+            messages: seqs(&body["messages"]),
+        }
+    }
+
+    /// 整轮撤掉的几轮：只撤一句的，第一轮只撤了一部分，不算。
+    pub fn whole(&self) -> &[u64] {
+        let skip = usize::from(self.from.is_some()).min(self.turns.len());
+        &self.turns[skip..]
+    }
+}
+
+impl From<Vec<u64>> for Span {
+    /// 撤整轮的几轮。
+    fn from(turns: Vec<u64>) -> Self {
+        Self {
+            turns,
+            ..Self::default()
+        }
+    }
+}
+
 /// 回应里给人看的几样。
 #[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Report {
     /// 撤了（恢复了）几轮。
     pub turns: u64,
-    /// 第一轮里人说的那句话的第一行不空的；没有的是 `None`。
+    /// 撤掉（恢复）的那一句的全文（核心 UN-2：撤整轮的是开头那句，只撤一句的是那几句、一句一行；斜杠命令发的是人敲的那一行）；
+    /// 没有的是 `None`。
     pub said: Option<String>,
     /// 工作目录：文件的路径照它写短。
     pub cwd: Option<String>,

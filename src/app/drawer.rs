@@ -242,9 +242,9 @@ mod tests {
                 .map(|e| e.hidden)
         };
         assert_eq!(denied(&t), Some(false), "写了那一行：{:?}", t.entries);
-        push(&mut t, Push::Reverted(vec![7]));
+        push(&mut t, Push::Reverted(vec![7].into()));
         assert_eq!(denied(&t), Some(true), "撤掉那一轮，那一行跟着藏");
-        push(&mut t, Push::Unreverted(vec![7]));
+        push(&mut t, Push::Unreverted(vec![7].into()));
         assert_eq!(denied(&t), Some(false), "恢复，那一行跟着回来");
     }
 }

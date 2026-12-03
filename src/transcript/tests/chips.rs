@@ -53,13 +53,13 @@ fn attachments_are_counted_per_kind_and_undone_ones_give_their_numbers_back() {
         }],
     );
     assert_eq!(t.attachment_counts(), counts(&[("image", 2), ("pdf", 1)]));
-    apply(&mut t, vec![Push::Reverted(vec![2])]);
+    apply(&mut t, vec![Push::Reverted(vec![2].into())]);
     assert_eq!(
         t.attachment_counts(),
         counts(&[("image", 1)]),
         "撤掉的号收回来"
     );
-    apply(&mut t, vec![Push::Unreverted(vec![2])]);
+    apply(&mut t, vec![Push::Unreverted(vec![2].into())]);
     assert_eq!(
         t.attachment_counts(),
         counts(&[("image", 2), ("pdf", 1)]),

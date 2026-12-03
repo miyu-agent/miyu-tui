@@ -9,7 +9,7 @@
     "Drag to select text, it copies on release",
     "PgUp and PgDn scroll the conversation",
     "Ctrl+Z suspends, fg brings it back",
-    "/undo undoes the last turn, /restore brings it back",
+    "/undo undoes the last message you sent, /restore brings it back",
     "With background commands running, ↓ on an empty input opens the panel",
     "$ names a skill, several per message",
     "@ mentions a file or folder",

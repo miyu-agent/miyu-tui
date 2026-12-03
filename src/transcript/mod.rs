@@ -170,8 +170,8 @@ pub struct Transcript {
     returned: Vec<(String, Vec<Chip>)>,
     /// 这一轮是排着的话开的：那几句照排着时的样子，一句一条（`queue.rs` 的 `takeback`）。
     opened_by: Vec<(String, Vec<Chip>)>,
-    /// 最近一次 `turn.reverted` 撤掉的几轮：撤销的回应来了，照它找你说的那句全文。
-    reverted: Vec<u64>,
+    /// 最近一次 `turn.reverted` 撤掉的那一截：补发来的撤销没有回应，照它找你说的那句全文。
+    reverted: crate::core::Span,
     /// 下一条正文的编号。
     next_id: u64,
     /// 老会话按页读读到哪了（`pages.rs`）。
@@ -331,15 +331,15 @@ impl Transcript {
             policy @ Push::Policy { .. } => self.switched(&policy),
             // 会话开头的级别：读到了这一条，前面再没有了。
             Push::Began(level) => self.settled(level),
-            Push::Reverted(turns) => {
+            Push::Reverted(span) => {
                 self.cache.reverted();
-                self.hide(&turns, true);
-                self.decided(&turns, true);
-                self.reverted = turns;
+                self.hide(&span, true);
+                self.decided(span.whole(), true);
+                self.reverted = span;
             }
-            Push::Unreverted(turns) => {
-                self.hide(&turns, false);
-                self.decided(&turns, false);
+            Push::Unreverted(span) => {
+                self.hide(&span, false);
+                self.decided(span.whole(), false);
             }
             Push::UndoLine => self.undo_line(crate::core::Report::default()),
             Push::UndoGone => self.undo_gone(),
