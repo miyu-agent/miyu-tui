@@ -1,6 +1,8 @@
 use ratatui::text::Span;
 
-use super::{Model, Part, fit, left_line, level_label, middle, model_spans, split, visible_url};
+use super::{
+    Model, Part, fit, left_line, level_label, middle, model_spans, split, unmasked, visible_url,
+};
 
 #[test]
 fn a_narrow_left_side_is_clipped_with_an_ellipsis() {
@@ -293,4 +295,38 @@ fn hidden_characters_in_an_address_are_shown_as_percent_codes() {
         visible_url("https://例子.com/路径"),
         "https://例子.com/路径"
     );
+    // 看不见的填充字、异体选择符、标签字符（LiteMiyu 的帮手查出来的）。
+    assert_eq!(
+        visible_url("https://a\u{3164}.com"),
+        "https://a%E3%85%A4.com"
+    );
+    assert_eq!(
+        visible_url("https://a\u{FE0F}.com"),
+        "https://a%EF%B8%8F.com"
+    );
+    assert_eq!(
+        visible_url("https://a\u{E0041}.com"),
+        "https://a%F3%A0%81%81.com"
+    );
+    assert_eq!(
+        visible_url("https://a\u{034F}\u{180E}.com"),
+        "https://a%CD%8F%E1%A0%8E.com"
+    );
+}
+
+/// 主机那一段带 `@` 的：最后一个 `@` 以前换成省略号，看到的就是真的主机；路径里的 `@`、别的协议不动。
+#[test]
+fn credentials_in_the_host_are_folded_away() {
+    let dots = crate::sheet::ellipsis();
+    assert_eq!(
+        unmasked("https://good.example.com-login-secure@evil.example/a"),
+        format!("https://{dots}@evil.example/a")
+    );
+    assert_eq!(
+        unmasked("http://u:p@x@evil.example?q"),
+        format!("http://{dots}@evil.example?q")
+    );
+    assert_eq!(unmasked("https://a.com/@user"), "https://a.com/@user");
+    assert_eq!(unmasked("mailto:me@a.com"), "mailto:me@a.com");
+    assert_eq!(unmasked("https://a.com"), "https://a.com");
 }
