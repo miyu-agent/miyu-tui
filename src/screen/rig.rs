@@ -59,6 +59,8 @@ impl Rig {
     /// 终端换成 `width`×`height`。
     pub fn resize(&mut self, width: u16, height: u16) {
         self.screen.backend_mut().size = Size::new(width, height);
+        // 真终端换了大小会报一个事件，主循环照它叫画面下一帧重新量（`main.rs` 的 `note_resize`）。
+        self.screen.resized();
         self.model.screen_mut().set_size(height, width);
     }
 

@@ -60,6 +60,8 @@ fn against_ratatui(pieces: &'static [&'static str]) -> (usize, usize) {
         if let Some((width, height)) = size {
             screen.backend_mut().size = ratatui::layout::Size::new(width, height);
             reference.backend_mut().size = ratatui::layout::Size::new(width, height);
+            // 真终端换了大小会报一个事件，主循环照它叫画面下一帧重新量（`main.rs` 的 `note_resize`）。
+            screen.resized();
             sizes += 1;
         }
         if n == 60 {
