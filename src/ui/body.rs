@@ -156,13 +156,8 @@ pub fn draw(frame: &mut Frame, areas: Areas, seen: &Seen, screen: &mut Screen) {
     // 悬停在链接上：这个链接露出来的每一截都加下划线。
     // 展示的卡片、图和 mermaid 大图挂的地址整行都能点，下划线只画在字下面（2026-10-17 项目主人：原来右边拖着一整行横线；
     // 同一天又要了悬停效果）。
-    let internal = |url: &str| {
-        url.starts_with(crate::shown_files::SCHEME)
-            || url.starts_with(crate::shown_files::ZOOM)
-            || url.starts_with(crate::ui::voice_rows::SCHEME)
-    };
     if let Some(url) = &screen.view.hover_link {
-        let only_text = internal(url);
+        let only_text = internal_link(url);
         for (i, row) in rows.window(first, height) {
             let y = area.y + u16::try_from(i - first).unwrap_or(0);
             for (from, to, _) in row.links().iter().filter(|(_, _, u)| u == url) {
@@ -482,3 +477,10 @@ mod keep;
 
 #[cfg(test)]
 mod tests;
+
+/// 界面自己挂的地址（展示的卡片、图和 mermaid 大图、语音条）：整行都能点，悬停时下划线只画在字下面，底栏也不写它（W-1318）。
+pub(crate) fn internal_link(url: &str) -> bool {
+    url.starts_with(crate::shown_files::SCHEME)
+        || url.starts_with(crate::shown_files::ZOOM)
+        || url.starts_with(crate::ui::voice_rows::SCHEME)
+}

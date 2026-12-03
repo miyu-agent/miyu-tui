@@ -138,12 +138,10 @@ fn an_unfinished_code_block_runs_to_the_end() {
 }
 
 #[test]
-fn links_show_their_address_and_know_where_they_are() {
+fn links_show_only_their_title_and_know_where_they_are() {
+    // 只写标题（W-1318）：地址点开、悬停时底栏都看得到。
     let drawn = draw("见 [Miyu 仓库](https://example.com)。", 60);
-    assert_eq!(
-        super::inline::plain(&drawn[0].folded),
-        "见 Miyu 仓库 <https://example.com>。"
-    );
+    assert_eq!(super::inline::plain(&drawn[0].folded), "见 Miyu 仓库。");
     let urls: Vec<&str> = drawn[0]
         .folded
         .links
@@ -151,10 +149,10 @@ fn links_show_their_address_and_know_where_they_are() {
         .map(|(_, _, u)| u.as_str())
         .collect();
     assert!(urls.iter().all(|u| *u == "https://example.com") && !urls.is_empty());
-    // 标题、` <`、地址、`>` 整个是一个链接，悬停时下划线不断（「见 」占 3 列，句号不算）。
+    // 标题是一个链接（「见 」占 3 列，句号不算）。
     assert_eq!(
         drawn[0].folded.links,
-        vec![(3, 34, "https://example.com".to_string())]
+        vec![(3, 12, "https://example.com".to_string())]
     );
     // 标题和地址一样的只写一次，用地址色、不加粗，和 `<地址>` 里那一截一个样。
     assert_eq!(lines("<https://a.com>", 60), vec!["https://a.com"]);
@@ -469,7 +467,8 @@ fn a_dollar_in_a_link_address_does_not_make_a_formula() {
     assert_eq!(links, ["/home/s/z-$0.11.html"], "点开的还是原路径");
     assert_eq!(
         lines(text, 120),
-        ["交付：z-$0.11.html </home/s/z-$0.11.html>（30.6 KB）"]
+        ["交付：z-$0.11.html（30.6 KB）"],
+        "只写标题（W-1318），没有凑成公式"
     );
 }
 
