@@ -336,17 +336,19 @@ fn reply_rows(index: usize, entry: &Entry, ctx: &Ctx) -> Vec<Row> {
     // 不查它。写完了照整篇排、记进整篇的缓存，和两截接起来的一模一样（`stream_tests.rs` 守着）。
     let streaming = ctx.writing == Some(entry.id);
     // 前半截超过整篇缓存的上限（`md_cache::KEEP_UP_TO`）的照整篇现排，不多记一份。
-    let cut = streaming
-        .then(|| markdown::stream::split(text))
-        .flatten()
-        .filter(|at| *at <= super::md_cache::KEEP_UP_TO);
-    let lines = match cut {
-        Some(at) => {
+    let cuts = if streaming {
+        markdown::stream::cuts(text)
+    } else {
+        Vec::new()
+    };
+    let lines = match cuts.last().filter(|at| **at <= super::md_cache::KEEP_UP_TO) {
+        Some(&at) => {
             let head = ctx.md.borrow_mut().head(
                 index,
-                cache_key(&text[..at], &entry.details, language),
+                (text, &cuts),
                 ctx.width,
-                || render(&text[..at]),
+                |part| cache_key(part, &entry.details, language),
+                render,
             );
             markdown::stream::join(head, render(&text[at..]))
         }

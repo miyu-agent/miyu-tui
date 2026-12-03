@@ -20,7 +20,7 @@ pub struct MdCache {
     /// 第几条回答 → 排好的样子。
     kept: HashMap<usize, Kept>,
     /// 正在收的那一篇切口前面那一截排好的样子（W-1317，`markdown/stream.rs`）：同一时刻只有一篇在收，记一份。
-    head: Option<(usize, Kept)>,
+    head: Option<(usize, Head)>,
 }
 
 /// 一篇排好的样子：照什么字（哈希）、多宽排的，最后一次用是什么时候；排的时候问过文件在不在的，记下那时答案变过几次
@@ -31,6 +31,16 @@ struct Kept {
     width: u16,
     lines: Vec<MdLine>,
     used: u64,
+    probed: Option<u64>,
+}
+
+/// 正在收的那一篇切口前面那一截：截到第几个字节、这一截的字（哈希）、多宽排的、排好的行，问过文件在不在的同 [`Kept`]。
+#[derive(Debug)]
+struct Head {
+    at: usize,
+    hash: u64,
+    width: u16,
+    lines: Vec<MdLine>,
     probed: Option<u64>,
 }
 
@@ -99,37 +109,57 @@ impl MdCache {
         lines
     }
 
-    /// 第 `index` 条回答（正在收的那一篇）切口前面那一截照 `hash`、`width` 排好的行：对得上就用记着的，不然用
-    /// `render` 现排、记下来，换掉原来记的那一截（W-1317：每帧只排切口后面那一截）。
+    /// 第 `index` 条回答（正在收的那一篇）`text` 在最后一个切口（`cuts`，`markdown::stream::cuts`）前面那一截排好的
+    /// 行（W-1317：每帧只排切口后面那一截）。记着的就是这一截的（`key` 认字）用记着的；记着的是更前面一个切口的、那个
+    /// 切口还在，只排两个切口中间那段接上去（字是一段段往后接的，每过一块切口就往后挪一次，原来每挪一次整截重排，
+    /// 100 KB 的回答几乎帧帧在重排）；别的照这一截现排。都换掉原来记的。宽度变了、问过的文件答案变了也现排。
     pub fn head(
         &mut self,
         index: usize,
-        hash: u64,
+        (text, cuts): (&str, &[usize]),
         width: u16,
-        render: impl FnOnce() -> Vec<MdLine>,
+        key: impl Fn(&str) -> u64,
+        render: impl Fn(&str) -> Vec<MdLine>,
     ) -> Vec<MdLine> {
-        if let Some((_, kept)) = self
-            .head
-            .as_ref()
-            .filter(|(i, k)| *i == index && k.hash == hash && k.width == width)
-            .filter(|(_, k)| k.probed.is_none_or(|r| r == crate::probe::revision()))
-        {
-            if kept.probed.is_some() {
-                crate::probe::used();
-            }
-            return kept.lines.clone();
-        }
-        let (asked, revision) = (crate::probe::asked(), crate::probe::revision());
-        let lines = render();
-        let probed = (crate::probe::asked() != asked).then_some(revision);
-        let kept = Kept {
-            hash,
-            width,
-            lines: lines.clone(),
-            used: self.clock,
-            probed,
+        let Some(&at) = cuts.last() else {
+            return Vec::new();
         };
-        self.head = Some((index, kept));
+        let (asked, revision) = (crate::probe::asked(), crate::probe::revision());
+        let kept = self
+            .head
+            .take()
+            .filter(|(i, k)| *i == index && k.width == width && k.at <= at)
+            .filter(|(_, k)| k.probed.is_none_or(|r| r == revision))
+            .filter(|(_, k)| cuts.binary_search(&k.at).is_ok() && k.hash == key(&text[..k.at]))
+            .map(|(_, k)| k);
+        let (lines, probed) = match kept {
+            Some(kept) if kept.at == at => {
+                if kept.probed.is_some() {
+                    crate::probe::used();
+                }
+                (kept.lines, kept.probed)
+            }
+            Some(kept) => {
+                let middle = render(&text[kept.at..at]);
+                let asked_now = crate::probe::asked() != asked;
+                let probed = kept.probed.or(asked_now.then_some(revision));
+                (crate::markdown::stream::join(kept.lines, middle), probed)
+            }
+            None => {
+                let lines = render(&text[..at]);
+                (lines, (crate::probe::asked() != asked).then_some(revision))
+            }
+        };
+        self.head = Some((
+            index,
+            Head {
+                at,
+                hash: key(&text[..at]),
+                width,
+                lines: lines.clone(),
+                probed,
+            },
+        ));
         lines
     }
 
@@ -148,7 +178,7 @@ impl MdCache {
 
 #[cfg(test)]
 mod tests {
-    use std::cell::Cell;
+    use std::cell::{Cell, RefCell};
 
     use super::MdCache;
 
@@ -191,28 +221,45 @@ mod tests {
         assert_eq!(renders.get(), 3, "清过以后同一篇要重排");
     }
 
-    /// 正在收的那一篇的前半截（W-1317）：同一截、同一宽度用记着的；截变了、宽度变了、换了一篇都现排；清掉也忘。
+    /// 正在收的那一篇的前半截（W-1317）：同一截用记着的；切口往后挪了、原来的还是切口，只排中间那段；原来的不再是切口、
+    /// 宽度变了、换了一篇、清过的照整截现排。
     #[test]
-    fn the_head_of_the_streaming_reply_is_kept_until_it_moves() {
-        let renders = Cell::new(0);
-        let render = || {
-            renders.set(renders.get() + 1);
+    fn the_head_of_the_streaming_reply_grows_by_the_new_blocks_only() {
+        let parts = RefCell::new(Vec::<String>::new());
+        let render = |part: &str| {
+            parts.borrow_mut().push(part.to_string());
             Vec::new()
         };
+        let key = |part: &str| part.len() as u64;
+        let text = "a\n\nb\n\nc\n\nd";
         let mut cache = MdCache::new(1);
-        cache.head(3, 1, 80, render);
-        cache.head(3, 1, 80, render);
-        assert_eq!(renders.get(), 1, "同一截用记着的");
-        cache.lines(0, (9, 10), 80, render);
-        cache.head(3, 1, 80, render);
-        assert_eq!(renders.get(), 2, "整篇的缓存满了也不挤掉前半截");
-        cache.head(3, 2, 80, render);
-        cache.head(3, 2, 60, render);
-        cache.head(4, 2, 60, render);
-        assert_eq!(renders.get(), 5, "截、宽度、哪一篇变了都现排");
+        cache.head(3, (text, &[3]), 80, key, render);
+        cache.head(3, (text, &[3]), 80, key, render);
+        cache.lines(0, (9, 10), 80, Vec::new);
+        cache.head(3, (text, &[3, 6]), 80, key, render);
+        cache.head(3, (text, &[3, 6, 9]), 80, key, render);
+        cache.head(3, (text, &[3, 9]), 60, key, render);
+        cache.head(3, (text, &[6, 9]), 60, key, render);
+        cache.head(3, (text, &[3]), 60, key, render);
+        cache.head(4, (text, &[3]), 60, key, render);
         cache.clear();
-        cache.head(4, 2, 60, render);
-        assert_eq!(renders.get(), 6, "清过以后要重排");
+        cache.head(4, (text, &[3]), 60, key, render);
+        cache.head(4, (text, &[6]), 60, key, render);
+        assert_eq!(
+            *parts.borrow(),
+            [
+                "a\n\n",
+                "b\n\n",
+                "c\n\n",
+                "a\n\nb\n\nc\n\n",
+                "a\n\n",
+                "a\n\n",
+                "a\n\n",
+                "a\n\nb\n\n"
+            ],
+            "第一次整截；同一截不排；整篇的缓存不挤掉它；往后挪只排中间那段；宽度变了整截；记着的在 9、这回只到 3 的整截；\
+             换一篇、清过都整截；原来的 3 不再是切口了也整截"
+        );
     }
 
     /// 几 MB 以上的一篇不记：每次现排，原来记着的（流式时还小）丢掉。
