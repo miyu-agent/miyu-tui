@@ -17,6 +17,7 @@ mod math;
 mod paths;
 mod pieces;
 mod stack;
+pub mod stream;
 mod table;
 
 use pulldown_cmark::{Alignment, CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
@@ -491,5 +492,7 @@ impl Renderer<'_> {
 
 #[cfg(test)]
 mod nesting_tests;
+#[cfg(test)]
+mod stream_tests;
 #[cfg(test)]
 mod tests;
