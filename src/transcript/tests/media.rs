@@ -69,7 +69,7 @@ fn a_sent_picture_comes_after_its_step_and_folds_the_segment_like_a_reply() {
             },
             Push::BlockEnd(1),
             Push::TurnEnded(EndReason::Completed),
-            Push::Reverted(vec![1]),
+            Push::Reverted(vec![1].into()),
         ],
     );
     assert_eq!(t.entries[3].kind, Kind::Steps);

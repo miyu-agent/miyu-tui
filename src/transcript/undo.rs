@@ -2,18 +2,30 @@
 //! （`core/replay.rs` 的 `Push::UndoLine`、`UndoGone`）。
 
 use super::{Kind, Transcript};
-use crate::core::Report;
+use crate::core::{Report, Span};
 
 impl Transcript {
-    /// 撤掉、恢复的那几轮的条目藏起来、显示回来（从 `mod.rs` 挪过来）。
-    pub(super) fn hide(&mut self, turns: &[u64], hidden: bool) {
+    /// 撤掉、恢复的那一截的条目藏起来、显示回来（从 `mod.rs` 挪过来）。撤整轮的照轮；只撤你最近说的一句的（核心 UN-2），
+    /// 第一轮里从那几句中最早的一条起往后的条目（AI 听到以后的回答、工具、压缩）都算，前面的留着：条目照日志的先后排，
+    /// 只有你说的话带序号，所以照那一句在正文里的位置分（那一刻以前派出去、以后才回来的结果在它前面那一条里，跟着留着）。
+    pub(super) fn hide(&mut self, span: &Span, hidden: bool) {
+        let first = span.from.and(span.turns.first().copied());
+        let start = first.and_then(|_| {
+            self.entries.iter().position(|e| {
+                e.kind == Kind::User && e.seq.is_some_and(|s| span.messages.contains(&s))
+            })
+        });
         // 别处来的话撤销不带走它（「别处来的话」第 3 条）。
-        for entry in self.entries.iter_mut().filter(|e| e.from.is_none()) {
-            if entry
-                .turn
-                .or(entry.covers)
-                .is_some_and(|t| turns.contains(&t))
-            {
+        for (at, entry) in self.entries.iter_mut().enumerate() {
+            let Some(turn) = entry.turn.or(entry.covers).filter(|_| entry.from.is_none()) else {
+                continue;
+            };
+            let covered = if Some(turn) == first {
+                start.is_some_and(|s| at >= s)
+            } else {
+                span.turns.contains(&turn)
+            };
+            if covered {
                 entry.hidden = hidden;
             }
         }
@@ -29,19 +41,35 @@ impl Transcript {
         }
     }
 
-    /// 画一行撤销说明：全文照这一次撤掉的第一轮里你说的话，没有的照回应里的第一行。
+    /// 画一行撤销说明：全文照回应的 `said`（核心 UN-2 起是撤掉的那一句全文）；补发来的没有回应，照条目找：只撤一句的是那几句
+    /// （一句一行），撤整轮的是第一轮里你说的第一句。这一行的字也是放回输入框的字（`app/updates.rs`）。
     pub(super) fn undo_line(&mut self, report: Report) {
-        let said = self
-            .entries
-            .iter()
-            .find(|e| e.kind == Kind::User && e.turn.is_some_and(|t| self.reverted.contains(&t)))
-            .map(|e| e.text.clone())
-            .or_else(|| report.said.clone())
+        let said = report
+            .said
+            .clone()
+            .filter(|s| !s.is_empty())
+            .or_else(|| self.reverted_said())
             .unwrap_or_default();
         self.note(Kind::Undo, said);
         if let Some(last) = self.entries.last_mut() {
             last.undo = Some(report);
         }
+    }
+
+    /// 最近一次撤掉的那一句（几句的一句一行）：照条目找，没有的是 `None`。
+    fn reverted_said(&self) -> Option<String> {
+        let span = &self.reverted;
+        let mine = |e: &&super::Entry| e.kind == Kind::User && e.from.is_none();
+        if span.from.is_some() {
+            let said: Vec<&str> = (self.entries.iter().filter(mine))
+                .filter(|e| e.seq.is_some_and(|s| span.messages.contains(&s)))
+                .map(|e| e.text.as_str())
+                .collect();
+            return (!said.is_empty()).then(|| said.join("\n"));
+        }
+        (self.entries.iter().filter(mine))
+            .find(|e| e.turn.is_some_and(|t| span.turns.contains(&t)))
+            .map(|e| e.text.clone())
     }
 
     /// 恢复、重做：去掉最近那一行撤销说明，不另写一句。

@@ -173,7 +173,7 @@ impl Transcript {
             self.calls.entry(call).or_insert(at);
         }
         for (&turn, &hidden) in &self.older.undone {
-            older.hide(&[turn], hidden);
+            older.hide(&vec![turn].into(), hidden);
         }
         for (turn, hidden) in older.older.undone {
             self.older.undone.entry(turn).or_insert(hidden);

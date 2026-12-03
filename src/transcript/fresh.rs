@@ -48,7 +48,7 @@ impl Default for Transcript {
             models: model::ModelWatch::default(),
             turn: None,
             seen: 0,
-            reverted: Vec::new(),
+            reverted: crate::core::Span::default(),
             next_id: 0,
             older: pages::Older::default(),
             voices: super::voice::Voices::default(),

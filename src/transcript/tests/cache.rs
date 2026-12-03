@@ -37,7 +37,11 @@ fn the_call_after_a_compaction_or_an_undo_is_excused_once() {
     assert_eq!(t.cache.breaks, 1, "压完那一次不算，再断的算");
     apply(
         &mut t,
-        vec![Push::Reverted(vec![10]), sent(15, true), sent(18, false)],
+        vec![
+            Push::Reverted(vec![10].into()),
+            sent(15, true),
+            sent(18, false),
+        ],
     );
     assert_eq!(t.cache.breaks, 1, "撤回以后那一次不算");
 }

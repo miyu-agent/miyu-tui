@@ -121,10 +121,10 @@ pub enum Push {
     Withdrawn(Vec<u64>),
     /// 别处、这里用了一条斜杠命令（`command.ran`，核心 O-6）：不画；`/stop` 留着的排队话照它放进正文。
     CommandRan,
-    /// 这几轮被撤掉了（`turn.reverted`）。
-    Reverted(Vec<u64>),
-    /// 这几轮恢复了（`turn.unreverted`）。
-    Unreverted(Vec<u64>),
+    /// 这一截被撤掉了（`turn.reverted`）。
+    Reverted(super::Span),
+    /// 这一截恢复了（`turn.unreverted`）。
+    Unreverted(super::Span),
     /// 补发来的撤销：画那一行撤销说明（看着撤的照回应画，`core/replay.rs`）。
     UndoLine,
     /// 补发来的恢复、重做：去掉最近那一行撤销说明。
@@ -398,8 +398,8 @@ pub fn read(event: &Value, mine: &dyn Fn(&str) -> bool) -> Vec<Push> {
             reason: text(&body["reason"]),
             status: body["status"].as_str().map(str::to_string),
         }),
-        "turn.reverted" => out.push(Push::Reverted(turns(&body["turns"]))),
-        "turn.unreverted" => out.push(Push::Unreverted(turns(&body["turns"]))),
+        "turn.reverted" => out.push(Push::Reverted(super::Span::read(body))),
+        "turn.unreverted" => out.push(Push::Unreverted(super::Span::read(body))),
         "context.compacted" => out.push(Push::Compacted {
             clear: body["trigger"] == "clear",
         }),

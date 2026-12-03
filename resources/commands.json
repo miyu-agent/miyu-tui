@@ -7,27 +7,27 @@
         "rewind"
       ],
       "summary": {
-        "zh": "撤回上一轮并还原改过的文件",
-        "en": "Undo the last turn and revert the files it changed",
-        "ja": "直前のやり取りを取り消し、変更されたファイルを元に戻す"
+        "zh": "撤回你最近发出的一句话",
+        "en": "Undo the last message you sent",
+        "ja": "最後に送った一言を取り消す"
       },
       "run": "revert"
     },
     {
       "name": "restore",
       "summary": {
-        "zh": "恢复刚才撤回的那一轮",
-        "en": "Bring back the turn you just undid",
-        "ja": "直前に取り消したやり取りを復元する"
+        "zh": "恢复刚才撤回的内容",
+        "en": "Bring back what you just undid",
+        "ja": "直前に取り消した内容を元に戻す"
       },
       "run": "unrevert"
     },
     {
       "name": "redo",
       "summary": {
-        "zh": "这一轮原样重来一遍",
-        "en": "Run this turn again as it was",
-        "ja": "このやり取りをそのままやり直す"
+        "zh": "撤回你最近发出的一句话，用原来的话重新来一次",
+        "en": "Undo the last message you sent and run it again",
+        "ja": "最後に送った一言を取り消して、もう一度送り直す"
       },
       "run": "redo"
     },

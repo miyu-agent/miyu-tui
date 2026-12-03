@@ -244,7 +244,10 @@ fn turns_carry_their_numbers() {
     assert_eq!(read_mine(&started), vec![Push::TurnStarted(42, Some(41))]);
     let reverted =
         json!({"kind": "turn.reverted", "by": {"kind": "person"}, "body": {"turns": [42, 56]}});
-    assert_eq!(read_mine(&reverted), vec![Push::Reverted(vec![42, 56])]);
+    assert_eq!(
+        read_mine(&reverted),
+        vec![Push::Reverted(vec![42, 56].into())]
+    );
 }
 
 #[test]

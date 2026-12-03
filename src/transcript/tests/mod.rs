@@ -32,6 +32,7 @@ mod shell;
 mod shown;
 mod switched;
 mod tally;
+mod undo_point;
 mod waited;
 mod waiting;
 
@@ -205,11 +206,11 @@ fn a_reverted_turn_hides_and_comes_back() {
                 text: "嗨".into(),
             },
             Push::TurnEnded(crate::core::EndReason::Completed),
-            Push::Reverted(vec![7]),
+            Push::Reverted(vec![7].into()),
         ],
     );
     assert!(t.entries.iter().all(|e| e.hidden), "{:?}", t.entries);
-    apply(&mut t, vec![Push::Unreverted(vec![7])]);
+    apply(&mut t, vec![Push::Unreverted(vec![7].into())]);
     assert!(t.entries.iter().all(|e| !e.hidden));
 }
 
@@ -224,12 +225,12 @@ fn undo_is_one_line_with_the_full_prompt_and_restore_removes_it() {
             Push::UserMessage(1),
             Push::TurnStarted(7, Some(1)),
             Push::TurnEnded(crate::core::EndReason::Completed),
-            Push::Reverted(vec![7]),
+            Push::Reverted(vec![7].into()),
         ],
     );
     let report = crate::core::Report {
         turns: 1,
-        said: Some("第一行".into()),
+        said: Some("第一行\n第二行".into()),
         ..Default::default()
     };
     t.update(
@@ -242,7 +243,7 @@ fn undo_is_one_line_with_the_full_prompt_and_restore_removes_it() {
     let undo = t.entries.last().unwrap();
     assert_eq!(undo.kind, Kind::Undo);
     assert_eq!(undo.text, "第一行\n第二行", "全文照你说的那句");
-    apply(&mut t, vec![Push::Unreverted(vec![7])]);
+    apply(&mut t, vec![Push::Unreverted(vec![7].into())]);
     t.update(
         Update::Undone {
             restore: true,

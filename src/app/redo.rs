@@ -10,7 +10,7 @@ use crate::input::Draft;
 use crate::transcript::Chip;
 
 impl App {
-    /// `/redo`：这一轮原样重来一遍。
+    /// `/redo`：你最近说的那一句原样重来一遍。
     pub(super) fn redo(&mut self) {
         let Some((text, chips)) = self.redoable() else {
             return;
@@ -60,10 +60,10 @@ impl App {
         });
     }
 
-    /// 重做发出去的那一下：重来的那一轮先藏掉，重发的那句画在它的位置，不先在底下闪一下；视口跟到最新，不守撤掉
-    /// 之前的底边（长回答撤掉以后视口会停在空处，那句在屏幕外）。交回藏掉的是第几轮。
-    fn send_redo(&mut self, text: String, chips: Vec<Chip>) -> Option<u64> {
-        let turn = self.talk.transcript.hide_last_turn();
+    /// 重做发出去的那一下：要重来的那一截先藏掉，重发的那句画在它的位置，不先在底下闪一下；视口跟到最新，不守撤掉
+    /// 之前的底边（长回答撤掉以后视口会停在空处，那句在屏幕外）。交回藏掉的那一截。
+    fn send_redo(&mut self, text: String, chips: Vec<Chip>) -> Option<crate::core::Span> {
+        let turn = self.talk.transcript.hide_last_said();
         self.talk.transcript.user(text, chips);
         self.awaiting_turn();
         self.screen.view.settle();
@@ -78,8 +78,8 @@ impl App {
         let Some(unsent) = self.talk.unsent.take() else {
             return;
         };
-        if let Some(turn) = unsent.turn {
-            self.talk.transcript.show_turn(turn);
+        if let Some(span) = unsent.turn {
+            self.talk.transcript.show_span(&span);
         }
         let Some(draft) = unsent.draft.filter(|_| self.typing.input.editor.is_empty()) else {
             return;

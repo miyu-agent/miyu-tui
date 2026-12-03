@@ -113,13 +113,16 @@ fn undo_in_a_newer_page_hides_turns_that_arrive_later() {
     apply(&mut t, turn(3, "第 3 句", "三"));
     apply(
         &mut t,
-        vec![Push::Reverted(vec![1, 2]), Push::Unreverted(vec![2])],
+        vec![
+            Push::Reverted(vec![1, 2].into()),
+            Push::Unreverted(vec![2].into()),
+        ],
     );
     let mut older = t.history();
     apply(&mut older, turn(1, "第 1 句", "一"));
     apply(&mut older, turn(2, "第 2 句", "二"));
     // 更早的页里自己撤过第 2 轮：新的页恢复了，照新的。
-    apply(&mut older, vec![Push::Reverted(vec![2])]);
+    apply(&mut older, vec![Push::Reverted(vec![2].into())]);
     t.prepend(older, false, &texts);
     assert_eq!(words(&t), ["第 2 句", "二", "第 3 句", "三"]);
 }

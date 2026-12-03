@@ -45,7 +45,7 @@ fn a_round_without_a_number_says_only_goal() {
 fn undoing_the_round_takes_its_line_along() {
     // 技术定（2026-10-12）：那一行是那一轮的开头，撤掉那一轮一起藏起；别处来的话不跟着撤（「别处来的话」第 4 条）。
     let mut t = opened(Some(2));
-    apply(&mut t, vec![Push::Reverted(vec![31])]);
+    apply(&mut t, vec![Push::Reverted(vec![31].into())]);
     let line = t.entries.iter().find(|e| e.kind == Kind::Goal).unwrap();
     assert!(line.hidden);
 }
