@@ -306,6 +306,7 @@ fn run(
         while let Some(message) = next {
             typed |= matches!(&message, Incoming::Terminal(e) if pacing::urgent(e));
             urgent |= typed;
+            note_resize(terminal, &message);
             dispatch(&mut app, message);
             urgent |= arrived(&app) || std::mem::take(&mut app.screen.draw_now);
             next = incoming.try_recv().ok();
@@ -324,6 +325,7 @@ fn run(
                 Ok(message) => {
                     let key = matches!(&message, Incoming::Terminal(e) if pacing::urgent(e));
                     typed |= key;
+                    note_resize(terminal, &message);
                     dispatch(&mut app, message);
                     if key || arrived(&app) || std::mem::take(&mut app.screen.draw_now) {
                         until = pacing::deadline(drawn_at, beat, Instant::now(), burst, true)
@@ -363,6 +365,16 @@ fn run(
     }
     app.finish();
     Ok(())
+}
+
+/// 终端报了换大小：画面下一帧重新量（`Screen::resized`；别的时候照上一帧的大小画，不再每帧量）。
+fn note_resize(screen: &mut Screen, message: &Incoming) {
+    if matches!(
+        message,
+        Incoming::Terminal(ratatui::crossterm::event::Event::Resize(..))
+    ) {
+        screen.resized();
+    }
 }
 
 /// Ctrl+Z：还原终端、挂起自己；`fg` 回来以后重新进全屏，下一帧整屏重画（蓝图 `tui.md`「按键」）。

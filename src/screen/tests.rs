@@ -160,6 +160,31 @@ fn after_a_resize_or_a_clear_the_frame_writes_what_is_not_blank() {
     rig.matches(&buf);
 }
 
+/// 终端的大小只在报了换大小、清过屏以后量（W-1317：原来每帧都量，每次开关一回 `/dev/tty`）。
+#[test]
+fn the_size_is_measured_again_only_after_a_resize_or_a_clear() {
+    let mut rig = Rig::new(W, H);
+    let lines = [(0, "top")];
+    rig.lines(&lines, None);
+    rig.screen.backend_mut().size = ratatui::layout::Size::new(W + 4, H);
+    let (_, bytes) = rig.lines(&lines, None);
+    assert!(
+        !has(&bytes, b"\x1b[2J"),
+        "没报换大小：照上一帧的大小画，不量也不清屏"
+    );
+    rig.screen.resized();
+    let (_, bytes) = rig.lines(&lines, None);
+    assert!(has(&bytes, b"\x1b[2J"), "报了换大小：量到新的，清屏重画");
+    rig.screen.backend_mut().size = ratatui::layout::Size::new(W, H);
+    rig.screen.clear().unwrap();
+    rig.model.process(&rig.screen.backend_mut().take());
+    let (_, bytes) = rig.lines(&lines, None);
+    assert!(
+        has(&bytes, b"\x1b[2J"),
+        "清过屏（挂起、编辑器回来）也重新量"
+    );
+}
+
 #[test]
 fn the_cursor_shows_where_asked_and_hides_otherwise() {
     let mut rig = Rig::new(W, H);

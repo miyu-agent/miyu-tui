@@ -62,6 +62,9 @@ pub struct Screen<B> {
     glyphs: Vec<(u16, u16)>,
     /// 上一帧照多大画的；还没画过是 `None`。
     size: Option<Size>,
+    /// 上一帧量的大小还作数：终端报了换大小（[`Screen::resized`]）、清过屏（挂起、开编辑器回来）以后下一帧再量。原来每帧都
+    /// 量一次（crossterm 每次开、关一回 `/dev/tty`，转圈时约占一帧的 5%，W-1317）。
+    measured: bool,
     /// 下一帧整行重写的几行（照行号排好、不重复）：终端自己把这几行画坏了（macOS「终端」的输入法预编辑，
     /// [`Screen::rewrite_rows`]），比出来没变的格子也写。
     rewrite: Vec<u16>,
@@ -77,6 +80,7 @@ impl<B: Backend> Screen<B> {
             heavy: Vec::new(),
             glyphs: Vec::new(),
             size: None,
+            measured: false,
             rewrite: Vec::new(),
         }
     }
@@ -88,6 +92,11 @@ impl<B: Backend> Screen<B> {
         self.rewrite.extend(rows);
         self.rewrite.sort_unstable();
         self.rewrite.dedup();
+    }
+
+    /// 终端报了换大小：下一帧重新量。
+    pub const fn resized(&mut self) {
+        self.measured = false;
     }
 
     /// 真的后端（直接写字节的地方要它）。
@@ -107,6 +116,7 @@ impl<B: Backend> Screen<B> {
     /// 写终端失败。
     pub fn clear(&mut self) -> Result<(), B::Error> {
         self.forget();
+        self.measured = false;
         self.backend.clear_region(ClearType::All)
     }
 
@@ -144,7 +154,11 @@ impl<B: Backend> Screen<B> {
         &mut self,
         render: impl FnOnce(&mut Frame) -> Option<Position>,
     ) -> Result<(), B::Error> {
-        let size = self.backend.size()?;
+        let size = match self.size.filter(|_| self.measured) {
+            Some(size) => size,
+            None => self.backend.size()?,
+        };
+        self.measured = true;
         if let Some(before) = self.size.filter(|before| *before != size) {
             // 换了大小：同 ratatui 全屏视口自动换大小（`Terminal::resize`），变窄的先清一次屏（防折行），再清一次。
             if size.width < before.width {
