@@ -21,6 +21,7 @@
   "side_jumps": "メッセージへ移動",
   "slot_unknown": "スロットに不明な部品があります：{names}",
   "queued_withdraw": "クリックで取り消し",
+  "continued": "● 自動で続けたターン",
   "side_id": "#{id}",
   "side_cwd": "ワークスペース",
   "side_recent": "最近のセッション",

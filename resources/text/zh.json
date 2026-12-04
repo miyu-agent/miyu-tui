@@ -21,6 +21,7 @@
   "side_jumps": "跳转消息",
   "slot_unknown": "挂载位里有不认识的部件：{names}",
   "queued_withdraw": "点击撤回",
+  "continued": "● 自动继续的一轮",
   "side_id": "#{id}",
   "side_cwd": "工作区",
   "side_recent": "最近会话",

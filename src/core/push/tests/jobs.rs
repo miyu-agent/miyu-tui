@@ -340,30 +340,27 @@ fn venue_speakers_and_pokes_are_read() {
     );
 }
 
-/// 模块发的话照别处来的画。长期目标撤了（核心 GOAL-RM），旧日志里它发的续轮消息、人敲 `/goal` 开的第一轮也是这样。
+/// 模块发的话照别处来的画；旧日志里长期目标自己开一轮的那一句（模块 `goal`、没有人敲的那一行）收成一行，英文续轮提示
+/// 不露（核心 GOAL-RM，2026-12-04 core1）；人敲 `/goal <目标>` 当场开的第一轮照人敲的那一行画成你的话（核心 FX-15）。
 #[test]
-fn a_module_says_from_elsewhere() {
-    let command = json!({"name": "goal", "text": "/goal 把测试修绿"});
-    for (id, body) in [
-        (
-            "memory",
-            json!({"blocks": [{"type": "text", "text": "想起来了"}]}),
-        ),
-        (
-            "goal",
-            json!({"blocks": [{"type": "text", "text": "<goal_round>接着做</goal_round>"}]}),
-        ),
-        (
-            "goal",
-            json!({"blocks": [{"type": "text", "text": "把测试修绿"}], "command": command}),
-        ),
-    ] {
-        let event = json!({"seq": 31, "kind": "message.user", "by": {"kind": "module", "id": id},
-            "cause": "goal-3-019a7c2e-5b1f-7d3a-9c41-2e6f8a1b3c4d", "body": body});
-        assert!(
-            matches!(read_mine(&event)[..], [Push::Foreign(_)]),
-            "{id}: {:?}",
-            read_mine(&event)
-        );
-    }
+fn a_module_says_from_elsewhere_and_an_old_goal_round_is_one_line() {
+    let event = |id: &str, body: serde_json::Value| {
+        json!({"seq": 31, "kind": "message.user", "by": {"kind": "module", "id": id},
+            "cause": "goal-3-019a7c2e-5b1f-7d3a-9c41-2e6f8a1b3c4d", "body": body})
+    };
+    let words = |t: &str| json!({"blocks": [{"type": "text", "text": t}]});
+    let memory = read_mine(&event("memory", words("想起来了")));
+    assert!(matches!(memory[..], [Push::Foreign(_)]), "{memory:?}");
+    let round = read_mine(&event("goal", words("<goal_round>接着做</goal_round>")));
+    assert_eq!(round, [Push::Continued { seq: 31 }]);
+    let typed = json!({"blocks": [{"type": "text", "text": "把测试修绿"}],
+        "command": {"name": "goal", "text": "/goal 把测试修绿"}});
+    assert_eq!(
+        plain(read_mine(&event("goal", typed))),
+        [Push::Said {
+            seq: 31,
+            text: "/goal 把测试修绿".into(),
+            attached: Vec::new(),
+        }]
+    );
 }

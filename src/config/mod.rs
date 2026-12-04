@@ -75,6 +75,8 @@ pub struct Texts {
     pub slot_unknown: String,
     /// 指针停在排队的话上时后面写的（「运行状态行和排队的消息」）。
     pub queued_withdraw: String,
+    /// 旧日志里长期目标自己开一轮的那一行，连记号（蓝图「长期目标」）。
+    pub continued: String,
     /// 侧边栏的短编号，`{id}` 是完整编号的前 8 位。
     pub side_id: String,
     /// 侧边栏「工作目录」那一段的标题。

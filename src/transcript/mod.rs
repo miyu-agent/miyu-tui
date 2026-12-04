@@ -397,6 +397,7 @@ impl Transcript {
             Push::HostedOutcome(index, outcome) => self.hosted_outcome(index, outcome),
             Push::Settled(interrupted) => self.settle_hosted(interrupted),
             // 别处来的话、后台任务：界面照会话、任务表先办了（`app/sessions.rs`），正文不直接收。
+            Push::Continued { seq } => self.continued(seq, texts.continued.clone()),
             Push::Wake { seq, text, looping } => {
                 let (from, text) = texts.loops.woke(looping, text);
                 self.wake(seq, from, text);
