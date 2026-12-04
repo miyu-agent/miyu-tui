@@ -128,12 +128,24 @@ impl View<'_> {
             }
             // 展示的那几行记上是哪一条（排的时候不一定带）：图、路径照它找（`lines_held`）。
             let shown = entry.shown.is_some();
-            rows.extend(entry_rows(i, entry, &ctx).into_iter().map(|mut row| {
-                if shown && row.target.is_none() {
-                    row.target = Some(Target::Entry(i));
-                }
-                row
-            }));
+            let timeline = entry.segment.is_some();
+            rows.extend(
+                entry_rows(i, entry, &ctx)
+                    .into_iter()
+                    .filter_map(|row| {
+                        if timeline {
+                            railed(row, &ctx)
+                        } else {
+                            Some(row)
+                        }
+                    })
+                    .map(|mut row| {
+                        if shown && row.target.is_none() {
+                            row.target = Some(Target::Entry(i));
+                        }
+                        row
+                    }),
+            );
         }
         let held = held.unwrap_or(rows.len());
         if spinning && transcript.waiting() {
@@ -296,6 +308,31 @@ impl View<'_> {
 }
 
 /// 卡片那一行指着的展示的文件路径：找不到那一条的（行没带指向）照这一轮最后一张卡片。
+/// 时间线里点开的一步（设置里思考照展开、点开的工具）：终端界面整块铺底色，shell 里不铺（2026-12-04 主人：「在 tui 里有背景所以没事，
+/// 但是在终端集成里有些违和」，展开的思考左边没有线、上下空着）。点开的那一步，图标在引子里（缩进、两格槽之后那一格），内容行的
+/// 引子是空白：空白的引子换成和步与步之间、预览一样的暗色竖线，标题行（引子是图标）不动；只为铺底色垫的上下空行不要（不然和步与步
+/// 之间那一行竖线叠成两行）。交回 `None` 是不要这一行。
+fn railed(mut row: Row, ctx: &Ctx) -> Option<Row> {
+    use ratatui::text::Span;
+    if !row.shade {
+        return Some(row);
+    }
+    if row.line.spans.iter().all(|s| s.content.trim().is_empty()) {
+        return None;
+    }
+    if let Some(lead) = row.line.spans.get_mut(2)
+        && lead.content.trim().is_empty()
+        && lead.content.len() >= 2
+    {
+        let rest = lead.content[2..].to_string();
+        *lead = Span::styled(
+            format!("{} {rest}", ctx.config.timeline.line),
+            crate::theme::dim(),
+        );
+    }
+    Some(row)
+}
+
 fn shown_path(transcript: &Transcript, target: Option<crate::ui::rows::Target>) -> Option<String> {
     let at = match target {
         Some(crate::ui::rows::Target::Entry(i)) => transcript.entries.get(i),
