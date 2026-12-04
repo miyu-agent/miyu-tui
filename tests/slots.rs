@@ -152,8 +152,14 @@ fn the_wheel_scrolls_a_sidebar_taller_than_the_window() {
     tui.wait_for("answer-one");
     tui.wait_for("最近会话");
     tui.resize(14, 140);
+    // 等终端界面照 14 行真的重画了：伪终端这边一缩，原来 40 行的那一帧只剩上面 14 行，「最近会话」看不见、「工作区」在，
+    // 可终端界面还没收到新的大小，侧边栏照旧 40 行高、没得滚，这时滚的几格画的时候都限回 0（2026-12-05 排查：
+    // 偶发红是滚轮比重画先到）。底栏只在照新的高排了以后才进得了这 14 行。
+    let redrawn = |lines: &[String]| lines.iter().any(|l| l.contains("开放权限"));
     let end = std::time::Instant::now() + support::WAIT;
-    while side(&tui.lines(), "最近会话").is_some() || side(&tui.lines(), "工作区").is_none()
+    while side(&tui.lines(), "最近会话").is_some()
+        || side(&tui.lines(), "工作区").is_none()
+        || !redrawn(&tui.lines())
     {
         assert!(
             std::time::Instant::now() < end,
