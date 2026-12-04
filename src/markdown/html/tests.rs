@@ -11,6 +11,7 @@ fn draw(text: &str, width: u16, flipped: &[usize]) -> Vec<MdLine> {
         math: &config.math,
         labels: &config.text.markdown,
         tab: config.layout.output.tab,
+        addresses: false,
     };
     render(text, width, &kit, flipped)
 }
@@ -244,6 +245,7 @@ fn html_ruler() {
         math: &config.math,
         labels: &config.text.markdown,
         tab: config.layout.output.tab,
+        addresses: false,
     };
     let time = |text: &str| {
         let start = std::time::Instant::now();

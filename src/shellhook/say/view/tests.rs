@@ -185,3 +185,26 @@ fn settled_lines_never_end_with_the_spinner() {
     let (live, _) = view.lines_held(&transcript, Scope::All, false);
     assert_eq!(text(live).len(), 2, "活动区末尾转着");
 }
+
+/// 2026-12-04 主人：shell 里印进终端的字点不了，`[标题](地址)` 只写标题以后地址也看不到了（W-1318 定的是 shellhook 保留地址）。
+/// shell 里照原文接 ` <地址>`，只有地址的写一次；终端界面照旧只写标题（`markdown/tests.rs`）。
+#[test]
+fn links_printed_in_the_shell_keep_their_address() {
+    let mut transcript = Transcript::default();
+    said(
+        &mut transcript,
+        Kind::Reply,
+        Some(5),
+        "见 [Miyu 仓库](https://example.com/miyu)，或者 <https://example.com/doc>。",
+    );
+    let text = plain(Scope::Turns(vec![5]), &transcript);
+    assert!(
+        text.contains("见 Miyu 仓库 <https://example.com/miyu>，"),
+        "{text}"
+    );
+    assert_eq!(
+        text.matches("https://example.com/doc").count(),
+        1,
+        "只有地址的写一次：{text}"
+    );
+}

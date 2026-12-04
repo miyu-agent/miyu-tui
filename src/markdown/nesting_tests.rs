@@ -122,6 +122,7 @@ fn nesting_ruler() {
         math: &config.math,
         labels: &config.text.markdown,
         tab: config.layout.output.tab,
+        addresses: false,
     };
     for (kind, n) in cases {
         let text = match kind.as_str() {

@@ -103,6 +103,7 @@ pub(super) fn markdown_pieces(text: &str, width: u16, ctx: &Ctx) -> Vec<Piece> {
         math: &ctx.config.math,
         labels: &ctx.config.text.markdown,
         tab: ctx.config.layout.output.tab,
+        addresses: ctx.shell,
     };
     markdown::render(text.trim(), width, &kit, &[])
         .into_iter()

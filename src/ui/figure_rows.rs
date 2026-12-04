@@ -171,6 +171,7 @@ mod tests {
             math: &config.math,
             labels: &config.text.markdown,
             tab: config.layout.output.tab,
+            addresses: false,
         };
         markdown::render(text, 60, &kit, &[])
             .into_iter()
@@ -206,6 +207,7 @@ mod tests {
             sessions: &[],
             board: None,
             speaker: crate::ui::voice_rows::Speaker::default(),
+            shell: false,
         };
         let math = figure(&config, "$$\\frac{a+1}{b}$$");
         // 终端显示不了图：写成 Unicode，分式上下摞。
@@ -284,6 +286,7 @@ mod tests {
             sessions: &[],
             board: None,
             speaker: crate::ui::voice_rows::Speaker::default(),
+            shell: false,
         };
         let graph = figure(&config, "```mermaid\ngraph TD\nA-->B\n```");
         // 没回来：一行占位，单子上有这份源码，只问一次。
@@ -373,6 +376,7 @@ mod tests {
             sessions: &[],
             board: None,
             speaker: crate::ui::voice_rows::Speaker::default(),
+            shell: false,
         };
         let dir = std::env::temp_dir().join(format!("miyu-room-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();
@@ -438,6 +442,7 @@ mod tests {
             sessions: &[],
             board: None,
             speaker: crate::ui::voice_rows::Speaker::default(),
+            shell: false,
         };
         let dir = std::env::temp_dir().join(format!("miyu-spill-{}", std::process::id()));
         std::fs::create_dir_all(&dir).unwrap();

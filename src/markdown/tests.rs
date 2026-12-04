@@ -11,6 +11,7 @@ pub(super) fn draw(text: &str, width: u16) -> Vec<MdLine> {
         math: &config.math,
         labels: &config.text.markdown,
         tab: config.layout.output.tab,
+        addresses: false,
     };
     render(text, width, &kit, &[])
 }
