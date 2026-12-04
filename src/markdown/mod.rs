@@ -5,6 +5,7 @@
 
 mod blocks;
 mod cards;
+mod cjk;
 pub use cards::lone_url;
 mod code;
 mod dollars;
@@ -89,7 +90,13 @@ pub fn render(text: &str, width: u16, kit: &Kit, flipped: &[usize]) -> Vec<MdLin
         fresh_item: false,
         centered: Vec::new(),
     };
-    for (event, range) in Parser::new_ext(text, options).into_offset_iter() {
+    let shadow = cjk::shadow(text);
+    let parsed = shadow.as_ref().map_or(text, |s| s.text.as_str());
+    for (event, range) in Parser::new_ext(parsed, options).into_offset_iter() {
+        let event = match &shadow {
+            Some(s) => s.restore(event),
+            None => event,
+        };
         if r.skips(&event, range.start) || r.svg(text, &event, range.start) {
             continue;
         }
