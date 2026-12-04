@@ -79,20 +79,21 @@ impl Settings {
                 store.infos.insert((source, id), read::info(&got));
             }
             (Ask::Info(..), Err(_)) => {}
-            (Ask::Preview, result) => self.store_previewed(result),
+            (Ask::Preview, result) => self.store_previewed(result, texts),
             (Ask::Install(id), Ok(_)) => self.store_installed(id, texts),
             (Ask::Done, Ok(got)) => self.store_done(&got, texts),
             (Ask::Toggle(id, on), result) => self.store_toggled(&id, on, result, texts),
             (Ask::Install(_) | Ask::Done, Err(refusal)) => {
                 self.more.store.flow = None;
-                self.say(refusal.message, Tone::Bad);
+                let words = self.more.store.refused(&refusal, &texts.more.store);
+                self.say(words, Tone::Bad);
                 self.store_reload();
             }
         }
     }
 
     /// 看一眼回来一个：攒齐了问人；拒了的整件不做，写拒绝的原话。
-    fn store_previewed(&mut self, result: Result<Value, Refusal>) {
+    fn store_previewed(&mut self, result: Result<Value, Refusal>, texts: &Texts) {
         let Some(Flow::Previewing {
             doing,
             left,
@@ -103,7 +104,10 @@ impl Settings {
         };
         let got = match result {
             Ok(got) => got,
-            Err(refusal) => return self.say(refusal.message, Tone::Bad),
+            Err(refusal) => {
+                let words = self.more.store.refused(&refusal, &texts.more.store);
+                return self.say(words, Tone::Bad);
+            }
         };
         previews.push(got);
         self.more.store.flow = Some(if left > 1 {

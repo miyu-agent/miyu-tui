@@ -95,7 +95,18 @@ fn remote(store: &Store, p: &Remote, info: Option<&Info>, texts: &StoreTexts) ->
         ),
         (k("license"), info.license.unwrap_or_default(), plain),
         (k("source"), source.unwrap_or_default(), plain),
-        (k("depends"), names(store, &p.depends, texts), plain),
+        deps(
+            store,
+            k("depends"),
+            &p.depends,
+            p.installed.is_some(),
+            texts,
+        ),
+        (
+            k("required_by"),
+            names(store, &store.required_by(&p.id), texts),
+            plain,
+        ),
         (k("provides"), provides(&p.provides, texts), plain),
         (k("needs"), info.needs.join(&v("sep")), theme::warn()),
         (
@@ -165,7 +176,7 @@ fn local(
             info.size.map(size).unwrap_or_default(),
             plain,
         ),
-        (k("depends"), names(store, &info.depends, texts), plain),
+        deps(store, k("depends"), &info.depends, true, texts),
         (
             k("required_by"),
             names(store, &info.required_by, texts),
@@ -190,6 +201,37 @@ fn hosted_rows(hosted: &[(String, Vec<String>)], line: &str, sep: &str) -> Vec<P
             (String::new(), text, Style::new())
         })
         .collect()
+}
+
+/// 「依赖」那一行：每一项照名字写（带下限的接「>=版本」），后面括号里接本机的情况（`depends.rs`；2026-12-04 主人选的，同网页）；
+/// `mine` 是这个软件自己装着。装着却缺的（没装、版本不够）整行警示色。
+fn deps(store: &Store, key: String, raws: &[String], mine: bool, texts: &StoreTexts) -> Pair {
+    use crate::settings::pages::store::depends::{State, split};
+    let v = |key: &str| StoreTexts::say(&texts.values, key);
+    let mut wrong = false;
+    let all: Vec<String> = raws
+        .iter()
+        .map(|raw| {
+            let state = store.depend_state(raw, mine);
+            wrong |= state.wrong();
+            let said = match &state {
+                State::Ok => v("dep_ok"),
+                State::Install => v("dep_install"),
+                State::Missing => v("dep_missing"),
+                State::Upgrade { have, to } => {
+                    v("dep_upgrade").replace("{have}", have).replace("{to}", to)
+                }
+                State::Old { have } => v("dep_old")
+                    .replace("{have}", have)
+                    .replace("{min}", split(raw).min.unwrap_or_default()),
+            };
+            v("dep_with")
+                .replace("{name}", &store.shown_name(raw))
+                .replace("{state}", &said)
+        })
+        .collect();
+    let style = if wrong { theme::warn() } else { Style::new() };
+    (key, all.join(&v("sep")), style)
 }
 
 /// 几个编号照名字写（装着的、软件源里的找得到名字的），用顿号接。
@@ -321,18 +363,5 @@ fn running(
 
 /// 编号照名字写：软件源里的、装着的找得到的。
 pub(super) fn name_of(store: &Store, id: &str) -> String {
-    // 依赖、推荐可以带版本下限（核心 PK-2，`onebot>=1.2.0`）：照第一个 `>=` 前面那半截找名字，下限照原样接在后面。
-    let (base, floor) = match id.split_once(">=") {
-        Some((base, floor)) => (base, Some(floor)),
-        None => (id, None),
-    };
-    let name = store
-        .remote(base)
-        .map(|p| p.name.clone())
-        .or_else(|| store.local(base).map(|p| p.name.clone()))
-        .unwrap_or_else(|| base.to_string());
-    match floor {
-        Some(floor) => format!("{name} >={floor}"),
-        None => name,
-    }
+    store.shown_name(id)
 }
