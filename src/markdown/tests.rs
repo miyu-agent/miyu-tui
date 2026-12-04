@@ -4,6 +4,8 @@ use super::{Kit, MdLine, render};
 use crate::config::Config;
 use crate::theme;
 
+mod underline;
+
 pub(super) fn draw(text: &str, width: u16) -> Vec<MdLine> {
     let config = Config::builtin().unwrap();
     let kit = Kit {

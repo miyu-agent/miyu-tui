@@ -329,14 +329,15 @@ pub fn md_code() -> Style {
     fg(|p| p.md_code)
 }
 
-/// 链接的标题：暗蓝、加粗（2026-09-29 项目主人：原来高亮的蓝太抢眼）。
+/// 链接的标题：暗蓝、加粗（2026-09-29 项目主人：原来高亮的蓝太抢眼），平时就带下划线（UL-1，2026-12-04 主人照 LiteMiyu
+/// 定：链接只写标题以后，有的配色里链接和加粗同色，分不出哪个能点；下划线是最通用的「能点」）。
 pub fn md_link() -> Style {
-    fg(|p| p.md_link).add_modifier(text(|t| &t.link))
+    fg(|p| p.md_link).add_modifier(text(|t| &t.link) | Modifier::UNDERLINED)
 }
 
-/// 链接的地址：和标题同一个暗蓝，不加粗。
+/// 链接的地址（裸地址、shell 里标题后面 ` <地址>` 的地址）：和标题同一个暗蓝，不加粗，平时就带下划线（UL-1）。
 pub fn md_url() -> Style {
-    fg(|p| p.md_url)
+    fg(|p| p.md_url).add_modifier(Modifier::UNDERLINED)
 }
 
 /// 图片：256 色 183 号（照旧版 `IMAGE_STYLE`）。
