@@ -13,6 +13,7 @@ use ratatui::text::Line;
 
 use super::look::Look;
 use super::paint::Painter;
+use super::printed::Printed;
 use super::turn::{Incoming, Turn};
 use super::view::{Media, Scope, View};
 use crate::config::Config;
@@ -169,7 +170,11 @@ impl Session {
                 self.core.send(Command::FetchBlob(blob));
             }
             if let Some(dream) = &turn.dream {
-                lines.extend(view.dream_lines(&turn.transcript, dream));
+                lines.extend(
+                    view.dream_lines(&turn.transcript, dream)
+                        .into_iter()
+                        .map(Printed::from),
+                );
             }
             // 开着的抽屉画在最下面，最多占一半高（图纸「确认和提问」）；开着满 `DRAWER_SETTLE` 才画。
             let current = turn.asking.current();
@@ -190,7 +195,7 @@ impl Session {
             // 排着的插话、提前敲的那一行接在最下面（`typing.rs`）；抽屉开着时按键归抽屉，不画敲的那一行。
             let (typing, typed_col) =
                 super::typing::lines(turn, &self.config, width, !settled_open);
-            lines.extend(typing);
+            lines.extend(typing.into_iter().map(Printed::from));
             // 活动区最多占终端高减一行（「怎么印」第 2 条）。
             let room = usize::from(height.saturating_sub(1 + drawer)).max(1);
             // 抽屉里写字的那一格（抽屉里第几行、第几列）：光标停在那里，输入法的候选框跟着它。
@@ -211,7 +216,7 @@ impl Session {
                 let more = over.min(held.saturating_sub(committed));
                 if more > 0 {
                     let going = &lines[committed..committed + more];
-                    scrolled = self.painter.lines(width, going)?;
+                    scrolled = self.painter.printed(width, going)?;
                     self.media.pictures.borrow().settle(going, &mut scrolled);
                     committed += more;
                 }
@@ -226,11 +231,11 @@ impl Session {
             // 还是长过的：最上面那一行留空，和提示符那一行隔开，同没长过时开头空的那一行（2026-10-26 项目主人看截图：
             // 「这里如果能留一个空行就更好了」，原来那一行跟着截掉了，正文贴着提示符）。印进历史以后提示符已经滚上去了，不留。
             let fresh = if tail > 0 && room > 1 && committed == 0 {
-                let mut shown = vec![Line::default()];
+                let mut shown = vec![Printed::default()];
                 shown.extend_from_slice(&rest[tail + 1..]);
-                self.painter.lines(width, &shown)?
+                self.painter.printed(width, &shown)?
             } else {
-                self.painter.lines(width, &rest[tail..])?
+                self.painter.printed(width, &rest[tail..])?
             };
             // 写字时上面的正文停住（计时、转圈不再走）：不然每一拍都重画，光标回上面再跳回来（2026-10-22 验收）。
             let mut live = match (caret, &mut frozen) {
@@ -289,7 +294,7 @@ impl Session {
         let view = self.view(turn, width, height, 0);
         let lines = view.lines(&turn.transcript, turn.scope(), turn.todos_changed);
         let rest = &lines[committed.min(lines.len())..];
-        let mut settled = self.painter.lines(width, rest)?;
+        let mut settled = self.painter.printed(width, rest)?;
         self.media.pictures.borrow().settle(rest, &mut settled);
         self.painter.finish()?;
         self.painter.frame(&settled, &[])?;
@@ -397,7 +402,7 @@ impl Session {
         let (width, height) = size();
         let view = self.view(turn, width, height, 0);
         let lines = view.lines(&turn.transcript, Scope::All, false);
-        let settled = self.painter.lines(width, &lines)?;
+        let settled = self.painter.printed(width, &lines)?;
         self.painter.frame(&settled, &[])
     }
 

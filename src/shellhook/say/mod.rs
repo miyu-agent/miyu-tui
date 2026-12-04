@@ -14,6 +14,7 @@ mod pack;
 mod paint;
 mod pick;
 mod picture;
+mod printed;
 pub use pick::run::Act;
 pub mod report;
 mod session;

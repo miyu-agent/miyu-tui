@@ -206,7 +206,7 @@ impl Session {
                 let (_, height) = size();
                 let view = self.view(turn, width, height, 0);
                 let lines = view.lines(&turn.transcript, super::view::Scope::All, false);
-                self.painter.lines(width, &lines)?
+                self.painter.printed(width, &lines)?
             }
             Picked::Done(None) | Picked::Stay => Vec::new(),
         };

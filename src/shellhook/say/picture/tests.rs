@@ -5,6 +5,7 @@ use std::path::PathBuf;
 use ratatui::text::Line;
 
 use super::Pictures;
+use crate::shellhook::say::printed::Printed;
 
 /// 测试用的临时目录，测试完（连断言失败）删掉：`/tmp` 是内存盘，原来每跑一遍留一个（2026-11-13 审计）。
 struct Gone(PathBuf);
@@ -64,12 +65,15 @@ fn a_picture_reserves_its_rows_shows_its_title_live_and_draws_when_settled() {
     // 64×32 像素，一格 8×16：8 列 2 行。
     let (path, _gone) = png("cat", 64, 32);
     let mut pictures = kitty();
-    let lines = pictures
+    let lines: Vec<Printed> = pictures
         .lines(("cat", &path), (2, 80, 20), "[图片] 猫")
-        .expect("画得了");
+        .expect("画得了")
+        .into_iter()
+        .map(Printed::from)
+        .collect();
     assert_eq!(lines.len(), 2, "记号那一行加垫着的一行");
     let live = pictures.live(&lines);
-    assert_eq!(text(&live[0]), "  [图片] 猫", "活动区写标题");
+    assert_eq!(text(&live[0].line), "  [图片] 猫", "活动区写标题");
     let mut strings = vec![String::from("x"), String::new()];
     pictures.settle(&lines, &mut strings);
     assert!(
@@ -81,7 +85,7 @@ fn a_picture_reserves_its_rows_shows_its_title_live_and_draws_when_settled() {
     assert_eq!(strings[1], "", "垫着的那一行照旧");
     // 不是记号的行不动。
     let mut other = vec![String::from("字")];
-    pictures.settle(&[Line::raw("字")], &mut other);
+    pictures.settle(&[Line::raw("字").into()], &mut other);
     assert_eq!(other, ["字"]);
 }
 
@@ -104,7 +108,12 @@ fn tall_pictures_are_capped_and_big_ones_go_in_chunks() {
     )
     .unwrap();
     std::fs::write(&noisy, bytes).unwrap();
-    let lines = pictures.lines(("noisy", &noisy), (0, 80, 20), "n").unwrap();
+    let lines: Vec<Printed> = pictures
+        .lines(("noisy", &noisy), (0, 80, 20), "n")
+        .unwrap()
+        .into_iter()
+        .map(Printed::from)
+        .collect();
     let mut strings = vec![String::new(); lines.len()];
     pictures.settle(&lines, &mut strings);
     let parts = strings[0].matches("\u{1b}_G").count();
