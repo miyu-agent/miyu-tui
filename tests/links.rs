@@ -53,5 +53,5 @@ fn a_path_loses_its_underline_when_the_pointer_leaves_and_a_link_keeps_it() {
     hover(&mut tui, row, 1);
     assert!(!tui.underlined(row, at), "挪到左边的空白处，下划线去掉");
     assert!(tui.underlined(row, link), "链接挪开了也带着");
-    let _ = std::fs::remove_file(&file);
+    std::fs::remove_file(&file).expect("删得掉");
 }
