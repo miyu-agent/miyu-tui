@@ -21,6 +21,20 @@ pub(super) async fn replay(rpc: &mut Rpc, link: &mut Link, session: &str) -> io:
     rpc.send("subscribe", params).await
 }
 
+/// 停了、订阅被拒过的会话（[`Link::stopped`]，审计 M-5）：说的话成了以后照读到的序号重新订阅，掉了的事件补回来，一直转着的
+/// 那一轮照补来的收尾收起。发不出去是连接断了，照断开重连。
+pub(super) async fn rejoin_stopped(
+    rpc: &mut Rpc,
+    link: &mut Link,
+    awaiting: &mut std::collections::HashMap<String, super::awaiting::Awaiting>,
+) {
+    for session in link.stopped_here() {
+        if let Ok(id) = replay(rpc, link, &session).await {
+            awaiting.insert(id, super::awaiting::Awaiting::Replay(session));
+        }
+    }
+}
+
 /// 读一条推来的事件：读过的序号不再办（重新订阅两段之间会重复）；补发中的照 `Replay` 读。
 pub(super) fn event(link: &mut Link, session: &str, event: &Value) -> Vec<Push> {
     if let Some(seq) = event["seq"].as_u64() {

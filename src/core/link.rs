@@ -40,6 +40,10 @@ pub struct Link {
     pub opened: Option<super::prefix::Opened>,
     /// 下一条斜杠命令是人打的 `/dream`：交出去以前先订阅那个会话的记忆流（[`super::Command::Dream`]）。
     pub dream_next: bool,
+    /// 重新订阅被拒成 `session_stopped` 的会话（写不进盘，核心停了它）：核心在下一句话里重新载入它，说的话成了以后照读到的
+    /// 序号再订阅一次（[`Link::stopped_here`]）。原来不再订阅，之后说的话模型照常回、日志里都有，界面一句都不显示，只有退出
+    /// 重开才看得到（内存审计 M-5）。
+    pub stopped: BTreeSet<String>,
 }
 
 impl Link {
@@ -58,6 +62,24 @@ impl Link {
         self.seen.remove(session);
         self.pages.remove(session);
         self.replays.remove(session);
+        self.stopped.remove(session);
+    }
+
+    /// 订阅（补发、重连重订）被拒：会话停了的记下，等下一句话把它重新载入以后再订（[`Link::stopped`]）。
+    pub(super) fn refused_subscribe(&mut self, session: &str, reason: Option<&str>) {
+        if reason == Some("session_stopped") {
+            self.stopped.insert(session.to_string());
+        }
+    }
+
+    /// 说的话成了：核心已经把停了的会话重新载入。命令对着的会话（主会话、切进的子会话）里停过的交回来、不再记，照读到的
+    /// 序号重新订阅（`switch.rs`）。
+    pub(super) fn stopped_here(&mut self) -> Vec<String> {
+        [self.main.clone(), self.viewing.clone()]
+            .into_iter()
+            .flatten()
+            .filter(|s| self.stopped.remove(s))
+            .collect()
     }
 
     /// 还要 `session` 推来的：主会话、另外订阅着的。
