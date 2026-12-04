@@ -58,6 +58,7 @@ impl Fixture {
             sessions: &self.sessions,
             board: Some(&self.board),
             speaker: crate::ui::voice_rows::Speaker::default(),
+            shell: false,
         }
     }
 }

@@ -34,7 +34,7 @@ impl Renderer<'_> {
                 .push(Piece::linked("]", theme::md_image(), &url));
             self.image(&url);
         }
-        if image {
+        if image || (self.addresses && label.trim() != url) {
             self.pieces.extend(links::address(&url));
         } else if label.trim() == url {
             // 只有地址的（`<地址>`）用地址色，和 `<地址>` 里那一截一个样（蓝图第 9 条）。

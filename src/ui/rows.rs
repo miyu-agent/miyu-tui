@@ -192,6 +192,8 @@ pub struct Ctx<'a> {
     pub board: Option<&'a crate::jobs::Board>,
     /// 这个终端放声音的情况：语音条照它画（`voice_rows.rs`）。
     pub speaker: super::voice_rows::Speaker<'a>,
+    /// 印在 shell 里（终端集成）：印进终端的字归终端管，链接照原文接 ` <地址>`（[`crate::markdown::Kit::addresses`]）。
+    pub shell: bool,
 }
 
 impl Ctx<'_> {
@@ -324,6 +326,7 @@ fn kit<'a>(ctx: &'a Ctx) -> markdown::Kit<'a> {
         math: &ctx.config.math,
         labels: &ctx.config.text.markdown,
         tab: ctx.config.layout.output.tab,
+        addresses: ctx.shell,
     }
 }
 

@@ -20,7 +20,7 @@ mod stack;
 pub mod stream;
 mod table;
 
-use pulldown_cmark::{Alignment, CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
+use pulldown_cmark::{CodeBlockKind, Event, HeadingLevel, Options, Parser, Tag, TagEnd};
 use ratatui::style::{Modifier, Style};
 use ratatui::text::Span;
 
@@ -30,7 +30,7 @@ pub use inline::Folded;
 use inline::{Piece, fold};
 pub use kit::{Kit, Labels};
 pub use math::Math;
-use table::Cell;
+use table::TableState;
 
 use crate::theme;
 
@@ -67,6 +67,7 @@ pub fn render(text: &str, width: u16, kit: &Kit, flipped: &[usize]) -> Vec<MdLin
         languages: kit.languages,
         math: kit.math,
         labels: kit.labels,
+        addresses: kit.addresses,
         flipped,
         details: Vec::new(),
         details_seen: 0,
@@ -111,19 +112,13 @@ enum Container {
     Details,
 }
 
-/// 正在收的表格。
-struct TableState {
-    aligns: Vec<Alignment>,
-    head: Vec<Cell>,
-    rows: Vec<Vec<Cell>>,
-    row: Vec<Cell>,
-}
-
 struct Renderer<'a> {
     width: u16,
     languages: &'a Languages,
     math: &'a Math,
     labels: &'a Labels,
+    /// 链接后面接不接 ` <地址>`（[`Kit::addresses`]）。
+    addresses: bool,
     /// 这一条回答里点过的 `<details>`（第几个）。
     flipped: &'a [usize],
     /// 套着的 `<details>`，外层在前。

@@ -11,6 +11,14 @@ use crate::theme;
 /// 一格：片段。
 pub type Cell = Vec<Piece>;
 
+/// 正在收的表格（`mod.rs` 的 `Renderer` 收着）。
+pub(super) struct TableState {
+    pub aligns: Vec<Alignment>,
+    pub head: Vec<Cell>,
+    pub rows: Vec<Vec<Cell>>,
+    pub row: Vec<Cell>,
+}
+
 /// 画一张表，交回折好的行。`width` 是整张表最多几列宽。
 pub fn render(head: &[Cell], rows: &[Vec<Cell>], aligns: &[Alignment], width: u16) -> Vec<Folded> {
     let columns = head.len().max(rows.iter().map(Vec::len).max().unwrap_or(0));

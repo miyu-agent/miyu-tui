@@ -290,6 +290,7 @@ impl View<'_> {
             sessions: &[],
             board: Some(self.board),
             speaker: self.speaker,
+            shell: true,
         }
     }
 }

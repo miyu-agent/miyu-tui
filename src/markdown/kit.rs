@@ -29,4 +29,7 @@ pub struct Kit<'a> {
     pub labels: &'a Labels,
     /// 制表位几列（`layout.json` 的 `output.tab`）：进排版以前展开（`tabs.rs`）。
     pub tab: usize,
+    /// 链接后面接 ` <地址>`：shell 集成里印进终端的字归终端管，点不了标题，照原文写地址（终端自己认网址；2026-12-04 主人，
+    /// W-1318 定的「shellhook 保留地址」）。终端界面只写标题，悬停看地址。
+    pub addresses: bool,
 }
