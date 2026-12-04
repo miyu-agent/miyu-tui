@@ -25,8 +25,6 @@ mod export;
 pub use export::{ExportBox, Preview, Use};
 mod files_page;
 mod frame;
-mod goal;
-mod goal_box;
 mod jobs;
 mod jump;
 mod widget_page;
@@ -140,7 +138,7 @@ pub(super) enum Grab {
 pub struct Notice {
     /// 显示的字。
     pub text: String,
-    /// 接在后面、放不下时也整个留着的一截（`/goal` 看进度的「 · 进行中 · 第 1 轮」）：截前面的字；没有的是空的。
+    /// 接在后面、放不下时也整个留着的一截（`/rename` 没起成时那一次的错）：截前面的字；没有的是空的。
     pub tail: String,
     /// 什么时候消失。
     pub until: Instant,

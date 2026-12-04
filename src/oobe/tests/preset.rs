@@ -38,7 +38,7 @@ fn at_preset(t0: Instant, texts: &Texts) -> Oobe {
              "tools": [{"name": "glob", "label": "找文件", "on": true}, {"name": "grep", "label": "搜内容", "on": true}]},
             {"id": "memory", "name": "人格记忆", "on": on, "installed": true,
              "tools": [tool("remember", "记一条"), tool("forget", "忘掉")]},
-            {"id": "goal", "name": "长期目标", "on": true, "installed": false, "tools": []}]});
+            {"id": "voice", "name": "语音", "on": true, "installed": false, "tools": []}]});
         oobe.answer(tag, Ok(reply), t0, texts);
     }
     oobe

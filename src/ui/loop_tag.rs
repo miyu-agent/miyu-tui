@@ -1,5 +1,5 @@
 //! 循环（蓝图 `tui.md`「循环」第 2、3 条，2026-10-30 项目主人）：看着的会话挂着循环时，输入框上面那一行右对齐写下一次
-//! 几点（长期目标在右、它在左），侧边栏多一段「循环」写多久一次、下一次、那句话。
+//! 几点，侧边栏多一段「循环」写多久一次、下一次、那句话。
 
 use jiff::Timestamp;
 use jiff::tz::TimeZone;
@@ -71,7 +71,7 @@ pub(crate) fn sidebar(
     lines
 }
 
-/// 输入框上面那一截写什么、打头的记号：看着的会话的（看着子会话时不写，同长期目标）。
+/// 输入框上面那一截写什么、打头的记号：看着的会话的（看着子会话时不写）。
 pub(super) fn shown(app: &crate::app::App) -> Option<(String, String)> {
     let session = app.talk.transcript.session.as_deref();
     let session = session.filter(|_| app.talk.viewing_title().is_none());
@@ -81,14 +81,17 @@ pub(super) fn shown(app: &crate::app::App) -> Option<(String, String)> {
     Some((text, app.config.icons.loop_mark.clone()))
 }
 
-/// 画在框上面那一行，右对齐、暗色；`goal` 是长期目标那一截占的地方，有的话接在它左边、中间空两格。放不下整截的只写记号
-/// （`mark` 是它打头的记号），记号也放不下的不写，不往框外伸（2026-11-02 项目主人：窄窗口里截掉了）。
-pub(super) fn draw(frame: &mut Frame, area: Rect, goal: Rect, (text, mark): &(String, String)) {
-    let right = if goal.width > 0 {
-        goal.x.saturating_sub(2)
-    } else {
-        area.right()
-    };
+/// 框上面那一行（`area`）：看着的会话挂着循环的写上（[`shown`]）。列表、面板开着时盖在它上面（后画）。
+pub(super) fn draw_line(frame: &mut Frame, app: &crate::app::App, area: Rect) {
+    if let Some(shown) = shown(app) {
+        draw(frame, area, &shown);
+    }
+}
+
+/// 画在框上面那一行，右对齐、暗色。放不下整截的只写记号（`mark` 是它打头的记号），记号也放不下的不写，不往框外伸
+/// （2026-11-02 项目主人：窄窗口里截掉了）。
+pub(super) fn draw(frame: &mut Frame, area: Rect, (text, mark): &(String, String)) {
+    let right = area.right();
     let room = usize::from(right.saturating_sub(area.x));
     let Some(text) = fit(text, mark, room) else {
         return;

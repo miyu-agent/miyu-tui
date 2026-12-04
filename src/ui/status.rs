@@ -155,7 +155,7 @@ pub fn toast(
     frame.render_widget(Paragraph::new(lines), inner);
 }
 
-/// 提示框里的一行字排成几行：后面接着整个要留的 `tail` 的（`/goal` 看进度）照 [`fitted`] 截原文；别的放不下就折行写全，不截
+/// 提示框里的一行字排成几行：后面接着整个要留的 `tail` 的（`/rename` 没起成接的错）照 [`fitted`] 截原文；别的放不下就折行写全，不截
 /// （2026-11-17 实测：核心命令的长回执被截成「…」，后半句看不到）。
 fn folded(text: &str, tail: &str, width: u16) -> Vec<String> {
     if !tail.is_empty() || text.width() <= usize::from(width) {
@@ -167,8 +167,8 @@ fn folded(text: &str, tail: &str, width: u16) -> Vec<String> {
         .collect()
 }
 
-/// 提示框里写的：放得进 `width` 列的照原样；放不下的截 `text` 加 `…`，后面的 `tail` 整个留着（`/goal` 看进度的
-/// 「 · 进行中 · 第 1 轮」，「长期目标」第 1 条）；`tail` 自己都放不下的整句截。
+/// 提示框里写的：放得进 `width` 列的照原样；放不下的截 `text` 加 `…`，后面的 `tail` 整个留着（`/rename` 没起成接的
+/// 「 · 那一次的错」）；`tail` 自己都放不下的整句截。
 fn fitted(text: &str, tail: &str, width: u16) -> String {
     let room = usize::from(width);
     let tail_width = tail.width();
@@ -276,13 +276,13 @@ mod tests {
 
     #[test]
     fn a_long_toast_keeps_its_tail_and_clips_the_words_before_it() {
-        // 2026-10-12 项目主人：`/goal` 看进度，原文长了截原文，后面的「 · 进行中 · 第 1 轮」整个留着。
-        let text = "用 write 工具在当前目录写 count.txt，内容是 3";
-        let tail = " · 进行中 · 第 1 轮";
+        // 原文长了截原文，后面接的那一截整个留着（`/rename` 没起成接的错）。
+        let text = "标题没有重起成功，标题保持原样，请稍后再试一次";
+        let tail = " · 超时";
         let shown = fitted(text, tail, 30);
-        assert!(shown.ends_with("… · 进行中 · 第 1 轮"), "{shown}");
+        assert!(shown.ends_with("… · 超时"), "{shown}");
         assert!(unicode_width::UnicodeWidthStr::width(shown.as_str()) <= 30);
-        assert_eq!(fitted("短的", tail, 30), "短的 · 进行中 · 第 1 轮");
+        assert_eq!(fitted("短的", tail, 30), "短的 · 超时");
         assert_eq!(fitted("没有结尾的长长长长长长", "", 8), "没有结…");
         assert_eq!(fitted("结尾自己就放不下", tail, 6), "结尾…", "整句截");
     }
@@ -305,12 +305,12 @@ mod tests {
                 .all(|l| unicode_width::UnicodeWidthStr::width(l.as_str()) <= 24)
         );
         assert_eq!(folded("短的", "", 24), ["短的"]);
-        let goal = folded(
-            "用 write 工具在当前目录写 count.txt，内容是 3",
-            " · 进行中 · 第 1 轮",
+        let kept = folded(
+            "标题没有重起成功，标题保持原样，请稍后再试一次",
+            " · 超时",
             30,
         );
-        assert_eq!(goal.len(), 1, "接着要留的尾巴的照旧截原文");
+        assert_eq!(kept.len(), 1, "接着要留的尾巴的照旧截原文");
     }
 
     #[test]

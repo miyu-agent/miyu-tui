@@ -19,7 +19,6 @@ mod dream;
 mod feature_tree;
 mod figures;
 mod files;
-mod goal;
 mod icons;
 mod layout;
 mod localize;
@@ -43,7 +42,6 @@ pub use dream::{DreamLook, DreamTexts};
 pub use feature_tree::FeatureTreeTexts;
 pub use figures::{FigureLook, Room};
 pub use files::FilesTexts;
-pub use goal::GoalTexts;
 pub use icons::{ASCII as ASCII_ICONS, Icons};
 pub use layout::{Bar, Dots, Layout, Shimmer, TodoMarks};
 pub use loops::LoopTexts;
@@ -231,8 +229,6 @@ pub struct Texts {
     pub rename: RenameTexts,
     /// `/compact-line` 的提示。
     pub compact_line: CompactLineTexts,
-    /// 长期目标的字（蓝图「长期目标」）。
-    pub goal: GoalTexts,
     /// 「文件修改」的字（侧边栏那一块、那一页，check 9）。
     pub files: FilesTexts,
     /// 循环的字（蓝图「循环」）。

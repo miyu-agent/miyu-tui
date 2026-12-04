@@ -192,43 +192,37 @@ fn a_core_listed_command_shows_the_cores_summary() {
 }
 
 #[test]
-fn our_own_goal_takes_the_argument_and_usage_from_the_core() {
-    // 2026-10-17 项目主人：菜单照 shell 的语法提要，两个头别各拼各的；终端自己有的 /goal 照核心那条的参数提示、几种写法。
+fn our_own_command_takes_the_argument_and_usage_from_the_core() {
+    // 2026-10-17 项目主人：菜单照 shell 的语法提要，两个头别各拼各的；终端自己有、核心也列的命令照核心那条的说明、参数提示、
+    // 几种写法。
     let mut c = commands();
-    let goal = crate::core::CoreCommand {
-        name: "goal".into(),
+    let compact = crate::core::CoreCommand {
+        name: "compact".into(),
         aliases: Vec::new(),
         summary: "核心的说明".into(),
-        argument: Some("[<目标> | pause | resume | clear]".into()),
+        argument: Some("[<要求>]".into()),
         opens: None,
         usage: vec![
-            ("/goal".into(), "看进度".into()),
-            ("/goal pause".into(), "暂停".into()),
+            ("/compact".into(), "压缩".into()),
+            ("/compact <要求>".into(), "照要求压缩".into()),
         ],
     };
-    c.take_core(std::slice::from_ref(&goal));
-    let ours = c.find("goal").expect("终端自己的");
-    assert_eq!(ours.run, super::Run::Goal, "还是终端自己的");
+    c.take_core(std::slice::from_ref(&compact));
+    let ours = c.find("compact").expect("终端自己的");
+    assert_eq!(ours.run, super::Run::Compact, "还是终端自己的");
     assert_eq!(
         ours.said(),
         "核心的说明",
         "属于核心的命令说明照核心清单（2026-11-13 主人验收 1113）"
     );
-    assert_eq!(
-        ours.argument.as_deref(),
-        Some("[<目标> | pause | resume | clear]")
-    );
+    assert_eq!(ours.argument.as_deref(), Some("[<要求>]"));
     assert_eq!(ours.usage.len(), 2);
     assert!(c.core.is_empty(), "核心那条不另列");
-    // 核心清单里没有（长期目标那个包卸掉了，核心 BS-1下下）：列表里不列，打了交给核心，带参数的也不当一句话。
+    // 核心清单里没有的：照终端自己的写。
     c.take_core(&[]);
-    assert!(c.find("goal").is_none());
-    assert!(!c.filter("go").iter().any(|s| s.name == "goal"));
-    assert!(matches!(c.read("/goal"), Line::Unknown));
-    assert!(matches!(c.read("/goal 写完报告"), Line::Unknown));
-    // 又装上了：回来。
-    c.take_core(std::slice::from_ref(&goal));
-    assert!(c.find("goal").is_some());
+    let ours = c.find("compact").expect("还在");
+    assert_eq!(ours.argument, None);
+    assert!(ours.usage.is_empty());
 }
 
 #[test]

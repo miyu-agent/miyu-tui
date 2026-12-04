@@ -1,5 +1,4 @@
 {
-  "hinted_refusals": ["goal_exists", "no_goal", "goal_paused", "goal_running", "goal_unavailable"],
   "commands": [
     {
       "name": "undo",
@@ -79,17 +78,6 @@
         "ja": "振り返り：今やっていること、終わったこと、残っていること"
       },
       "run": "recap"
-    },
-    {
-      "name": "goal",
-      "summary": {
-        "zh": "长期目标",
-        "en": "Long-running goal",
-        "ja": "長期目標"
-      },
-      "run": "goal",
-      "args": true,
-      "follows_core": true
     },
     {
       "name": "rename",

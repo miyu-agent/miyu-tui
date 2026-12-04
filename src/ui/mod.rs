@@ -25,14 +25,13 @@ mod floating;
 mod footer;
 mod foreign_rows;
 mod full_page;
-pub(crate) mod goal_box;
-pub(crate) mod goal_tag;
 pub mod help;
 pub mod hint_keys;
 mod history;
 mod home;
 mod input_box;
 pub(crate) use input_box::styled_line;
+mod border_tag;
 mod job_rows;
 pub mod languages;
 mod layout;
@@ -425,7 +424,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         hovered,
     };
     status::queued(frame, areas.queued, &queued, &look);
-    goal_tag::draw_line(frame, app, areas.goal, home);
+    loop_tag::draw_line(frame, app, areas.above);
     let lists = crate::app::Lists {
         mentions,
         skills,

@@ -248,25 +248,6 @@
     "held": "循环这一轮没开始：有能恢复的撤回，/restore 或发下一句后继续"
   },
   "files": {"title": "文件修改", "count": "{n} 个文件", "more": "还有 {n} 个", "none": "这个会话还没改过文件", "hints": [["↑/↓", "切换文件"], ["PgUp/PgDn", "滚动"], ["Esc", "返回"]]},
-  "goal": {
-    "mark": "● ",
-    "round": "长期目标 · 第 {round} 轮",
-    "some_round": "长期目标",
-    "none": "无长期目标",
-    "label": "目标",
-    "running": "进行中",
-    "waiting": "等待回复",
-    "paused": "已暂停",
-    "blocked": "受阻",
-    "rounds": "第 {round} 轮",
-    "rounds_limited": "第 {round}/{limit} 轮",
-    "completed": "已完成",
-    "box_title": "长期目标",
-    "box_hint": "↑/↓ 滚动 · Esc 关闭",
-    "box_keys": ["目标", "状态", "轮数", "用时", "用量"],
-    "box_tokens": "{tokens} token",
-    "resumes": "恢复 {n} 次"
-  },
   "done_usage": " · {tokens}(C{percent}%)",
   "menu": {
     "title": "命令",

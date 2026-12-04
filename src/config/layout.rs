@@ -135,8 +135,6 @@ pub struct Layout {
     pub prompt: String,
     /// 排队的消息前面的记号，连同它后面的空格。
     pub queued_mark: String,
-    /// 框上面那一行长期目标进度打头的记号，连同它后面的空格（「长期目标」第 5 条）。
-    pub goal_mark: String,
     /// 斜杠命令列表最多露出几行。取单数，选中的那一行才停得在正中间。
     pub menu_rows: usize,
     /// 输入历史列表那一段几条，0 是跟窗口高（`tui.history_rows`，`tui.md`「输入历史列表」第 1 条「高度」，发版前 check 第 52 条）。
@@ -195,7 +193,7 @@ crate::from_json::record! {
         usage, drawer_preview, notice_ms, frame_ms, key_burst_ms, markdown_cache, slow_frame_ms,
         relayout_budget_ms, keep_screens, trim_rows, trim_after_ms, screen_park_ms, reconnect_ms, dots,
         shimmer, icons,
-        level_cycle, level_icons, prompt, queued_mark, goal_mark, menu_rows, history_rows,
+        level_cycle, level_icons, prompt, queued_mark, menu_rows, history_rows,
         jump_flash_ms, session_rows, session_cwd_width, session_title_width, tick_mark,
         history_preview_rows, history_keep, user_bar, recap_mark, title_max, undo_icon,
         link_cover_rows, link_icon_cols, current_mark, side_here_mark, side_done_mark,

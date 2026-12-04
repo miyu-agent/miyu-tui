@@ -8,7 +8,6 @@ use super::{Block, CallError, Push};
 pub(super) use mine::{plain, read_mine};
 
 mod detail;
-mod goal;
 mod jobs;
 mod mine;
 mod policy;

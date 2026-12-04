@@ -156,10 +156,10 @@ fn job_effects_reports_and_foreign_messages_are_read() {
     );
 }
 
-/// 人敲 `/loop`、`/goal <目标>` 当场开的第一轮带着人敲的那一行（`body.command`，核心 FX-15）：照那一行画成你发的话，
-/// 不画循环、长期目标的那一行旁白（2026-11-22 项目主人：「我发什么消息，显示就该是什么消息」）。
+/// 人敲 `/loop` 当场开的第一轮带着人敲的那一行（`body.command`，核心 FX-15）：照那一行画成你发的话，不画循环的那一行
+/// 旁白（2026-11-22 项目主人：「我发什么消息，显示就该是什么消息」）。
 #[test]
-fn the_first_round_a_typed_loop_or_goal_opens_is_your_words() {
+fn the_first_round_a_typed_loop_opens_is_your_words() {
     let mine = |c: &str| c == "tui-1";
     let typed = |by: serde_json::Value, line: &str| {
         json!({"seq": 12, "kind": "message.user", "by": by, "cause": "schedule/t2/1",
@@ -167,18 +167,15 @@ fn the_first_round_a_typed_loop_or_goal_opens_is_your_words() {
                 "command": {"name": line.split(' ').next().unwrap_or_default().trim_start_matches('/'), "text": line}}})
     };
     let looped = json!({"kind": "schedule", "schedule": "t2", "loop": "fixed", "person": true});
-    let goal = json!({"kind": "module", "id": "goal"});
-    for (by, line) in [(looped, "/loop 5m 看看 CI"), (goal, "/goal 把测试修绿")] {
-        assert_eq!(
-            plain(crate::core::push::read(&typed(by, line), &mine)),
-            [Push::Said {
-                seq: 12,
-                text: line.into(),
-                attached: Vec::new(),
-            }],
-            "{line}"
-        );
-    }
+    let line = "/loop 5m 看看 CI";
+    assert_eq!(
+        plain(crate::core::push::read(&typed(looped, line), &mine)),
+        [Push::Said {
+            seq: 12,
+            text: line.into(),
+            attached: Vec::new(),
+        }]
+    );
 }
 
 #[test]
@@ -341,4 +338,32 @@ fn venue_speakers_and_pokes_are_read() {
             manager: false,
         })
     );
+}
+
+/// 模块发的话照别处来的画。长期目标撤了（核心 GOAL-RM），旧日志里它发的续轮消息、人敲 `/goal` 开的第一轮也是这样。
+#[test]
+fn a_module_says_from_elsewhere() {
+    let command = json!({"name": "goal", "text": "/goal 把测试修绿"});
+    for (id, body) in [
+        (
+            "memory",
+            json!({"blocks": [{"type": "text", "text": "想起来了"}]}),
+        ),
+        (
+            "goal",
+            json!({"blocks": [{"type": "text", "text": "<goal_round>接着做</goal_round>"}]}),
+        ),
+        (
+            "goal",
+            json!({"blocks": [{"type": "text", "text": "把测试修绿"}], "command": command}),
+        ),
+    ] {
+        let event = json!({"seq": 31, "kind": "message.user", "by": {"kind": "module", "id": id},
+            "cause": "goal-3-019a7c2e-5b1f-7d3a-9c41-2e6f8a1b3c4d", "body": body});
+        assert!(
+            matches!(read_mine(&event)[..], [Push::Foreign(_)]),
+            "{id}: {:?}",
+            read_mine(&event)
+        );
+    }
 }

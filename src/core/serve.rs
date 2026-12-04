@@ -243,8 +243,8 @@ pub(super) async fn serve(
                         link.pending = Some(level);
                         continue;
                     }
-                    // 说第一句话、设长期目标（「长期目标」第 3 条）：先开会话。
-                    Command::Send { .. } | Command::Goal(_) | Command::Slash(_)
+                    // 说第一句话：先开会话。
+                    Command::Send { .. } | Command::Slash(_)
                         if link.target().is_none() =>
                     {
                         let chosen = super::connect::Chosen {
@@ -372,9 +372,7 @@ async fn send(
             asker.clone().unwrap_or_else(|| session.to_string()),
             call.clone(),
         )),
-        Command::Run(_) | Command::Goal(_) | Command::Workspace { .. } => {
-            Some(Awaiting::CommandRun)
-        }
+        Command::Run(_) | Command::Workspace { .. } => Some(Awaiting::CommandRun),
         Command::Slash(_) => Some(Awaiting::Slash),
         Command::DreamStop => Some(Awaiting::DreamStop),
         _ => None,

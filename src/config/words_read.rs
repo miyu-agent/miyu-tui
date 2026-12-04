@@ -15,7 +15,7 @@ crate::from_json::record! {
         interrupted, failed, reason_with, status_hints, retry_after, retry, older, older_failed,
         exit_hint, input_cleared, too_long, too_long_attached, editing, open, esc_hint,
         esc_agents_hint, no_clear_running, stashed, done_usage, refusal_hints, recap, models,
-        rename, compact_line, goal, files, loops, feature_tree, history, usage_cell, jump, menu,
+        rename, compact_line, files, loops, feature_tree, history, usage_cell, jump, menu,
         compaction, dream, unread, error_classes, figure_pending, sent, shown, mascot_failed,
         look_failed, console_cjk, icons_changed, undone, undo_restore, undo_compactions,
         undo_clears, restored, undo_files, stopped_jobs, language_switched, languages, export,

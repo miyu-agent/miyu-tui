@@ -78,11 +78,6 @@ pub enum Panel {
         /// 往下滚了几行。
         scroll: usize,
     },
-    /// 点目标那一行开的长期目标浮窗（`goal_box.rs`）：往下滚了几行。
-    Goal {
-        /// 往下滚了几行。
-        scroll: usize,
-    },
     /// 工具（`/tool-list`，`tool_list.rs`）：往下滚了几行；读回来的在 `boxes.tools` 上。
     Tools {
         /// 往下滚了几行。
@@ -216,7 +211,6 @@ impl App {
             }
             Panel::Pick { kind, selected } => return self.pick_key(kind, selected, key),
             Panel::Status { scroll } => return self.status_key(scroll, key),
-            Panel::Goal { scroll } => return self.goal_key(scroll, key),
             Panel::Tools { scroll } => return self.tool_list_key(scroll, key),
             Panel::Context { scroll } => return self.context_key(scroll, key),
             Panel::Changed {
@@ -432,8 +426,6 @@ impl App {
             || over(self.screen.areas.jumps)
             || over(self.screen.areas.files)
             || over(self.screen.areas.pinned)
-            // 长期目标那一截字（点了开浮窗，`goal_box.rs`）。
-            || over(self.screen.areas.goal_text)
             || over(self.screen.areas.bottom)
             // 正文的滚动条（`body_view.rs`）。
             || self.screen.view.bar_hover

@@ -133,8 +133,6 @@ pub struct Notifier {
     /// kitty 通知的编号：同一个界面的新通知顶掉旧的。
     id: String,
     outbox: Vec<String>,
-    /// 欠着的通知：一轮做完了、长期目标还在跑（蓝图「系统通知」第 1 条）。
-    owed: Option<Event>,
     /// 通知的图标写到哪个目录（缓存目录下 `tui/notify`）；找不到缓存目录的不带图标。
     icons: Option<PathBuf>,
     /// 这一条通知是哪个会话的：会话标题（接在正文前面）、人格（标题写它的名字，没有的写 `texts.title`；第 3 条）。
@@ -166,7 +164,6 @@ impl Notifier {
             sounds,
             id: format!("miyu-{}", std::process::id()),
             outbox: Vec::new(),
-            owed: None,
             icons,
             title: None,
             who: None,
@@ -336,24 +333,6 @@ impl Notifier {
     /// 拿走点了的通知要切过去的会话。
     pub fn take_clicked(&self) -> Vec<String> {
         self.clicked.take()
-    }
-
-    /// 先欠着这一件（长期目标还在跑，后面多半还有续轮）：接着开了一轮的 [`Notifier::forgive`]，目标停下来的
-    /// [`Notifier::settle`]。
-    pub fn owe(&mut self, event: Event) {
-        self.owed = Some(event);
-    }
-
-    /// 欠着的不弹了（接着开了一轮、断开了）。
-    pub fn forgive(&mut self) {
-        self.owed = None;
-    }
-
-    /// 欠着的现在弹。
-    pub fn settle(&mut self) {
-        if let Some(event) = self.owed.take() {
-            self.tell(event);
-        }
     }
 
     /// 攒着的、要写给终端的转义序列：主循环画完一帧写出去。

@@ -314,28 +314,28 @@ fn up_on_the_first_line_browses_history_and_down_returns_the_draft() {
 
 #[test]
 fn with_words_in_the_box_up_only_browses_what_starts_with_them() {
-    // 2026-10-17 项目主人定（像 fish）：打「/goal」按 `↑` 调出上一句带参数的 `/goal`，别的跳过、和它一样的跳过。
+    // 2026-10-17 项目主人定（像 fish）：打「/loop」按 `↑` 调出上一句带参数的 `/loop`，别的跳过、和它一样的跳过。
     let mut i = input(40);
-    i.remember("/goal 把测试写完".into());
+    i.remember("/loop 10m 看看测试".into());
     i.remember("随便说一句".into());
-    i.remember("/goal".into());
-    i.remember("/goal --rounds 5 写文档".into());
+    i.remember("/loop".into());
+    i.remember("/loop 5m 看看 CI".into());
     i.remember("再说一句".into());
-    i.paste("/goal");
+    i.paste("/loop");
     press(&mut i, KeyCode::Up, KeyModifiers::NONE);
-    assert_eq!(i.editor.text(), "/goal --rounds 5 写文档");
+    assert_eq!(i.editor.text(), "/loop 5m 看看 CI");
     press(&mut i, KeyCode::Up, KeyModifiers::NONE);
     assert_eq!(
         i.editor.text(),
-        "/goal 把测试写完",
-        "跳过「随便说一句」和一样的「/goal」"
+        "/loop 10m 看看测试",
+        "跳过「随便说一句」和一样的「/loop」"
     );
     press(&mut i, KeyCode::Up, KeyModifiers::NONE);
-    assert_eq!(i.editor.text(), "/goal 把测试写完", "到头不动");
+    assert_eq!(i.editor.text(), "/loop 10m 看看测试", "到头不动");
     press(&mut i, KeyCode::Down, KeyModifiers::NONE);
-    assert_eq!(i.editor.text(), "/goal --rounds 5 写文档");
+    assert_eq!(i.editor.text(), "/loop 5m 看看 CI");
     press(&mut i, KeyCode::Down, KeyModifiers::NONE);
-    assert_eq!(i.editor.text(), "/goal", "翻过最新一条回到打的字");
+    assert_eq!(i.editor.text(), "/loop", "翻过最新一条回到打的字");
     // 没有以它开头的：不动。
     let mut j = input(40);
     j.remember("说一句".into());

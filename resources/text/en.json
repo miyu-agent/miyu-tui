@@ -248,25 +248,6 @@
     "held": "Loop round not started: an undo can still be restored. /restore or send a message to continue"
   },
   "files": {"title": "Changed files", "count": "{n} files", "more": "{n} more", "none": "No files changed in this session yet", "hints": [["↑/↓", "switch file"], ["PgUp/PgDn", "scroll"], ["Esc", "back"]]},
-  "goal": {
-    "mark": "● ",
-    "round": "Goal · round {round}",
-    "some_round": "Goal",
-    "none": "No goal",
-    "label": "Goal",
-    "running": "Running",
-    "waiting": "Waiting for reply",
-    "paused": "Paused",
-    "blocked": "Blocked",
-    "rounds": "Round {round}",
-    "rounds_limited": "Round {round}/{limit}",
-    "completed": "Completed",
-    "box_title": "Goal",
-    "box_hint": "↑/↓ scroll · Esc close",
-    "box_keys": ["Goal", "State", "Rounds", "Elapsed", "Usage"],
-    "box_tokens": "{tokens} tokens",
-    "resumes": "resumed {n}×"
-  },
   "done_usage": " · {tokens}(C{percent}%)",
   "menu": {
     "title": "Commands",
