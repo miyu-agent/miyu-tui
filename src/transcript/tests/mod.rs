@@ -10,6 +10,7 @@ mod changed_lines;
 mod chips;
 mod compaction;
 mod compaction_auto;
+mod continued;
 mod copy;
 mod cut;
 mod done;

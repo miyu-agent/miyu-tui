@@ -1,4 +1,4 @@
-//! 到点交进来的那一句（循环、AI 挂的定时触发）：照别处来的话画。
+//! 到点交进来的那一句（循环、AI 挂的定时触发）：照别处来的话画；旧日志里长期目标自己开一轮的那一句：收成暗色一行。
 
 use super::{Entry, Kind, Transcript};
 
@@ -13,6 +13,17 @@ impl Transcript {
             seq: Some(seq),
             from: Some(from),
             ..Entry::new(id, Kind::User, text)
+        });
+    }
+
+    /// 旧日志里长期目标自己开一轮的那一句（序号 `seq`）落了盘：暗色一行（`text` 连记号，「● 自动继续的一轮」），原文不露；
+    /// 序号记上，开轮时照它归到那一轮、撤销跟着藏（`turn.rs`）。
+    pub(super) fn continued(&mut self, seq: u64, text: String) {
+        self.finish_segment();
+        let id = self.fresh_id();
+        self.entries.push(Entry {
+            seq: Some(seq),
+            ..Entry::new(id, Kind::Note, text)
         });
     }
 }

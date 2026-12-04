@@ -21,6 +21,7 @@
   "side_jumps": "Jump to",
   "slot_unknown": "Unknown parts in a slot: {names}",
   "queued_withdraw": "click to take back",
+  "continued": "● Continued automatically",
   "side_id": "#{id}",
   "side_cwd": "Workspace",
   "side_recent": "Recent sessions",
