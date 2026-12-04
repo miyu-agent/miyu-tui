@@ -27,11 +27,11 @@ impl App {
     }
 
     /// 命令的回执：`/loop` 的到了，之后新出现的循环不算它的。
-    pub(super) fn receipt(&mut self, command: &str, text: String, tail: String) {
+    pub(super) fn receipt(&mut self, command: &str, text: String) {
         if command == "loop" {
             self.link.loops_sent.waiting = false;
         }
-        self.hint_keeping(text, tail, false);
+        self.hint(text, false);
     }
 
     /// 唤醒表推来一项变化。

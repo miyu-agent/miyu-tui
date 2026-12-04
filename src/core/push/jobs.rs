@@ -210,10 +210,10 @@ pub(super) fn sent_as_path(event: &Value, mine: &dyn Fn(&str) -> bool) -> Option
         .then_some(Push::PathOnly { seq, attached })
 }
 
-/// `message.user`：这个界面发的交回序号，长期目标开一轮的交回第几轮，别处来的交回谁发的、说了什么。`mine` 照 `cause` 认。
+/// `message.user`：这个界面发的交回序号，到点交进来的交回那一句，别处来的交回谁发的、说了什么。`mine` 照 `cause` 认。
 pub(super) fn said(event: &Value, mine: &dyn Fn(&str) -> bool) -> Option<Push> {
     let seq = event["seq"].as_u64()?;
-    if let Some(round) = super::goal::round(event, seq).or_else(|| super::goal::wake(event, seq)) {
+    if let Some(round) = super::wake::wake(event, seq) {
         return Some(round);
     }
     let by = &event["by"];
@@ -240,9 +240,8 @@ pub(super) fn said(event: &Value, mine: &dyn Fn(&str) -> bool) -> Option<Push> {
         text.join("\n")
     };
     // 到点的定时任务、循环交进来的（核心 J-1 上）：照你说的话画（2026-10-27 项目主人：「不用有什么特别的显示，正常和用户
-    // 消息类似发出去就行」）。人敲 `/goal <目标>` 当场开的第一轮（模块发的，带着人敲的那一行，核心 FX-15）也一样：你发的是什么，
-    // 显示的就是什么（2026-11-22 项目主人）。
-    if by["kind"] == "schedule" || (by["kind"] == "module" && typed.is_some()) {
+    // 消息类似发出去就行」）。
+    if by["kind"] == "schedule" {
         return Some(Push::Said {
             seq,
             text: typed.unwrap_or_else(text),

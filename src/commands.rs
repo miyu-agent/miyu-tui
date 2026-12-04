@@ -9,9 +9,6 @@
 pub struct Commands {
     /// 一条条。
     pub commands: Vec<Spec>,
-    /// 命令被拒时，这几种原因码弹核心的原话（带 `data.why` 的照它），不写进正文（蓝图「长期目标」第 2 条）。
-    #[cfg_attr(test, serde(default))]
-    pub hinted_refusals: Vec<String>,
     /// 核心认的、终端自己没有的那几条（`command.catalog` 读来的，`app/catalog.rs` 放进来）：接在后面列、照样能打。
     #[cfg_attr(test, serde(skip))]
     pub core: Vec<Spec>,
@@ -29,7 +26,7 @@ pub struct Commands {
 
 crate::from_json::record! {
     Commands {
-        commands, hinted_refusals(default),
+        commands,
     }
     skip { core, core_known, skills, bus }
 }
@@ -45,7 +42,7 @@ pub struct Spec {
     pub aliases: Vec<String>,
     /// 列表里名字后面那一句（终端自己的说法；核心清单也列了这个名字的照核心的，见 [`Spec::said`]）。
     pub summary: String,
-    /// 核心清单里同名那一条的说明（`command.catalog` 的 `summary`，照连接的语言）：属于核心的命令（`/stop`、`/clear`、`/goal`……）
+    /// 核心清单里同名那一条的说明（`command.catalog` 的 `summary`，照连接的语言）：属于核心的命令（`/stop`、`/clear`……）
     /// 照它写，终端不另写一份（2026-11-13 主人验收 1113：`/stop` 写的还是终端自己那句旧说明，核心 11-09 早改了）。
     #[cfg_attr(test, serde(skip))]
     pub core_summary: Option<String>,
@@ -63,13 +60,6 @@ pub struct Spec {
     /// 几种写法（核心清单的 `usage`，O-6 四补）：`/help` 一行一种；命令列表照旧一条一行（2026-10-17 项目主人定）。
     #[cfg_attr(test, serde(skip))]
     pub usage: Vec<(String, String)>,
-    /// 跟着核心的包的命令（`/goal` 跟着长期目标那个包）：核心清单回来了却没列它（包卸掉了，核心 BS-1下下），列表里不列，
-    /// 打了交给核心说不认得（同别的不存在的命令，不放回输入框）。
-    #[cfg_attr(test, serde(default))]
-    pub follows_core: bool,
-    /// 照上一条藏起来了（[`Commands::take_core`]）。
-    #[cfg_attr(test, serde(skip))]
-    pub gone: bool,
     /// 总线上要有这个名字可用才列、才能打（`/voice-input` 要 `stt`，设计 20 第七节）。
     #[cfg_attr(test, serde(default))]
     pub needs: Option<String>,
@@ -78,9 +68,9 @@ pub struct Spec {
 crate::from_json::record! {
     Spec {
         name, aliases(default), summary, run, args(default), argument(default),
-        follows_core(default), needs(default),
+        needs(default),
     }
-    skip { core_summary, opens, usage, gone }
+    skip { core_summary, opens, usage }
 }
 
 /// 回车时输入框里那一行是什么（蓝图「斜杠命令列表」第 4、5 条）。
@@ -113,8 +103,6 @@ pub enum Run {
     Recap,
     /// 改名（`session.set_meta`）、只打命令让模型重起标题（`session.retitle`；蓝图「改名」）。
     Rename,
-    /// 长期目标：交给核心（`command.run`，蓝图「长期目标」）。
-    Goal,
     /// 会话列表，切过去（蓝图「会话列表 `/sessions`」）。
     Sessions,
     /// 列这个会话里你说的话，跳过去（蓝图「跳到说过的话」）。
@@ -188,7 +176,6 @@ crate::from_json::choice! {
         Compact = "compact",
         Recap = "recap",
         Rename = "rename",
-        Goal = "goal",
         Sessions = "sessions",
         Jump = "jump",
         Files = "files",
@@ -265,17 +252,16 @@ impl Commands {
     pub fn all(&self) -> impl Iterator<Item = &Spec> + Clone {
         self.commands
             .iter()
-            .filter(|s| !s.gone && s.needs.as_ref().is_none_or(|n| self.bus.contains(n)))
+            .filter(|s| s.needs.as_ref().is_none_or(|n| self.bus.contains(n)))
             .chain(&self.core)
     }
 
-    /// 照核心认的那一份换上（`command.catalog` 的回应）：终端自己有的名字、别名不要，能接参数。终端自己有、又交给核心办
-    /// 的同名命令（`/goal`），参数提示、几种写法照核心的（2026-10-17 项目主人：菜单照 shell 的语法提要，两个头别各拼各的）。
+    /// 照核心认的那一份换上（`command.catalog` 的回应）：终端自己有的名字、别名不要，能接参数。终端自己有、核心也列的
+    /// 同名命令，说明、参数提示、几种写法照核心的（2026-10-17 项目主人：菜单照 shell 的语法提要，两个头别各拼各的）。
     pub fn take_core(&mut self, listed: &[crate::core::CoreCommand]) {
         self.core_known = true;
         for spec in &mut self.commands {
             let same = listed.iter().find(|c| c.name == spec.name);
-            spec.gone = spec.follows_core && same.is_none();
             spec.argument = same.and_then(|c| c.argument.clone());
             spec.core_summary = same.map(|c| c.summary.clone()).filter(|s| !s.is_empty());
             spec.usage = same.map(|c| c.usage.clone()).unwrap_or_default();
@@ -298,8 +284,6 @@ impl Commands {
                 argument: c.argument.clone(),
                 opens: c.opens.clone(),
                 usage: c.usage.clone(),
-                follows_core: false,
-                gone: false,
                 needs: None,
             })
             .collect();
@@ -315,13 +299,11 @@ impl Commands {
         };
         // 名字后面的字：`typed` 认过的名字就在 `/` 后面。
         let words = text[1 + name.len()..].trim();
-        // 藏起来的那几条带着参数也交给核心：不当一句话发给她（核心 BS-1下下回 `unknown_command`）。
-        let gone = self.commands.iter().any(|s| s.gone && s.name == name);
         match (self.find(name), words.is_empty()) {
             (Some(spec), true) => Line::Command(spec, None),
             (Some(spec), false) if spec.args => Line::Command(spec, Some(words)),
             (None, true) => Line::Unknown,
-            (None, false) if gone || !self.core_known => Line::Unknown,
+            (None, false) if !self.core_known => Line::Unknown,
             _ => Line::Talk,
         }
     }

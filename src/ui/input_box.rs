@@ -21,7 +21,7 @@ pub(super) struct Facts {
     level: Level,
     /// 空着时写的提示。
     placeholder: String,
-    /// 上边框右边写的：子代理是谁、人起的标题（`goal_tag.rs`）。
+    /// 上边框右边写的：子代理是谁、人起的标题（`border_tag.rs`）。
     tag: Option<String>,
     /// 焦点在输入框上：光标显示出来。
     typing: bool,
@@ -44,7 +44,7 @@ impl Facts {
             } else {
                 placeholder(seen.config, home, seen.typing.tips.at()).to_string()
             },
-            tag: super::goal_tag::border(
+            tag: super::border_tag::border(
                 seen.talk.viewing_title(),
                 seen.talk
                     .transcript
@@ -160,7 +160,7 @@ fn draw_input(frame: &mut Frame, areas: Areas, input: &mut InputBox, config: &Co
         border = border.title(Line::styled(config.text.editing.as_str(), theme::dim()));
     }
     // 上边框右边：切进了子会话写它是谁（「切进子会话」第 2 条，2026-09-30 项目主人照 Claude Code 定），不然写人起的标题
-    // （「输入框」第 14 条）；长期目标写在框上面那一行（`goal_tag.rs`，2026-10-14 项目主人定）。
+    // （「输入框」第 14 条）。
     if let Some(tag) = tag {
         border = border.title_top(Line::styled(tag, theme::dim()).right_aligned());
     }

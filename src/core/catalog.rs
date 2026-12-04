@@ -17,7 +17,7 @@ pub struct CoreCommand {
     pub argument: Option<String>,
     /// 扩展的整页带的命令：打了就开这一页（核心 X-15 下）；别的是 `None`。
     pub opens: Option<crate::widgets::PageRef>,
-    /// 有几种写法的（核心 O-6 四补，`/goal` 有五种）：一种写法、一句说明，照连接的语言；`/help` 一行一种（蓝图
+    /// 有几种写法的（核心 O-6 四补）：一种写法、一句说明，照连接的语言；`/help` 一行一种（蓝图
     /// 「帮助」）。没有的是空的。
     pub usage: Vec<(String, String)>,
 }
@@ -153,15 +153,15 @@ mod tests {
     #[test]
     fn several_forms_are_read_in_order() {
         // 核心 O-6 四补：`usage` 一种写法一句说明，没写写法的不要。
-        let got = read(&json!({"commands": [{"name": "goal", "summary": "长期目标",
-            "argument": "[<目标> | pause]",
-            "usage": [{"form": "/goal", "summary": "看进度"}, {"form": "", "summary": "坏的"},
-                {"form": "/goal pause", "summary": "暂停"}]}]}));
+        let got = read(&json!({"commands": [{"name": "loop", "summary": "循环",
+            "argument": "[<间隔>] <那句话> | stop",
+            "usage": [{"form": "/loop", "summary": "看循环"}, {"form": "", "summary": "坏的"},
+                {"form": "/loop stop", "summary": "停下"}]}]}));
         assert_eq!(
             got[0].usage,
             [
-                ("/goal".to_string(), "看进度".to_string()),
-                ("/goal pause".to_string(), "暂停".to_string())
+                ("/loop".to_string(), "看循环".to_string()),
+                ("/loop stop".to_string(), "停下".to_string())
             ]
         );
     }

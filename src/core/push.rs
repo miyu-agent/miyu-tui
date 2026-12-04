@@ -14,7 +14,6 @@ mod attached;
 mod called;
 mod compaction;
 mod delta;
-mod goal;
 mod jobs;
 mod policy;
 mod result;
@@ -23,6 +22,7 @@ mod shell;
 mod shown;
 mod usage;
 mod voice;
+mod wake;
 
 pub use asking::Asking;
 pub use attached::Attached;
@@ -30,13 +30,12 @@ pub(crate) use attached::read as read_attached;
 pub use called::CallError;
 pub use compaction::Compaction;
 pub use delta::Outcome;
-pub(crate) use goal::read as read_goal;
-pub use goal::{Goal, GoalState, wake};
 pub use sent::Sent;
 pub use shell::ShellRan;
 pub use shown::Shown;
 pub use usage::Usage;
 pub use voice::{Spoken, Voice};
+pub use wake::wake;
 
 pub use jobs::{JobEnd, JobLines, JobReason, JobStart, Said as Foreign, Sender, Speaker};
 
@@ -83,14 +82,6 @@ pub enum Push {
     ShellRan(ShellRan),
     /// 不是这个界面发的一句落了盘：别的 harness、子代理的留言、主会话的交代、同一个人在别处说的（蓝图「别处来的话」）。
     Foreign(Foreign),
-    /// 长期目标开一轮的那一句落了盘（`message.user`，模块 `goal` 发的；蓝图「长期目标」第 4 条）：它的序号，第几轮（认不出
-    /// 的没有）。
-    GoalRound {
-        /// 那一句的序号：开轮时照它归到那一轮。
-        seq: u64,
-        /// 第几轮。
-        round: Option<u32>,
-    },
     /// 循环、AI 自己挂的定时触发到点交进来的那一句落了盘（`by` 是 `schedule`，不是人建的任务）：序号、那一句、是不是循环。
     Wake {
         /// 那一句的序号。
@@ -100,8 +91,6 @@ pub enum Push {
         /// 循环交的（`by.loop`）；不是的是 AI 挂的定时触发（核心 FX-21 的 `schedule_next`）。
         looping: bool,
     },
-    /// 长期目标现在的样子（订阅回应里的 `goal`、推来的 `goal.changed`，核心 X-8 补）：`None` 是没有目标、清掉了。
-    Goal(Option<Goal>),
     /// 派出去一个后台任务（工具结果 `effects` 里的 `job.started`）。
     JobStarted(JobStart),
     /// 按页读时页里带的、派出去在切点前的任务（核心 9-6 再补）：只记进任务表，不另订阅子代理的会话。
@@ -429,7 +418,6 @@ pub fn read(event: &Value, mine: &dyn Fn(&str) -> bool) -> Vec<Push> {
             out.push(Push::Calls(calls));
             out.push(Push::Settled(body["interrupted"] == true));
         }
-        "goal.changed" => out.push(Push::Goal(goal::read(&body["goal"]))),
         "todos.changed" => out.extend(super::todos::read(body).map(|todos| Push::Todos { todos })),
         "compactable.changed" => out.extend(body["compactable"].as_bool().map(Push::Compactable)),
         kind @ ("question.asked"

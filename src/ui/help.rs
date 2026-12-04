@@ -52,7 +52,7 @@ pub fn count(config: &Config, width: u16) -> usize {
 fn rows(config: &Config, width: u16) -> Vec<Line<'static>> {
     let texts = &config.text.help;
     // 终端自己的在前，核心认的（命令模板、扩展声明的）接在后面；写了参数提示的跟在名字后面。
-    // 核心给了几种写法的（`usage`，O-6 四补：`/goal` 五种）一行一种（2026-10-17 项目主人定）。
+    // 核心给了几种写法的（`usage`，O-6 四补：`/loop` 几种）一行一种（2026-10-17 项目主人定）。
     let commands: Vec<(String, String)> = config
         .commands
         .all()
@@ -176,31 +176,28 @@ mod tests {
     fn a_command_with_several_forms_lists_one_per_line() {
         // 核心 O-6 四补的 usage：/help 一行一种（2026-10-17 项目主人定），命令列表照旧一条一行。
         let mut config = Config::builtin().unwrap();
-        let goal = crate::core::CoreCommand {
-            name: "goal".into(),
+        let looped = crate::core::CoreCommand {
+            name: "loop".into(),
             aliases: Vec::new(),
             summary: String::new(),
-            argument: Some("[<目标> | pause | resume | clear]".into()),
+            argument: Some("[<间隔>] <那句话> | list | stop".into()),
             opens: None,
             usage: vec![
-                ("/goal".into(), "看进度".into()),
-                (
-                    "/goal <目标>".into(),
-                    "设定长期目标；已经有一个就改它".into(),
-                ),
-                ("/goal pause".into(), "暂停".into()),
+                ("/loop".into(), "看循环".into()),
+                ("/loop 10m <那句话>".into(), "每 10 分钟说一次".into()),
+                ("/loop stop".into(), "停下".into()),
             ],
         };
-        config.commands.take_core(std::slice::from_ref(&goal));
+        config.commands.take_core(std::slice::from_ref(&looped));
         let (_, rows) = lines(&config, 90, 0, usize::MAX);
         let text: Vec<String> = rows
             .iter()
             .map(|l| l.to_string().trim_end().to_string())
             .collect();
         for (form, said) in [
-            ("/goal", "看进度"),
-            ("/goal <目标>", "设定长期目标"),
-            ("/goal pause", "暂停"),
+            ("/loop", "看循环"),
+            ("/loop 10m <那句话>", "每 10 分钟说一次"),
+            ("/loop stop", "停下"),
         ] {
             assert!(
                 text.iter()

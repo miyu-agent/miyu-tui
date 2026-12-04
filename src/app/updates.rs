@@ -309,13 +309,12 @@ impl App {
         if matches!(update, Update::Refused { .. }) {
             self.opened();
         }
-        // 这几种拒绝只弹提示框，不写进正文（`tui.md`「正文」第 9 条）：认得的写自己的短话，命令清单里列着的弹核心的原话
-        // （「长期目标」第 2 条）。
+        // 这几种拒绝只弹提示框，不写进正文（`tui.md`「正文」第 9 条）：认得的写自己的短话。
         if let Update::Refused {
             reason: Some(reason),
-            message,
+            ..
         } = &update
-            && let Some(hint) = self.refusal_hint(reason, message)
+            && let Some(hint) = self.refusal_hint(reason)
         {
             // 会话一时读不了、等着再试的：同一回连带着被拒的（命令清单这些）不顶掉「几秒后自动重试」（`unread.rs`）
             if !(reason == "session_unavailable" && self.talk.reread.is_some()) {
@@ -348,13 +347,8 @@ impl App {
         }
         if let Update::CommandRan { command, said, .. } = &update {
             let said = said.trim_end().trim_end_matches(['。', '.']);
-            // `/goal` 看进度的：原文长了截原文，在哪一步、第几轮留着（「长期目标」第 1 条）。
-            let (text, tail) = match command.as_str() {
-                "goal" => super::goal::split_progress(said),
-                _ => (said, ""),
-            };
             if command != "clear" && !said.is_empty() {
-                self.receipt(command, text.to_string(), tail.to_string());
+                self.receipt(command, said.to_string());
             }
             return;
         }
@@ -482,19 +476,8 @@ impl App {
         }
     }
 
-    /// 被拒时弹的提示（原因码 `reason`、核心的原话 `message`）：认得的原因码写自己的短话；命令清单里列着的照核心的原话，
-    /// 去掉句末的句号，和别的提示一样；别的是 `None`，写进正文。
-    fn refusal_hint(&self, reason: &str, message: &str) -> Option<String> {
-        if let Some(hint) = self.config.text.refusal_hints.get(reason) {
-            return Some(hint.clone());
-        }
-        let listed = self
-            .config
-            .commands
-            .hinted_refusals
-            .iter()
-            .any(|r| r == reason);
-        let said = message.trim_end().trim_end_matches(['。', '.']);
-        (listed && !said.is_empty()).then(|| said.to_string())
+    /// 被拒时弹的提示（原因码 `reason`）：认得的原因码写自己的短话；别的是 `None`，写进正文。
+    fn refusal_hint(&self, reason: &str) -> Option<String> {
+        self.config.text.refusal_hints.get(reason).cloned()
     }
 }

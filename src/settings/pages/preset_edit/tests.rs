@@ -129,7 +129,7 @@ fn the_window_lists_the_name_then_features_and_their_tools() {
         {"id": "files", "name": "文件读写", "on": true, "installed": true, "tools": [
             {"name": "glob", "label": "找文件", "on": true},
             {"name": "grep", "label": "搜内容", "on": true}]},
-        {"id": "goal", "name": "长期目标", "on": true, "installed": false, "tools": []},
+        {"id": "voice", "name": "语音", "on": true, "installed": false, "tools": []},
         {"id": "commands", "name": "运行命令", "on": false, "installed": true,
          "tools": [{"name": "shell", "label": "执行命令", "on": false}]}]}));
     assert_eq!(

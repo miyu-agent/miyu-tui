@@ -15,7 +15,6 @@ mod shell;
 pub use failure::RetryAfter;
 mod foreign;
 mod fresh;
-mod goal;
 mod gone;
 mod hosted;
 mod jobs;
@@ -35,6 +34,7 @@ mod steps;
 mod stuck;
 mod switched;
 mod title;
+mod wake;
 pub use switched::set_names;
 mod turn;
 mod undo;
@@ -140,8 +140,6 @@ pub struct Transcript {
     pub limits: Limits,
     /// 这个会话钉的压缩触发线：窗口的百分之几（核心 CT-1，`/compact-line`）；跟着配置的是 `None`。
     pub compaction_pin: Option<u64>,
-    /// 长期目标现在的样子（订阅回应里的、推来的 `goal.changed`，核心 X-8 补）：输入框上边框右边照它写（「长期目标」第 5 条）。
-    pub goal: Option<crate::core::Goal>,
     /// 正在压缩的那一行是第几条（`compaction.rs`）。
     compacting: Option<usize>,
     /// 最近一次压缩失败了、或者自动压缩暂停了，后来没压好、没清空过（`stuck.rs`）。
@@ -399,12 +397,10 @@ impl Transcript {
             Push::HostedOutcome(index, outcome) => self.hosted_outcome(index, outcome),
             Push::Settled(interrupted) => self.settle_hosted(interrupted),
             // 别处来的话、后台任务：界面照会话、任务表先办了（`app/sessions.rs`），正文不直接收。
-            Push::GoalRound { seq, round } => self.goal_round(seq, round, &texts.goal),
             Push::Wake { seq, text, looping } => {
                 let (from, text) = texts.loops.woke(looping, text);
                 self.wake(seq, from, text);
             }
-            Push::Goal(goal) => self.goal = goal,
             Push::Foreign(_)
             | Push::JobStarted(_)
             | Push::JobEarlier(_)

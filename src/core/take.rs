@@ -33,7 +33,7 @@ pub(super) async fn take(
             return notify(update);
         }
         let reason = error["data"]["reason"].as_str().map(str::to_string);
-        // 用不了的斜杠命令照连接的语言说为什么（`data.why`，核心 O-6 再补），比原话具体（蓝图「长期目标」第 2 条）。扩展办
+        // 用不了的斜杠命令照连接的语言说为什么（`data.why`，核心 O-6 再补），比原话具体。扩展办
         // 命令出了错的（`command_failed`，核心 X-14 下）：`why` 是扩展的原话，接在「命令执行失败」下一行，两句都给人看。
         let said = error["message"].as_str().unwrap_or_default();
         let message = match (reason.as_deref(), error["data"]["why"].as_str()) {
@@ -308,15 +308,6 @@ pub(super) async fn take(
                 if !notify(Update::Elsewhere { session, update }) {
                     return false;
                 }
-            }
-            // 长期目标（核心 X-8 补）：重订的回应里是这一刻的，没有目标的不写，照清掉了办。
-            let goal = super::push::read_goal(&reply["goal"]);
-            let update = Box::new(Update::Push(Push::Goal(goal)));
-            if !notify(Update::Elsewhere {
-                session: session.clone(),
-                update,
-            }) {
-                return false;
             }
             if let Some(cwd) = super::connect::workspace(reply) {
                 let update = Box::new(Update::Workspace { cwd });

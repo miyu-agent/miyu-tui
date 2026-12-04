@@ -84,13 +84,6 @@ pub(super) fn request(
             "command.run",
             json!({"session": session, "text": "/dream stop"}),
         ),
-        Command::Goal(words) => {
-            let text = match words.as_str() {
-                "" => "/goal".to_string(),
-                words => format!("/goal {words}"),
-            };
-            ("command.run", json!({"session": session, "text": text}))
-        }
         Command::Recap => ("session.recap", json!({"session": session})),
         Command::Configure(reference) => (
             "session.configure",

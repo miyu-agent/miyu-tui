@@ -259,11 +259,11 @@ fn up_and_down_stay_in_a_column_and_left_right_go_to_the_nearest_line() {
 #[test]
 fn features_written_but_not_installed_follow_in_a_last_unnamed_part() {
     let tree = read(&json!({
-        "features": [{"id": "goal", "name": "长期目标", "on": true, "installed": false}],
+        "features": [{"id": "voice", "name": "语音", "on": true, "installed": false}],
         "sections": [{"id": "tasks", "kind": "group", "name": "任务和定时", "items": [
             {"id": "todo", "name": "待办清单", "on": true}]}]}));
     assert_eq!(tree.sections.len(), 2);
-    assert_eq!(tree.features[1].name, "长期目标");
+    assert_eq!(tree.features[1].name, "语音");
     assert!(!tree.features[1].installed);
     assert_eq!(section_rows(&tree, 1), [Row::Feature(1)], "不写组名");
     assert!(!selectable(&tree, Row::Feature(1)));

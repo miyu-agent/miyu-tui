@@ -35,7 +35,6 @@ impl Default for Transcript {
             cache: CacheWatch::default(),
             limits: Limits::default(),
             compaction_pin: None,
-            goal: None,
             compacting: None,
             compaction_trouble: false,
             manual_compaction: false,

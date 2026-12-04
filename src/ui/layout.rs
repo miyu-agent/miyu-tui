@@ -30,10 +30,8 @@ pub struct Areas {
     pub pulse: Rect,
     /// 排队的消息，一条一行，列在运行状态行下面；没有的高是 0。
     pub queued: Rect,
-    /// 框上面紧挨着的那一行（和框里的字一样宽）：长期目标的进度右对齐写在这里（`goal_tag.rs`）；放不下的高是 0。
-    pub goal: Rect,
-    /// 那一行里长期目标的字占的那一截（点它开浮窗、悬停变手）；没写的是空的（`goal_tag.rs`）。
-    pub goal_text: Rect,
+    /// 框上面紧挨着的那一行（和框里的字一样宽）：循环的下一次右对齐写在这里（`loop_tag.rs`）；放不下的高是 0。
+    pub above: Rect,
     /// 抽屉往下滑了几行（`body_view/slide.rs`）：框的下边不画，抽屉底下这么多行减一行裁掉；0 是在原位。
     pub slid: u16,
     /// 首页的吉祥物；不在首页、放不下时高是 0（`tui.md`「空会话的首页」）。
@@ -146,7 +144,7 @@ pub fn areas(
         footer,
         pulse,
         queued,
-        goal: Rect::new(side_x, frame.y.saturating_sub(1), side_width, 1).intersection(Rect::new(
+        above: Rect::new(side_x, frame.y.saturating_sub(1), side_width, 1).intersection(Rect::new(
             area.x,
             area.y,
             area.width,

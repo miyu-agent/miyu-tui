@@ -85,8 +85,8 @@ pub use personas::{
     Persona, Preset, preset_param, read_personas, read_preset_files, read_presets, session_preset,
 };
 pub use push::{
-    Asking, Attached, Block, CallError, Compaction, Goal, GoalState, JobEnd, JobLines, JobReason,
-    JobStart, Outcome, Push, Sender, Sent, ShellRan, Shown, Speaker, Spoken, Usage, Voice,
+    Asking, Attached, Block, CallError, Compaction, JobEnd, JobLines, JobReason, JobStart, Outcome,
+    Push, Sender, Sent, ShellRan, Shown, Speaker, Spoken, Usage, Voice,
 };
 use rpc::Rpc;
 pub use sessions::{
@@ -283,8 +283,6 @@ pub enum Command {
         /// 参数：一个对象。
         params: serde_json::Value,
     },
-    /// `/goal` 交给核心办（`command.run`，核心 X-8），带着后面的字；会话还没开时先开会话（蓝图「长期目标」第 3 条）。
-    Goal(String),
     /// 要一段回顾（`session.recap`，`/recap`）。
     Recap,
     /// 改名（`session.set_meta`，`/rename 新标题`）；`None` 是去掉标题（`/rename -`，回到照第一句话写）。
