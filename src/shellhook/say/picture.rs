@@ -9,6 +9,8 @@ use std::path::Path;
 use base64::Engine;
 use ratatui::text::{Line, Span};
 
+use super::printed::Printed;
+
 /// 记号那一行打头的字（私用区，正文里不会有）：后面接 blob 的哈希。
 const MARK: char = '\u{F0E33}';
 
@@ -91,22 +93,22 @@ impl Pictures {
     }
 
     /// 活动区：记号那一行换成「\[图片\] 标题」（还会变的不印图：活动区每一帧擦了重画，图会留下残影）。
-    pub fn live(&self, lines: &[Line<'static>]) -> Vec<Line<'static>> {
+    pub fn live(&self, lines: &[Printed]) -> Vec<Printed> {
         lines
             .iter()
-            .map(|line| match self.ready(line) {
+            .map(|printed| match self.ready(&printed.line) {
                 Some(Made::Ready { label, .. }) => {
-                    Line::from(Span::styled(label.clone(), crate::theme::md_image()))
+                    Line::from(Span::styled(label.clone(), crate::theme::md_image())).into()
                 }
-                _ => line.clone(),
+                _ => printed.clone(),
             })
             .collect()
     }
 
     /// 定下来印进滚动区的几行（`lines` 和画好的 `strings` 一一对应）：记号那一行换成图。
-    pub fn settle(&self, lines: &[Line<'static>], strings: &mut [String]) {
-        for (line, out) in lines.iter().zip(strings.iter_mut()) {
-            if let Some(Made::Ready { apc, .. }) = self.ready(line) {
+    pub fn settle(&self, lines: &[Printed], strings: &mut [String]) {
+        for (printed, out) in lines.iter().zip(strings.iter_mut()) {
+            if let Some(Made::Ready { apc, .. }) = self.ready(&printed.line) {
                 out.clone_from(apc);
             }
         }

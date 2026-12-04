@@ -34,8 +34,13 @@ impl Renderer<'_> {
                 .push(Piece::linked("]", theme::md_image(), &url));
             self.image(&url);
         }
-        if image || (self.addresses && label.trim() != url) {
+        if image {
             self.pieces.extend(links::address(&url));
+        } else if self.addresses && label.trim() != url {
+            // shell 里接的地址：地址本身是链接（折成两行的终端认不全，OSC 8 两截都能点），尖括号不是。
+            let [mut left, address, mut right] = links::address(&url);
+            (left.link, right.link) = (None, None);
+            self.pieces.extend([left, address, right]);
         } else if label.trim() == url {
             // 只有地址的（`<地址>`）用地址色，和 `<地址>` 里那一截一个样（蓝图第 9 条）。
             let style = self.style().patch(theme::md_url());

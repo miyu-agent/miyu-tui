@@ -18,6 +18,7 @@ use ratatui::style::Style;
 use ratatui::text::Line;
 use unicode_width::UnicodeWidthStr;
 
+use super::printed::{self, Link, Printed};
 use crate::theme;
 
 /// 活动区里写字的那一格：第几行、第几列，光标亮在那里。答话时一开始就停在输入那一行（2026-10-23 项目主人：「为什么不在
@@ -158,6 +159,17 @@ impl<W: Write> Painter<W> {
         height: u16,
         draw: impl FnOnce(&mut ratatui::Frame),
     ) -> io::Result<Vec<String>> {
+        self.render_linked(width, height, draw, &[])
+    }
+
+    /// 同 [`Painter::render`]，`links` 是每一行上的链接（第几行对第几个），写成 OSC 8（`printed.rs`）。
+    fn render_linked(
+        &self,
+        width: u16,
+        height: u16,
+        draw: impl FnOnce(&mut ratatui::Frame),
+        links: &[&[Link]],
+    ) -> io::Result<Vec<String>> {
         if width == 0 || height == 0 {
             return Ok(Vec::new());
         }
@@ -174,28 +186,54 @@ impl<W: Write> Painter<W> {
                 }
             })
             .map_err(io::Error::other)?;
-        Ok(ansi_lines(completed.buffer))
+        Ok(ansi_lines(completed.buffer, links))
     }
 
     /// 画好的这几行（[`Line`]）照 [`Painter::render`] 收拾成带颜色的字。
     pub fn lines(&self, width: u16, lines: &[Line<'static>]) -> io::Result<Vec<String>> {
+        self.laid_out(width, lines.iter(), &[])
+    }
+
+    /// 同 [`Painter::lines`]，排好的行带着链接（[`Printed`]）。
+    pub fn printed(&self, width: u16, lines: &[Printed]) -> io::Result<Vec<String>> {
+        let links: Vec<&[Link]> = lines.iter().map(|p| p.links.as_slice()).collect();
+        self.laid_out(width, lines.iter().map(|p| &p.line), &links)
+    }
+
+    fn laid_out<'a>(
+        &self,
+        width: u16,
+        lines: impl ExactSizeIterator<Item = &'a Line<'static>>,
+        links: &[&[Link]],
+    ) -> io::Result<Vec<String>> {
         let height = u16::try_from(lines.len()).unwrap_or(u16::MAX);
-        self.render(width, height, |frame| {
+        let draw = |frame: &mut ratatui::Frame| {
             let area = frame.area();
             for (y, line) in (0..height).zip(lines) {
                 frame
                     .buffer_mut()
                     .set_line(area.x, area.y + y, line, area.width);
             }
-        })
+        };
+        self.render_linked(width, height, draw, links)
     }
 }
 
-/// 画布一行一行写成带颜色的字：宽字只写一次（后面那格跳过），行尾没颜色的空格不写（写满一行终端会自己折行）。
-pub fn ansi_lines(buffer: &Buffer) -> Vec<String> {
+/// 画布一行一行写成带颜色的字：宽字只写一次（后面那格跳过），行尾没颜色的空格不写（写满一行终端会自己折行）。`links` 是
+/// 每一行上的链接（第几行对第几个，没有的不写）：进链接的那一格前写 OSC 8 的开头，出来时、行尾收尾，不跨行开着（终端折行、
+/// 往上翻时每一行自己是完整的）。
+pub fn ansi_lines(buffer: &Buffer, links: &[&[Link]]) -> Vec<String> {
     let area = buffer.area;
     (area.y..area.y + area.height)
         .map(|y| {
+            // 这一行上包得了的链接：列、OSC 8 的开头（`printed::open`，认不得的地址照字印）。
+            let here: Vec<(u16, u16, String)> = links
+                .get(usize::from(y - area.y))
+                .copied()
+                .unwrap_or_default()
+                .iter()
+                .filter_map(|(from, to, url)| Some((*from, *to, printed::open(url)?)))
+                .collect();
             let cells: Vec<_> = (area.x..area.x + area.width)
                 .filter_map(|x| buffer.cell((x, y)))
                 .collect();
@@ -206,10 +244,25 @@ pub fn ansi_lines(buffer: &Buffer) -> Vec<String> {
             let mut out = String::new();
             let mut last: Option<Style> = None;
             let mut skip = 0;
-            for cell in &cells[..end] {
+            // 开着的是第几个链接：换了才写。
+            let mut linked: Option<usize> = None;
+            for (x, cell) in cells[..end].iter().enumerate() {
                 if skip > 0 {
                     skip -= 1;
                     continue;
+                }
+                let x = u16::try_from(x).unwrap_or(u16::MAX);
+                let at = here
+                    .iter()
+                    .position(|(from, to, _)| (*from..*to).contains(&x));
+                if linked != at {
+                    if linked.is_some() {
+                        out.push_str(printed::CLOSE);
+                    }
+                    if let Some(i) = at {
+                        out.push_str(&here[i].2);
+                    }
+                    linked = at;
                 }
                 let style = cell.style();
                 if last != Some(style) {
@@ -227,6 +280,9 @@ pub fn ansi_lines(buffer: &Buffer) -> Vec<String> {
                 }
                 out.push_str(cell.symbol());
                 skip = cell.symbol().width().saturating_sub(1);
+            }
+            if linked.is_some() {
+                out.push_str(printed::CLOSE);
             }
             if last.is_some() {
                 out.push_str("\u{1b}[0m");

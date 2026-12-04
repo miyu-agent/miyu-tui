@@ -74,3 +74,41 @@ fn a_frame_replaces_the_live_area_and_settled_lines_stay() {
         "包在同步输出里"
     );
 }
+
+/// 链接写成 OSC 8（`printed.rs`）：标题那几格前开、后收，每行各自收尾；认不得的地址照字印。
+#[test]
+fn links_are_wrapped_in_osc8_per_line() {
+    use crate::shellhook::say::printed::{CLOSE, Printed};
+    let open = "\u{1b}]8;;https://example.com/a\u{1b}\\";
+    let lines = [
+        Printed {
+            line: Line::raw("见 仓库 <https://example.com/a>"),
+            links: vec![(3, 7, "https://example.com/a".into())],
+        },
+        Printed {
+            line: Line::raw("续行"),
+            links: vec![(0, 4, "https://example.com/a".into())],
+        },
+        Printed {
+            line: Line::raw("本机 文件"),
+            links: vec![(5, 9, "/tmp/a.png".into())],
+        },
+    ];
+    let out = painter().printed(40, &lines).unwrap();
+    assert!(
+        out[0].contains(&format!("{open}仓库{CLOSE}")),
+        "{:?}",
+        out[0]
+    );
+    assert!(
+        !out[0][out[0].find(CLOSE).unwrap()..].contains("\u{1b}]8;;h"),
+        "地址那一截不包"
+    );
+    // 折行的每行各自开、收：开和收逐行配对。
+    for line in &out[..2] {
+        assert_eq!(line.matches(open).count(), 1, "{line:?}");
+        assert_eq!(line.matches(CLOSE).count(), 1, "{line:?}");
+        assert!(line.find(open) < line.find(CLOSE), "{line:?}");
+    }
+    assert!(!out[2].contains("\u{1b}]8"), "本机路径不包：{:?}", out[2]);
+}

@@ -1,6 +1,7 @@
 use super::{Media, Scope, View};
 use crate::config::Config;
 use crate::human::Human;
+use crate::shellhook::say::printed::Printed;
 use crate::transcript::{Entry, JobMark, Kind, Segment, Step, StepKind, Transcript};
 
 fn said(transcript: &mut Transcript, kind: Kind, turn: Option<u64>, text: &str) {
@@ -11,6 +12,18 @@ fn said(transcript: &mut Transcript, kind: Kind, turn: Option<u64>, text: &str) 
 }
 
 fn plain(scope: Scope, transcript: &Transcript) -> String {
+    with_view(|view| {
+        view.rows_held(transcript, scope, true)
+            .0
+            .iter()
+            .map(|r| r.plain())
+            .collect::<Vec<_>>()
+            .join("\n")
+    })
+}
+
+/// 内置配置、80×40 的一个 [`View`]。
+fn with_view<T>(f: impl FnOnce(&View) -> T) -> T {
     let config = Config::builtin().unwrap();
     let human = Human::default();
     let media = Media::new(&config);
@@ -25,12 +38,7 @@ fn plain(scope: Scope, transcript: &Transcript) -> String {
         frame: 0,
         speaker: crate::ui::voice_rows::Speaker::default(),
     };
-    view.rows_held(transcript, scope, true)
-        .0
-        .iter()
-        .map(|r| r.plain())
-        .collect::<Vec<_>>()
-        .join("\n")
+    f(&view)
 }
 
 #[test]
@@ -78,11 +86,12 @@ fn lines_from_an_unsettled_timeline_on_are_held_back_from_the_scrollback() {
     steps.segment = Some(segment);
     transcript.entries.push(steps);
     said(&mut transcript, Kind::Reply, Some(5), "后面那段");
-    let text = |lines: &[ratatui::text::Line]| {
+    let text = |lines: &[Printed]| {
         lines
             .iter()
             .map(|l| {
-                l.spans
+                l.line
+                    .spans
                     .iter()
                     .map(|s| s.content.as_ref())
                     .collect::<String>()
@@ -128,11 +137,11 @@ fn lines_fit_the_terminal_width_with_the_slot_in_front() {
     );
     let lines = view.lines(&transcript, Scope::Turns(vec![5]), false);
     for line in &lines {
-        assert!(line.width() <= 40, "超出终端宽：{line:?}");
+        assert!(line.line.width() <= 40, "超出终端宽：{line:?}");
     }
     let text: Vec<String> = lines
         .iter()
-        .map(|l| l.spans.iter().map(|s| s.content.as_ref()).collect())
+        .map(|l| l.line.spans.iter().map(|s| s.content.as_ref()).collect())
         .collect();
     assert!(
         text.iter().any(|l| l.trim_end().ends_with('┐')),
@@ -166,11 +175,12 @@ fn settled_lines_never_end_with_the_spinner() {
     );
     transcript.note(Kind::Note, "已开始循环：每 10m · 看一眼".into());
     assert!(transcript.waiting(), "那一轮在跑、还没出字");
-    let text = |lines: Vec<ratatui::text::Line<'static>>| {
+    let text = |lines: Vec<Printed>| {
         lines
             .iter()
             .map(|l| {
-                l.spans
+                l.line
+                    .spans
                     .iter()
                     .map(|s| s.content.as_ref())
                     .collect::<String>()
@@ -211,7 +221,7 @@ fn an_opened_thought_keeps_the_rail_in_the_shell() {
     let mut steps = Entry::new(9, Kind::Steps, String::new());
     steps.turn = Some(5);
     let mut segment = Segment::new();
-    for text in ["第一段思考", "第二段思考"] {
+    for text in ["第一段思考\n\n第一段第二节", "第二段思考"] {
         segment
             .steps
             .push(Step::new(StepKind::Thought { text: text.into() }));
@@ -246,6 +256,10 @@ fn an_opened_thought_keeps_the_rail_in_the_shell() {
             "左边有竖线、和步与步之间的同一列：{lines:#?}"
         );
     }
+    // 段落之间的空行留着、带竖线（同预览，2026-12-04 同 lite2 对齐）。
+    let first = lines.iter().position(|l| l.contains("第一段思考")).unwrap();
+    assert_eq!(lines[first + 1].trim(), rail.as_str(), "{lines:#?}");
+    assert!(lines[first + 2].contains("第一段第二节"), "{lines:#?}");
     let header = lines.iter().find(|l| l.contains("已思考")).unwrap();
     assert!(
         !header.contains(rail.as_str()),
@@ -277,5 +291,35 @@ fn links_printed_in_the_shell_keep_their_address() {
         text.matches("https://example.com/doc").count(),
         1,
         "只有地址的写一次：{text}"
+    );
+    // 印的时候链接那几格包 OSC 8（`paint.rs`）：标题一截、后面接的地址一截，尖括号不包。
+    let lines = with_view(|view| view.lines(&transcript, Scope::Turns(vec![5]), false));
+    let line = lines
+        .iter()
+        .find(|p| !p.links.is_empty())
+        .expect("回答那一行带链接");
+    let cells: String = line
+        .line
+        .spans
+        .iter()
+        .flat_map(|s| s.content.chars())
+        .collect();
+    let col = |text: &str| {
+        let at = cells.find(text).unwrap();
+        u16::try_from(unicode_width::UnicodeWidthStr::width(&cells[..at])).unwrap()
+    };
+    let url = "https://example.com/miyu";
+    let (title, address) = (col("Miyu 仓库"), col(url));
+    let ours: Vec<(u16, u16)> = line
+        .links
+        .iter()
+        .filter(|(_, _, u)| u == url)
+        .map(|(from, to, _)| (*from, *to))
+        .collect();
+    assert_eq!(
+        ours,
+        [(title, title + 9), (address, address + 24)],
+        "{:?}",
+        line.links
     );
 }

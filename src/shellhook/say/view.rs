@@ -5,6 +5,7 @@ use std::cell::RefCell;
 
 use ratatui::text::Line;
 
+use super::printed::Printed;
 use crate::config::Config;
 use crate::diagrams::Diagrams;
 use crate::figures::Figures;
@@ -130,21 +131,17 @@ impl View<'_> {
             let shown = entry.shown.is_some();
             let timeline = entry.segment.is_some();
             rows.extend(
-                entry_rows(i, entry, &ctx)
-                    .into_iter()
-                    .filter_map(|row| {
-                        if timeline {
-                            railed(row, &ctx)
-                        } else {
-                            Some(row)
-                        }
-                    })
-                    .map(|mut row| {
-                        if shown && row.target.is_none() {
-                            row.target = Some(Target::Entry(i));
-                        }
-                        row
-                    }),
+                {
+                    let rows = entry_rows(i, entry, &ctx);
+                    if timeline { railed(rows, &ctx) } else { rows }
+                }
+                .into_iter()
+                .map(|mut row| {
+                    if shown && row.target.is_none() {
+                        row.target = Some(Target::Entry(i));
+                    }
+                    row
+                }),
             );
         }
         let held = held.unwrap_or(rows.len());
@@ -158,7 +155,7 @@ impl View<'_> {
     /// shell 里点不开：「点击打开」那一行换成文件的路径（同一天项目主人：点不开的不必印）。`todos` 时末尾接待办。末尾不转：
     /// 收工时还有一轮在等第一个字（`/loop` 回执的同一刻开了第一次那一轮，不是这句话开的、不跟），转圈留在提示符上面擦不掉
     /// （2026-11-18 截图）。
-    pub fn lines(&self, transcript: &Transcript, scope: Scope, todos: bool) -> Vec<Line<'static>> {
+    pub fn lines(&self, transcript: &Transcript, scope: Scope, todos: bool) -> Vec<Printed> {
         self.laid(transcript, scope, todos, false).0
     }
 
@@ -169,7 +166,7 @@ impl View<'_> {
         transcript: &Transcript,
         scope: Scope,
         todos: bool,
-    ) -> (Vec<Line<'static>>, usize) {
+    ) -> (Vec<Printed>, usize) {
         self.laid(transcript, scope, todos, true)
     }
 
@@ -179,9 +176,9 @@ impl View<'_> {
         scope: Scope,
         todos: bool,
         spinning: bool,
-    ) -> (Vec<Line<'static>>, usize) {
+    ) -> (Vec<Printed>, usize) {
         let open = &self.config.text.shown.open;
-        let mut lines: Vec<Line<'static>> = Vec::new();
+        let mut lines: Vec<Printed> = Vec::new();
         let (rows, held_rows) = self.rows_held(transcript, scope, spinning);
         let mut held = None;
         let mut pictured = None;
@@ -197,31 +194,31 @@ impl View<'_> {
             {
                 pictured = Some(at);
                 if let Some(picture) = self.picture(shown, &row) {
-                    lines.extend(picture);
+                    lines.extend(picture.into_iter().map(Printed::from));
                     continue;
                 }
                 if let crate::shown_files::Found::Here(path) = crate::shown_files::find(shown) {
                     let indent = " ".repeat(usize::from(row.content_x));
                     let path = format!("{indent}{}", path.display());
-                    lines.push(row.line);
-                    lines.push(Line::styled(path, crate::theme::dim()));
+                    lines.push(Printed::of(row));
+                    lines.push(Line::styled(path, crate::theme::dim()).into());
                     continue;
                 }
             }
             if row.plain().trim() == open.trim() {
                 if let Some(path) = shown_path(transcript, row.target) {
                     let indent = " ".repeat(usize::from(row.content_x));
-                    lines.push(Line::styled(format!("{indent}{path}"), crate::theme::dim()));
+                    lines.push(Line::styled(format!("{indent}{path}"), crate::theme::dim()).into());
                 }
                 continue;
             }
-            lines.push(row.line);
+            lines.push(Printed::of(row));
         }
         // 开头的空行（只有缩进、两格槽的也算）去掉，再空一行：不然等第一个字时空两行（2026-10-20 项目主人验收）。
         let mut held = held.unwrap_or(lines.len());
         while lines
             .first()
-            .is_some_and(|l| l.spans.iter().all(|s| s.content.trim().is_empty()))
+            .is_some_and(|l| l.line.spans.iter().all(|s| s.content.trim().is_empty()))
         {
             lines.remove(0);
             held = held.saturating_sub(1);
@@ -230,16 +227,16 @@ impl View<'_> {
             let list =
                 crate::ui::todo_lines(self.board, self.config, self.width.saturating_sub(2), false);
             if !list.is_empty() {
-                lines.push(Line::default());
+                lines.push(Printed::default());
                 lines.extend(list.into_iter().map(|l| {
                     let mut spans = vec![ratatui::text::Span::raw("  ")];
                     spans.extend(l.spans);
-                    Line::from(spans)
+                    Line::from(spans).into()
                 }));
             }
         }
         if !lines.is_empty() {
-            lines.insert(0, Line::default());
+            lines.insert(0, Printed::default());
             held += 1;
         }
         (lines, held)
@@ -307,32 +304,55 @@ impl View<'_> {
     }
 }
 
-/// 卡片那一行指着的展示的文件路径：找不到那一条的（行没带指向）照这一轮最后一张卡片。
 /// 时间线里点开的一步（设置里思考照展开、点开的工具）：终端界面整块铺底色，shell 里不铺（2026-12-04 主人：「在 tui 里有背景所以没事，
 /// 但是在终端集成里有些违和」，展开的思考左边没有线、上下空着）。点开的那一步，图标在引子里（缩进、两格槽之后那一格），内容行的
-/// 引子是空白：空白的引子换成和步与步之间、预览一样的暗色竖线，标题行（引子是图标）不动；只为铺底色垫的上下空行不要（不然和步与步
-/// 之间那一行竖线叠成两行）。交回 `None` 是不要这一行。
-fn railed(mut row: Row, ctx: &Ctx) -> Option<Row> {
+/// 引子是空白：空白的引子换成和步与步之间、预览一样的暗色竖线，标题行（引子是图标）不动。只为铺底色垫的空行（紧跟标题的、
+/// 这一块最后的）不要，不然和步与步之间那一行竖线叠成两行；段落之间的空行留着、带竖线，同预览。
+fn railed(rows: Vec<Row>, ctx: &Ctx) -> Vec<Row> {
     use ratatui::text::Span;
-    if !row.shade {
-        return Some(row);
-    }
-    if row.line.spans.iter().all(|s| s.content.trim().is_empty()) {
-        return None;
-    }
-    if let Some(lead) = row.line.spans.get_mut(2)
-        && lead.content.trim().is_empty()
-        && lead.content.len() >= 2
-    {
-        let rest = lead.content[2..].to_string();
-        *lead = Span::styled(
-            format!("{} {rest}", ctx.config.timeline.line),
-            crate::theme::dim(),
-        );
-    }
-    Some(row)
+    let blank = |row: &Row| row.line.spans.iter().all(|s| s.content.trim().is_empty());
+    // 引子那一格有字的是标题（图标）。
+    let header = |row: &Row| {
+        row.shade
+            && row
+                .line
+                .spans
+                .get(2)
+                .is_some_and(|s| !s.content.trim().is_empty())
+    };
+    // 垫的：这一块里紧跟标题（或块头）的、紧挨块尾（或下一步标题）的空行。
+    let padding: Vec<bool> = (0..rows.len())
+        .map(|i| {
+            let row = &rows[i];
+            let before = i.checked_sub(1).map(|b| &rows[b]);
+            let after = rows.get(i + 1);
+            row.shade
+                && blank(row)
+                && (before.is_none_or(|b| !b.shade || header(b))
+                    || after.is_none_or(|a| !a.shade || header(a)))
+        })
+        .collect();
+    rows.into_iter()
+        .zip(padding)
+        .filter(|(_, padding)| !padding)
+        .map(|(mut row, _)| {
+            if row.shade
+                && let Some(lead) = row.line.spans.get_mut(2)
+                && lead.content.trim().is_empty()
+                && lead.content.len() >= 2
+            {
+                let rest = lead.content[2..].to_string();
+                *lead = Span::styled(
+                    format!("{} {rest}", ctx.config.timeline.line),
+                    crate::theme::dim(),
+                );
+            }
+            row
+        })
+        .collect()
 }
 
+/// 卡片那一行指着的展示的文件路径：找不到那一条的（行没带指向）照这一轮最后一张卡片。
 fn shown_path(transcript: &Transcript, target: Option<crate::ui::rows::Target>) -> Option<String> {
     let at = match target {
         Some(crate::ui::rows::Target::Entry(i)) => transcript.entries.get(i),
