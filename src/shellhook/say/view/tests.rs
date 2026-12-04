@@ -186,6 +186,77 @@ fn settled_lines_never_end_with_the_spinner() {
     assert_eq!(text(live).len(), 2, "活动区末尾转着");
 }
 
+/// 2026-12-04 主人：思考设成展开，shell 里展开的思考左边没有线、上下空着（终端界面有底色所以没事）。铺底色的行左边画竖线，
+/// 只为底色垫的空行不要。
+#[test]
+fn an_opened_thought_keeps_the_rail_in_the_shell() {
+    let mut config = Config::builtin().unwrap();
+    config.timeline.expand.thought = true;
+    // 做完不收成一行：截图里是展开着的一段
+    config.timeline.fold = false;
+    let human = Human::default();
+    let media = Media::new(&config);
+    let board = crate::jobs::Board::default();
+    let view = View {
+        config: &config,
+        human: &human,
+        media: &media,
+        board: &board,
+        width: 80,
+        height: 40,
+        frame: 0,
+        speaker: crate::ui::voice_rows::Speaker::default(),
+    };
+    let mut transcript = Transcript::default();
+    let mut steps = Entry::new(9, Kind::Steps, String::new());
+    steps.turn = Some(5);
+    let mut segment = Segment::new();
+    for text in ["第一段思考", "第二段思考"] {
+        segment
+            .steps
+            .push(Step::new(StepKind::Thought { text: text.into() }));
+    }
+    segment.finish_at(std::time::Instant::now());
+    steps.segment = Some(segment);
+    transcript.entries.push(steps);
+    let lines: Vec<String> = view
+        .rows_held(&transcript, Scope::Turns(vec![5]), true)
+        .0
+        .iter()
+        .map(|r| {
+            r.line
+                .spans
+                .iter()
+                .map(|s| s.content.as_ref())
+                .collect::<String>()
+        })
+        .collect();
+    let rail = &config.timeline.line;
+    // 竖线和步与步之间那一行的竖线同一列
+    let column = lines
+        .iter()
+        .find(|l| l.trim() == rail.as_str())
+        .and_then(|l| l.find(rail.as_str()))
+        .unwrap();
+    for text in ["第一段思考", "第二段思考"] {
+        let line = lines.iter().find(|l| l.contains(text)).unwrap();
+        assert_eq!(
+            line.find(rail.as_str()),
+            Some(column),
+            "左边有竖线、和步与步之间的同一列：{lines:#?}"
+        );
+    }
+    let header = lines.iter().find(|l| l.contains("已思考")).unwrap();
+    assert!(
+        !header.contains(rail.as_str()),
+        "标题行有图标，不画竖线：{header:?}"
+    );
+    assert!(
+        !lines.iter().any(|l| l.trim().is_empty()),
+        "只为底色垫的空行不要：{lines:#?}"
+    );
+}
+
 /// 2026-12-04 主人：shell 里印进终端的字点不了，`[标题](地址)` 只写标题以后地址也看不到了（W-1318 定的是 shellhook 保留地址）。
 /// shell 里照原文接 ` <地址>`，只有地址的写一次；终端界面照旧只写标题（`markdown/tests.rs`）。
 #[test]
