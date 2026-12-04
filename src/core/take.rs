@@ -115,6 +115,7 @@ pub(super) async fn take(
             // 日志中间坏了的只能看、一时读不了的再试（`unread.rs`）。
             Some(Awaiting::Replay(session) | Awaiting::Rejoin(session)) => {
                 link.replays.remove(&session);
+                link.refused_subscribe(&session, reason.as_deref());
                 let unread =
                     super::unread::refused(&session, reason.as_deref(), &error["data"], false);
                 let gone = link.gone(&session, reason.as_deref());
@@ -152,8 +153,11 @@ pub(super) async fn take(
             let report = Report::read(&message["result"]);
             return notify(Update::Undone { restore, report });
         }
-        // 说的话、重做成了：落盘、开轮都照推送来，回应不用管。
-        Some(Awaiting::Send | Awaiting::Redo) => return true,
+        // 说的话、重做成了：落盘、开轮都照推送来，回应不用管；会话停过、订阅被拒的，这时核心已经重新载入，重新订阅（审计 M-5）。
+        Some(Awaiting::Send | Awaiting::Redo) => {
+            switch::rejoin_stopped(rpc, link, awaiting).await;
+            return true;
+        }
         // 退回排队的话成了：照推送（`message.withdrawn`）把字放回输入框，回应不用管。
         Some(Awaiting::Withdraw) => return true,
         // 回顾：写成了的已经照推送（`session.recapped`）画过；交回上一句的核心不推，照回应画（蓝图「回顾」第 3 条）。
