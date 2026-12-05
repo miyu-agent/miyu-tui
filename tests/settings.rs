@@ -289,9 +289,11 @@ fn the_general_page_comes_first_changes_a_select_resets_it_and_the_personas_page
         "{}",
         menu.join("\n")
     );
+    // 人格接在用户后面（原来看「隐私与安全」底下的「权限」，核心 UX-2 把那一组挪进了「高级」）。
     assert!(
-        at("权限") < at("人格和记忆") && at("人格和记忆") < at("高级"),
-        "人格在权限后面、高级前面"
+        at("用户") < at("人格和记忆") && at("人格和记忆") < at("高级"),
+        "人格在用户后面、高级前面：\n{}",
+        menu.join("\n")
     );
     tui.key(b"\r");
     tui.wait_for("界面语言");
@@ -444,11 +446,11 @@ fn the_mascot_item_offers_the_built_in_one_first() {
 #[test]
 fn a_second_config_page_draws_the_whole_menu_from_its_first_frame() {
     // 2026-10-21 项目主人：「/config 打开配置菜单闪了一下」——清单读回来以前主菜单只画了两项、底下写「正在加载配置…」。
-    // 记下上次读到的清单，第一帧就照它画整张菜单。
+    // 记下上次读到的清单，第一帧就照它画整张菜单。整张菜单以最后一项「高级」为准（原来等「隐私与安全」，核心 UX-2 撤了那一页）。
     let home = Home::new(Script::new([]));
     {
         let mut first = home.tui_args("zh_CN.UTF-8", &["--page", "config"]);
-        first.wait_for("隐私与安全");
+        first.wait_for("高级");
         // 等清单记下了再关（2026-11-18，终端 main 53e38905 那一轮 macOS CI 红过）：记下的样子要配置项、清单都读到了才写
         // （`app/look.rs` 的 `save_look`），配置项比清单晚到时，原来画出整张菜单以后只等 300 毫秒就关，还没写下，
         // 第二回起来没有清单可照，先画了「正在加载配置…」。
@@ -463,7 +465,7 @@ fn a_second_config_page_draws_the_whole_menu_from_its_first_frame() {
     }
     let mut tui = home.tui_args("zh_CN.UTF-8", &["--page", "config"]);
     let start = tui.record_from_here();
-    tui.wait_for("隐私与安全");
+    tui.wait_for("高级");
     tui.pump(Duration::from_millis(500));
     let recorded = tui.recorded();
     let frames = support::frames(start, &recorded);
@@ -474,7 +476,7 @@ fn a_second_config_page_draws_the_whole_menu_from_its_first_frame() {
     {
         let text = frame.join("\n");
         assert!(
-            text.contains("通用") && text.contains("隐私与安全"),
+            text.contains("通用") && text.contains("高级"),
             "有一帧菜单不全：\n{text}"
         );
         assert!(!text.contains("正在加载配置"), "{text}");

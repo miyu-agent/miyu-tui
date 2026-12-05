@@ -112,8 +112,6 @@ pub const GENERAL: &str = "general";
 pub const APPEARANCE: &str = "appearance";
 /// 「用户」页（核心 P-9 再补）：主菜单紧跟「通用」（「配置页」第 46 条）。
 pub const USER: &str = "user";
-/// 「隐私与安全」页（核心 5-15 下）：主菜单排在「用户」后面、「外观」前面（2026-10-21 项目主人照推荐定，同核心、网页的先后）。
-pub const PRIVACY: &str = "privacy";
 /// 核心的「新会话」一组（核心排着做，2026-10-23）。
 const NEW_SESSION: &str = "new_session";
 /// 「新会话不再询问人格预设」。
