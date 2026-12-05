@@ -98,20 +98,33 @@ impl App {
     }
 
     /// 退回第 `row` 条排着队的话（`session.withdraw`）：她这一轮照跑，核心推 `message.withdrawn`，字照退回的那一套放回
-    /// 输入框（`put_returned`）。还没落盘、没有序号的不管（2026-10-22 项目主人：「不如直接点击那条消息撤回」）。
+    /// 输入框（`put_returned`）。还没落盘、没有序号的不管（2026-10-22 项目主人：「不如直接点击那条消息撤回」）。别处来的
+    /// 不撤（WD-2）。
     pub(super) fn withdraw(&mut self, row: usize) {
-        if let Some(seq) = self.talk.transcript.queued().nth(row).and_then(|e| e.seq) {
+        if let Some(seq) = self.withdrawable(row) {
             self.link.core.send(Command::Withdraw(Some(seq)));
         }
     }
 
+    /// 指针停在排队那几行的第几行。
+    pub(super) fn queued_row(&self) -> Option<usize> {
+        let area = self.screen.areas.queued;
+        let at = self.screen.pointer.filter(|p| area.contains(*p))?;
+        Some(usize::from(at.y - area.y))
+    }
+
+    /// 排着的第 `row` 条点得撤回：你在这个界面发的、落了盘的，给它的序号（WD-2）。
+    pub(super) fn withdrawable(&self, row: usize) -> Option<u64> {
+        let entry = self.talk.transcript.queued().nth(row)?;
+        entry.from.is_none().then_some(entry.seq).flatten()
+    }
+
     /// `/undo`：有排着队的先退回最新的那一条（一次一条），没有的才撤销上一轮（同一天项目主人：「/undo把发出去的排队消息
-    /// 逐条撤回来」）。
+    /// 逐条撤回来」）。别处来的排着的不算、不撤，撤你最近排着的那句（WD-2）。
     pub(super) fn undo(&mut self) {
-        let command = if self.talk.transcript.queued().next().is_some() {
-            Command::Withdraw(None)
-        } else {
-            Command::Revert
+        let command = match self.talk.transcript.own_queued().last() {
+            Some(entry) => Command::Withdraw(entry.seq),
+            None => Command::Revert,
         };
         self.link.core.send(command);
     }

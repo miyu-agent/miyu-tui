@@ -430,7 +430,7 @@ impl App {
             // 正文的滚动条（`body_view.rs`）。
             || self.screen.view.bar_hover
             // 排着队的话点了能撤回（`takeback.rs`）。
-            || over(self.screen.areas.queued)
+            || self.queued_row().and_then(|row| self.withdrawable(row)).is_some()
             || self.screen.agents_hover.is_some_and(|r| r >= 2)
             || self
                 .screen

@@ -196,7 +196,8 @@ impl App {
                     self.submit(text);
                 }
                 // 没有排着的（输入框也是空的）：什么都不做，不当打断用。
-                if self.talk.transcript.entries.iter().any(|e| e.queued) && !self.switching() {
+                // 别处来的排着的不算（WD-2，照 LiteMiyu）。
+                if self.talk.transcript.own_queued().next().is_some() && !self.switching() {
                     self.link.core.send(Command::Interrupt { send: true });
                 }
                 return Action::None;
