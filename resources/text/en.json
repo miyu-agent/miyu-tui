@@ -811,15 +811,16 @@
     "title": "Models",
     "count": "  {count}",
     "query": " · Search: ",
-    "hint": "↑/↓ select · Enter switch · Esc close",
-    "hint_vim": "/ search · j/k select · Enter switch · Esc close",
+    "hint": "↑/↓ select · Enter set default · Ctrl+S switch only · Esc close",
+    "hint_vim": "/ search · j/k select · Enter set default · s switch only · Esc close",
     "searching": "Type to search · Ctrl+J/K select · Enter done · Esc cancel",
     "loading": "Reading models…",
     "empty": "No matching models",
     "cooling": "cooling {n}m",
     "cooling_bare": "cooling",
     "no_key": "no key",
-    "refuse_no_key": "This model has no key"
+    "refuse_no_key": "This model has no key",
+    "default_unsaved": "Switched, but the default was not saved: {reason}"
   },
   "settings": {
     "in_use": {

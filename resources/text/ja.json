@@ -811,15 +811,16 @@
     "title": "モデル",
     "count": "  {count} 件",
     "query": " · 検索：",
-    "hint": "↑/↓ 選択 · Enter 切り替え · Esc 閉じる",
-    "hint_vim": "/ 検索 · j/k 選択 · Enter 切り替え · Esc 閉じる",
+    "hint": "↑/↓ 選択 · Enter 既定にする · Ctrl+S 切り替えのみ · Esc 閉じる",
+    "hint_vim": "/ 検索 · j/k 選択 · Enter 既定にする · s 切り替えのみ · Esc 閉じる",
     "searching": "入力して検索 · Ctrl+J/K 選択 · Enter 完了 · Esc キャンセル",
     "loading": "モデルを読み込み中…",
     "empty": "一致するモデルがありません",
     "cooling": "クールダウン {n}m",
     "cooling_bare": "クールダウン中",
     "no_key": "キーなし",
-    "refuse_no_key": "このモデルにはキーがありません"
+    "refuse_no_key": "このモデルにはキーがありません",
+    "default_unsaved": "切り替えましたが、既定は保存されませんでした：{reason}"
   },
   "settings": {
     "in_use": {

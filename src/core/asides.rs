@@ -24,7 +24,11 @@ pub(super) fn request(command: &Command) -> Option<(&'static str, Value, Option<
         Command::Viewing(session) => ("session.viewing", json!({"session": session}), None),
         Command::ListModels => ("model.list", json!({}), Some(Awaiting::Models)),
         Command::ListChoices => ("model.list", json!({}), Some(Awaiting::Choices)),
-        Command::SetChat(reference) => ("config.set", config::set_chat(reference), None),
+        Command::SetChat(reference) => (
+            "config.set",
+            config::set_chat(reference),
+            Some(Awaiting::SetChat),
+        ),
         Command::LinkPreview(url) => (
             "link.preview",
             json!({"url": url}),

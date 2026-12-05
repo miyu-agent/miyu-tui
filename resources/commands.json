@@ -200,7 +200,8 @@
         "en": "Change this session's model",
         "ja": "このセッションのモデルを変更する"
       },
-      "run": "model"
+      "run": "model",
+      "args": true
     },
     {
       "name": "effort",
@@ -209,7 +210,8 @@
         "en": "Change the thinking effort of the model in use",
         "ja": "使用中のモデルの思考の程度を変更する"
       },
-      "run": "effort"
+      "run": "effort",
+      "args": true
     },
     {
       "name": "config",

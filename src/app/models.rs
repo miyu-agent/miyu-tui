@@ -1,9 +1,10 @@
 //! `/model`：换这个会话的模型（蓝图 `tui.md`「配置与模型」第 1 条，核心 8-10）。开框时向核心要一次 `model.list`；打字筛（Vim
 //! 按键模式下先按 `/`，`list_search.rs`），
-//! `↑` `↓` 选，`Enter` 交给核心换（下一个回合开始生效），冷却中的、没有 key 的不换、提示为什么；`Esc` 关。鼠标悬停
-//! 选中、点一下等于 `Enter`，滚轮滚（照会话列表）。
+//! `↑` `↓` 选，`Enter` 交给核心换（下一个回合开始生效）并设成新会话的默认，`Ctrl+S`（Vim 没在搜时 `s`）只换这个会话
+//! （2026-12-05 照 LiteMiyu）；冷却中的、没有 key 的不换、提示为什么；`Esc` 关。鼠标悬停选中、点一下等于 `Enter`，滚轮滚
+//! （照会话列表）。`/model 名字` 认得出唯一一个的直接换，不开框。
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
 use ratatui::layout::Position;
 
 use super::{App, Panel};
@@ -12,12 +13,19 @@ use crate::list_search::{self, Step};
 use crate::model_list::ModelList;
 
 impl App {
-    /// 开框，向核心要一行行。
-    pub(super) fn open_models(&mut self) {
+    /// 开框，向核心要一行行；`word` 是 `/model 名字` 带的那个词（交回来以后照它直接换）。
+    pub(super) fn open_models(&mut self, word: Option<&str>) {
         if !self.reachable() {
             return;
         }
-        self.boxes.model_list = Some(ModelList::default());
+        let want = word
+            .map(str::trim)
+            .filter(|w| !w.is_empty())
+            .map(str::to_string);
+        self.boxes.model_list = Some(ModelList {
+            want,
+            ..ModelList::default()
+        });
         self.boxes.panel = Some(Panel::Models);
         self.link.core.send(Command::ListChoices);
     }
@@ -43,6 +51,17 @@ impl App {
                 .flatten();
             list.replace(all, kept.or(current).as_deref());
         }
+        // `/model 名字`：认得出唯一一个的直接换（同 `Enter`，也写默认）；认不出的留着框，这个词放进搜索。
+        let Some(list) = self.boxes.model_list.as_mut() else {
+            return;
+        };
+        let Some(want) = list.want.take() else {
+            return;
+        };
+        match list.only(&want).cloned() {
+            Some(choice) => self.choose_model(&choice, true),
+            None => list.typed(want),
+        }
     }
 
     /// 框开着时的按键。
@@ -52,6 +71,15 @@ impl App {
             self.boxes.panel = None;
             return;
         };
+        // 只换这个会话、不动默认：`Ctrl+S`，Vim 没在打搜索的字时也认 `s`（2026-12-05 照 LiteMiyu）。
+        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
+        let only = key.code == KeyCode::Char('s') && (ctrl || (vim && !list.typing));
+        if only {
+            if let Some(choice) = list.picked().cloned() {
+                self.choose_model(&choice, false);
+            }
+            return;
+        }
         match list_search::key(vim, &mut list.typing, &list.query, key) {
             Step::Query(query) => return list.typed(query),
             Step::Kept => return,
@@ -63,7 +91,7 @@ impl App {
             KeyCode::Down => list.step(true),
             KeyCode::Enter => {
                 if let Some(choice) = list.picked().cloned() {
-                    self.choose_model(&choice);
+                    self.choose_model(&choice, true);
                 }
             }
             _ => {}
@@ -104,9 +132,21 @@ impl App {
         if matches!(mouse.kind, MouseEventKind::Down(_))
             && let Some(choice) = list.picked().cloned()
         {
-            self.choose_model(&choice);
+            self.choose_model(&choice, true);
         }
         true
+    }
+
+    /// 默认的聊天模型写不进配置（`config.set` 被拒）：会话已经换过去了，只说默认没存上（2026-12-05 照 LiteMiyu）。
+    pub(super) fn default_unsaved(&mut self, message: &str) {
+        let reason = message.trim_end().trim_end_matches(['。', '.']);
+        let note = self
+            .config
+            .text
+            .model_panel
+            .default_unsaved
+            .replace("{reason}", reason);
+        self.hint(note, false);
     }
 
     fn close_models(&mut self) {
@@ -115,23 +155,27 @@ impl App {
     }
 
     /// 换成选中的那个：没有 key 的不换，提示为什么；别的（冷却着的也是，[`crate::core::ChoiceState::pickable`]）交给核心，关框。
-    fn choose_model(&mut self, choice: &Choice) {
+    /// `default` 的同时写成新会话的默认（`Enter`、点一下、`/model 名字`），不是的只换这个会话（`Ctrl+S`、`s`）。
+    fn choose_model(&mut self, choice: &Choice, default: bool) {
         if !choice.state.pickable() {
             let note = self.config.text.model_panel.refuse_no_key.clone();
             self.hint(note, false);
             return;
         }
         self.close_models();
-        if self.talk.transcript.model_ref() == Some(choice.reference.as_str()) {
-            return;
-        }
         // 不弹提示：底栏当场就写成选的那个（2026-10-01 项目主人：改模型、思考强度不要通知）。核心答应了再照新的
-        // 模型刷新思考强度（`updates.rs`）。手动换的也记成新会话的默认（2026-10-02 项目主人定）。
-        self.link
-            .core
-            .send(Command::Configure(choice.reference.clone()));
-        self.link
-            .core
-            .send(Command::SetChat(choice.reference.clone()));
+        // 模型刷新思考强度（`updates.rs`）。这个会话已经在用的不再换。
+        if self.talk.transcript.model_ref() != Some(choice.reference.as_str()) {
+            self.link
+                .core
+                .send(Command::Configure(choice.reference.clone()));
+        }
+        // 手动换的也记成新会话的默认（2026-10-02 项目主人定；2026-12-05 照 LiteMiyu：`Enter` 设默认）：选的就是正在用的、
+        // 默认不是它的也写。写不进的弹「已切换，但默认没有保存」（`updates.rs`）。
+        if default && self.link.default_chat.as_deref() != Some(choice.reference.as_str()) {
+            self.link
+                .core
+                .send(Command::SetChat(choice.reference.clone()));
+        }
     }
 }

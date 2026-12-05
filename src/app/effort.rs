@@ -2,7 +2,8 @@
 //! 当前会话，设置页管新会话的默认）。开框时向核心要一次 `model.list`，照正在请求的模型（没有的照会话的引用、默认的聊天
 //! 模型）列它的几级，第一行「跟随设置」；`Enter` 交给核心（`session.configure {effort}`），关框，不弹提示，成了底栏当场
 //! 变。还没开会话的记着，开会话时带上。用的是模型池的提示一句，不开框（2026-10-02、10-30 项目主人定：池不能设）；开框
-//! 以前就看（2026-10-30 项目主人报：先闪一下大框才关）。
+//! 以前就看（2026-10-30 项目主人报：先闪一下大框才关）。`/effort 档位` 带参数直接换、不开框，对不上的照常开框（2026-12-05
+//! 照 LiteMiyu；`Enter` 照旧只改这个会话，主人定不跟 LiteMiyu 改成设默认）。
 
 use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseEvent, MouseEventKind};
 use ratatui::layout::Position;
@@ -11,8 +12,8 @@ use super::{App, Panel};
 use crate::core::{Command, EffortList, Efforts};
 
 impl App {
-    /// 开框，向核心要几级。
-    pub(super) fn open_effort(&mut self) {
+    /// 开框，向核心要几级；`word` 是 `/effort 档位` 带的那个词（交回来以后照它直接换）。
+    pub(super) fn open_effort(&mut self, word: Option<&str>) {
         if !self.reachable() {
             return;
         }
@@ -28,6 +29,10 @@ impl App {
             return;
         }
         self.boxes.efforts = None;
+        self.boxes.effort_want = word
+            .map(str::trim)
+            .filter(|w| !w.is_empty())
+            .map(str::to_string);
         self.boxes.panel = Some(Panel::Effort { selected: 0 });
         self.refresh_effort();
     }
@@ -83,8 +88,14 @@ impl App {
         let mut target = target;
         target.current = self.talk.transcript.own_effort().map(str::to_string);
         let selected = crate::ui::effort_list::initial(&target);
+        // `/effort 档位`：对上一级（或「跟随设置」）的直接换，不留框。
+        let want = self.boxes.effort_want.take();
+        let named = want.as_deref().and_then(|w| self.effort_row(&target, w));
         self.boxes.panel = Some(Panel::Effort { selected });
         self.boxes.efforts = Some(target);
+        if let Some(index) = named {
+            self.choose_effort(index);
+        }
     }
 
     /// 底栏：还没开会话的照默认的聊天模型写模型和这一档；开了的、改的就是正在用的那个，照新的最终值写这一档。会话自己定了
@@ -161,6 +172,20 @@ impl App {
             }
         }
         true
+    }
+
+    /// `/effort 档位` 的那个词是第几行：跟这个模型的几级不分大小写整个对上的那一行，「跟随设置」（照界面的字）是第 0 行；
+    /// 对不上的是 `None`。
+    fn effort_row(&self, target: &Efforts, word: &str) -> Option<usize> {
+        let word = word.trim().to_lowercase();
+        if word == self.config.text.effort.default.to_lowercase() {
+            return Some(0);
+        }
+        target
+            .levels
+            .iter()
+            .position(|l| l.to_lowercase() == word)
+            .map(|i| i + 1)
     }
 
     /// 换成第 `index` 行（第 0 行跟随设置）：交给核心，关框，不弹提示（2026-10-01 项目主人：改模型、思考强度不要通知）。

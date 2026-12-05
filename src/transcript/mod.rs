@@ -255,6 +255,7 @@ impl Transcript {
             | Update::Widgets(_)
             | Update::WidgetChanged { .. }
             | Update::PackageCallRefused { .. }
+            | Update::DefaultUnsaved { .. }
             | Update::OpenPage(_)
             | Update::DirChecked(_)
             | Update::AnswerFilesLost(_)
