@@ -151,17 +151,19 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
         matches,
     } = app.before_frame();
     let running = app.talk.transcript.running.is_some();
-    let queued: Vec<String> = app
+    // 后面跟着这句点不点得撤回：别处来的不能（WD-2）。
+    let queued: Vec<(String, bool)> = app
         .talk
         .transcript
         .queued()
         .map(|e| {
             let said = e.text.split_whitespace().collect::<Vec<_>>().join(" ");
             // 跑命令的写成「! 命令」（「人自己跑命令 `!`」第 2 条）。
-            match e.shell {
+            let said = match e.shell {
                 Some(_) => format!("! {said}"),
                 None => said,
-            }
+            };
+            (said, e.from.is_none())
         })
         .collect();
     let count = u16::try_from(queued.len()).unwrap_or(u16::MAX);

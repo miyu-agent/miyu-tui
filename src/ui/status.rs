@@ -191,16 +191,17 @@ fn toast_area(text_x: u16, bottom: u16, width: u16, lines: u16, screen: Rect) ->
     Some(Rect::new(text_x.saturating_sub(2), top, width, lines + 2).intersection(screen))
 }
 
-/// 排队的消息：一条一行，暗色的记号加这句话，放不下截掉加 `…`（`tui.md`「运行状态行和排队的消息」第 5 条）。
-pub fn queued(frame: &mut Frame, area: Rect, texts: &[String], look: &Queued) {
+/// 排队的消息：一条一行，暗色的记号加这句话，放不下截掉加 `…`（`tui.md`「运行状态行和排队的消息」第 5 条）。`texts` 每条
+/// 带着点不点得撤回：别处来的悬停也不亮、不写「点击撤回」（WD-2）。
+pub fn queued(frame: &mut Frame, area: Rect, texts: &[(String, bool)], look: &Queued) {
     let hint_w = u16::try_from(look.hint.width() + 2).unwrap_or(u16::MAX);
     let lines: Vec<Line> = texts
         .iter()
         .take(usize::from(area.height))
         .enumerate()
-        .map(|(i, t)| {
+        .map(|(i, (t, own))| {
             let text = format!("{}{t}", look.mark);
-            if look.hovered != u16::try_from(i).ok() {
+            if !own || look.hovered != u16::try_from(i).ok() {
                 return Line::styled(clip(&text, area.width), theme::dim());
             }
             // 指针停着的那一条：字亮一档，后面暗色写「点击撤回」。
@@ -248,10 +249,31 @@ mod tests {
     }
 
     #[test]
+    fn a_queued_line_from_elsewhere_never_offers_to_take_it_back() {
+        // WD-2（照 LiteMiyu）：别的会话发来的排着，悬停也不写「点击撤回」。
+        let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(40, 1)).unwrap();
+        let texts = [("B 的话".to_string(), false)];
+        let look = Queued {
+            mark: "↳ ",
+            hint: "点击撤回",
+            hovered: Some(0),
+        };
+        term.draw(|f| queued(f, Rect::new(0, 0, 40, 1), &texts, &look))
+            .unwrap();
+        let row: String = (0..40)
+            .map(|x| term.backend().buffer()[(x, 0)].symbol().to_string())
+            .collect();
+        assert_eq!(row.replace(' ', ""), "↳B的话");
+    }
+
+    #[test]
     fn the_queued_line_under_the_pointer_says_a_click_takes_it_back() {
         // 2026-10-22 项目主人：「不如直接点击那条消息撤回？」
         let mut term = ratatui::Terminal::new(ratatui::backend::TestBackend::new(40, 2)).unwrap();
-        let texts = ["/model fast".to_string(), "再看看".to_string()];
+        let texts = [
+            ("/model fast".to_string(), true),
+            ("再看看".to_string(), true),
+        ];
         let look = Queued {
             mark: "↳ ",
             hint: "点击撤回",
