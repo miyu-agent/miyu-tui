@@ -222,6 +222,10 @@ impl App {
             self.models_listed(all);
             return;
         }
+        if let Update::DefaultUnsaved { message } = update {
+            self.default_unsaved(&message);
+            return;
+        }
         // 会话列表：交给开着的框（`switch.rs`）。
         if let Update::Sessions(all) = update {
             self.sessions_listed(all);

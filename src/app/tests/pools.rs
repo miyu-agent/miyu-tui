@@ -34,7 +34,7 @@ fn the_fixed_pools_show_their_names_with_an_at() {
 fn effort_on_a_pool_hints_at_once_without_opening_the_box() {
     let (mut app, _sent) = app();
     app.link.default_chat = Some("@duo".into());
-    app.open_effort();
+    app.open_effort(None);
     assert!(app.boxes.panel.is_none(), "不开框");
     let note = app.typing.notice.as_ref().map(|n| n.text.as_str());
     assert_eq!(note, Some(app.config.text.effort.need_model.as_str()));

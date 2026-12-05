@@ -91,6 +91,8 @@ pub(super) enum Awaiting {
     DreamStop,
     /// 调界面块的程序登记的方法：拒了的告诉界面。
     PackageCall,
+    /// 写默认的聊天模型（`/model` 的 `Enter`）：成了不用说；拒了的弹「已切换，但默认没有保存：原因」（2026-12-05 照 LiteMiyu）。
+    SetChat,
     /// 回答确认、提问：问的会话、调用编号（拒了要告诉界面）。
     Answer(String, String),
 }

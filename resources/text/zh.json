@@ -811,15 +811,16 @@
     "title": "模型",
     "count": "  {count} 个",
     "query": " · 搜索：",
-    "hint": "↑/↓ 选择 · Enter 切换 · Esc 关闭",
-    "hint_vim": "/ 搜索 · j/k 选择 · Enter 切换 · Esc 关闭",
+    "hint": "↑/↓ 选择 · Enter 设默认 · Ctrl+S 只切换 · Esc 关闭",
+    "hint_vim": "/ 搜索 · j/k 选择 · Enter 设默认 · s 只切换 · Esc 关闭",
     "searching": "输入以搜索 · Ctrl+J/K 选择 · Enter 完成 · Esc 取消",
     "loading": "正在加载模型…",
     "empty": "无匹配的模型",
     "cooling": "冷却 {n}m",
     "cooling_bare": "冷却中",
     "no_key": "未设置密钥",
-    "refuse_no_key": "该模型未设置密钥"
+    "refuse_no_key": "该模型未设置密钥",
+    "default_unsaved": "已切换，但默认没有保存：{reason}"
   },
   "settings": {
     "in_use": {

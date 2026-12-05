@@ -41,12 +41,14 @@ pub struct Texts {
     pub no_key: String,
     /// 选了没有 key 的。
     pub refuse_no_key: String,
+    /// 换过去了、默认写不进配置（`config.set` 被拒），`{reason}` 是核心的原话（2026-12-05 照 LiteMiyu）。
+    pub default_unsaved: String,
 }
 
 crate::from_json::record! {
     Texts, deny {
         title, count, query, hint, hint_vim, searching, loading, empty, cooling, cooling_bare,
-        no_key, refuse_no_key,
+        no_key, refuse_no_key, default_unsaved,
     }
 }
 

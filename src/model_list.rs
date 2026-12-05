@@ -20,6 +20,8 @@ pub struct ModelList {
     pub pinned: Option<usize>,
     /// 上一帧从第几个露起：选中的碰到上下边才挪（`menu::edge`，2026-10-27 项目主人）。
     pub top: std::cell::Cell<usize>,
+    /// `/model 名字` 带的那个词：核心交回来以后照它直接换，认不出唯一一个的放进搜索（2026-12-05 照 LiteMiyu）。
+    pub want: Option<String>,
 }
 
 impl ModelList {
@@ -57,6 +59,38 @@ impl ModelList {
         self.pinned = None;
     }
 
+    /// `/model 名字`：这个词认得出的唯一一个。先认整个对上的（名字、引用、引用里模型那一截、池的编号，不分大小写），
+    /// 好几个整个对上的不算；没有整个对上的照模糊搜索（同打字筛），只剩一个的才算。
+    pub fn only(&self, word: &str) -> Option<&Choice> {
+        let word = word.trim().to_lowercase();
+        if word.is_empty() {
+            return None;
+        }
+        let exact: Vec<&Choice> = self
+            .all
+            .iter()
+            .filter(|c| {
+                let reference = c.reference.to_lowercase();
+                c.name.to_lowercase() == word
+                    || reference == word
+                    || reference.rsplit('/').next() == Some(word.as_str())
+                    || reference.trim_start_matches('@') == word
+            })
+            .collect();
+        match exact.len() {
+            1 => return exact.first().copied(),
+            0 => {}
+            _ => return None,
+        }
+        let fuzzy = crate::fuzzy::rank(&word, self.all.iter().collect(), |c| {
+            vec![c.name.as_str(), c.reference.as_str()]
+        });
+        match fuzzy.as_slice() {
+            [one] => Some(one),
+            _ => None,
+        }
+    }
+
     /// 打了字、删了字：回到第一个。
     pub fn typed(&mut self, query: String) {
         self.query = query;
@@ -77,6 +111,35 @@ mod tests {
             detail: String::new(),
             state: ChoiceState::Ok,
         }
+    }
+
+    /// `/model 名字`（2026-12-05 照 LiteMiyu）：整个对上的唯一一个；模型那一截、池的编号也算；好几个整个对上的、
+    /// 模糊搜索剩好几个的、一个都对不上的都不算（开框放进搜索）。
+    #[test]
+    fn a_word_picks_the_one_model_it_names_and_nothing_when_unclear() {
+        let list = ModelList {
+            all: vec![
+                choice("@flagship", "@旗舰池"),
+                choice("dev/opus-4", "Opus 4"),
+                choice("dev/sonnet-4", "Sonnet 4"),
+                choice("other/sonnet-4", "Sonnet 4"),
+            ],
+            ..ModelList::default()
+        };
+        let pick = |w: &str| list.only(w).map(|c| c.reference.clone());
+        assert_eq!(pick("opus 4"), Some("dev/opus-4".into()), "名字不分大小写");
+        assert_eq!(
+            pick("opus-4"),
+            Some("dev/opus-4".into()),
+            "引用里模型那一截"
+        );
+        assert_eq!(pick("flagship"), Some("@flagship".into()), "池的编号不带 @");
+        assert_eq!(pick("@旗舰池"), Some("@flagship".into()));
+        assert_eq!(pick("opu"), Some("dev/opus-4".into()), "模糊搜索只剩一个");
+        assert_eq!(pick("sonnet-4"), None, "两家都有，整个对上好几个");
+        assert_eq!(pick("son"), None, "模糊搜索剩好几个");
+        assert_eq!(pick("gpt"), None);
+        assert_eq!(pick("  "), None);
     }
 
     #[test]

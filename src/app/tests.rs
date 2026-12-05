@@ -103,6 +103,7 @@ mod foreign_queued;
 mod jump_older;
 mod link_hover;
 mod loop_held;
+mod model_switch;
 mod models_changed;
 mod notices;
 mod pools;
