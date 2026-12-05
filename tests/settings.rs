@@ -269,14 +269,6 @@ fn the_general_page_comes_first_changes_a_select_resets_it_and_the_personas_page
     let home = Home::with_settings(Script::new([Play::Says("好。")]), RELAY);
     // 出厂不带人格（核心 P-4 下）：放一个自己的。
     home.persona("pirate", "[persona]\nname = \"海盗\"\n", Some("你是海盗。"));
-    // 卸掉出厂的长期目标（系统那一层记一笔 `<编号>.removed`，核心 F-5 上；SU-5 上起在 `packages/`）：预设里写了它，是「写了没装的」。核心 X-8 上装上它
-    // 以前，出厂的预设里本来就有一样没装。
-    let removed = home.data().removed_markers().join("base-goal");
-    std::fs::create_dir_all(removed.parent().expect("有上一层")).expect("建得了");
-    std::fs::write(removed, "").expect("记得下");
-    // 软件包核心起来时读：重启一次。
-    home.stop_core();
-    home.restart_core();
     let mut tui = home.tui_args("zh_CN.UTF-8", &["config"]);
     tui.wait_for("显示");
     // 等到最后一项也画出来再读：只等到「显示」的，macOS 上读到过画了一半的一帧，下面几项还没有（10-14 CI）。
