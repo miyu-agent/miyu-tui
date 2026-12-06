@@ -97,3 +97,19 @@ fn windows_events_without_their_esc_still_read_into_sixteen_colors() {
     }
     assert_eq!(kept.bytes, reply());
 }
+
+#[test]
+fn a_terminal_that_answers_only_some_colors_still_counts_and_the_rest_are_filled() {
+    // 2026-12-06 主人在 Omarchy 上取不到终端颜色：原来 16 个少一个就整个不要。答完（DA1 到了）再看：答了几个用几个，缺的照
+    // tokyonight 补；一个都没答的照旧没有。拿回焦点一句句截下来的照旧要到齐。
+    let got = b"\x1b]4;1;rgb:ff/00/00\x1b\\\x1b]4;4;rgb:0000/0000/ffff\x07\x1b[?62c";
+    assert_eq!(super::count(got), 2);
+    let colors = super::sixteen_some(got).expect("答了两个也算");
+    assert_eq!(colors[1], (255, 0, 0));
+    assert_eq!(colors[4], (0, 0, 255));
+    assert_eq!(colors[0], super::FILL[0], "没答的照 tokyonight");
+    assert_eq!(colors[15], super::FILL[15]);
+    assert_eq!(super::sixteen(got), None, "截下来的照旧要到齐");
+    assert_eq!(super::sixteen_some(b"\x1b[?62c"), None, "一个都没答");
+    assert_eq!(super::count(b"\x1b[?62c"), 0);
+}

@@ -25,8 +25,8 @@ pub(super) fn again_query() -> String {
     query
 }
 
-/// 字色、底色、16 色一次问全，后面跟 DA1（Windows 拿回焦点再问时，停下读按键自己读到 DA1 答了为止）。
-#[cfg(any(windows, test))]
+/// 字色、底色、16 色一次问全，后面跟 DA1（Windows 拿回焦点再问时，停下读按键自己读到 DA1 答了为止；`shellhook doctor`
+/// 诊断时也照它问）。
 pub(super) fn all_query() -> String {
     let mut query = again_query();
     query.push_str("\x1b[c");
@@ -40,9 +40,59 @@ pub(super) fn is_color(reply: &str) -> bool {
         .any(|head| reply.starts_with(head))
 }
 
+/// 有的终端只答一部分（2026-12-06 主人在 Omarchy 上取不到终端颜色，原来 16 个少一个就整个不要）：缺的照 Tokyo Night（终端的
+/// 兜底配色，`resources/themes/tokyonight-night.json` 同源）的 16 色补。
+const FILL: Colors = [
+    (0x15, 0x16, 0x1e),
+    (0xf7, 0x76, 0x8e),
+    (0x9e, 0xce, 0x6a),
+    (0xe0, 0xaf, 0x68),
+    (0x7a, 0xa2, 0xf7),
+    (0xbb, 0x9a, 0xf7),
+    (0x7d, 0xcf, 0xff),
+    (0xa9, 0xb1, 0xd6),
+    (0x41, 0x48, 0x68),
+    (0xf7, 0x76, 0x8e),
+    (0x9e, 0xce, 0x6a),
+    (0xe0, 0xaf, 0x68),
+    (0x7a, 0xa2, 0xf7),
+    (0xbb, 0x9a, 0xf7),
+    (0x7d, 0xcf, 0xff),
+    (0xc0, 0xca, 0xf5),
+];
+
 /// 终端的回话：`ESC ] 4 ; 序号 ; rgb:RRRR/GGGG/BBBB` 后面跟 BEL 或 `ESC \`，一个颜色一句。一个通道 1 到 4 位十六进制。
-/// 16 个都答了才算。
+/// 16 个都答了才算（拿回焦点再问时一句句截下来的，到齐了才盖上，免得一句一换）。
 pub(super) fn sixteen(got: &[u8]) -> Option<Colors> {
+    let mut colors = [(0, 0, 0); 16];
+    for (slot, color) in colors.iter_mut().zip(each(got)) {
+        *slot = color?;
+    }
+    Some(colors)
+}
+
+/// 答完了（DA1 到了）再看：答了几个用几个，缺的照 [`FILL`] 补；一个都没答的是 `None`。
+pub(super) fn sixteen_some(got: &[u8]) -> Option<Colors> {
+    let found = each(got);
+    if found.iter().all(Option::is_none) {
+        return None;
+    }
+    let mut colors = FILL;
+    for (slot, color) in colors.iter_mut().zip(found) {
+        if let Some(color) = color {
+            *slot = color;
+        }
+    }
+    Some(colors)
+}
+
+/// 16 色答了几个。
+pub(super) fn count(got: &[u8]) -> usize {
+    each(got).iter().flatten().count()
+}
+
+/// 每一号答的颜色。
+fn each(got: &[u8]) -> [Option<(u8, u8, u8)>; 16] {
     let text = String::from_utf8_lossy(got);
     let mut found = [None; 16];
     for part in text.split("\x1b]4;").skip(1) {
@@ -56,11 +106,7 @@ pub(super) fn sixteen(got: &[u8]) -> Option<Colors> {
             *slot = Some(color);
         }
     }
-    let mut colors = [(0, 0, 0); 16];
-    for (slot, color) in colors.iter_mut().zip(found) {
-        *slot = color?;
-    }
-    Some(colors)
+    found
 }
 
 /// 字色、底色的回话：`ESC ] 10 ; rgb:…`、`ESC ] 11 ; rgb:…`，两句都答了才算；深浅照 `terminal-colorsaurus` 的看法。
