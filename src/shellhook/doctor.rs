@@ -47,15 +47,36 @@ pub fn run(words: &Words) -> io::Result<ExitCode> {
             words.doctor_truecolor_bad.clone()
         },
     );
-    let asked = colors();
+    // 字色底色、16 色分开报（2026-12-06 主人在 Omarchy 上取不到终端颜色：原来合成一项，分不出哪一半没答）。
+    let raw = colors();
+    let (ground, count) = raw
+        .as_deref()
+        .map_or((false, 0), crate::theme::terminal_colors::tally);
     say(
-        asked,
-        if asked {
-            words.doctor_colors_ok.clone()
+        ground,
+        if ground {
+            words.doctor_ground_ok.clone()
         } else {
-            words.doctor_colors_bad.clone()
+            words.doctor_ground_bad.clone()
         },
     );
+    match count {
+        16 => say(true, words.doctor_colors_ok.clone()),
+        0 => say(false, words.doctor_colors_bad.clone()),
+        n => say(
+            true,
+            fill(&words.doctor_colors_part, &[("count", &n.to_string())]),
+        ),
+    }
+    if std::env::var_os(COLOR_DEBUG).is_some() {
+        match raw.as_deref().filter(|r| !r.is_empty()) {
+            Some(raw) => eprintln!(
+                "{}",
+                fill(&words.doctor_colors_raw, &[("raw", &escaped(raw))])
+            ),
+            None => eprintln!("{}", words.doctor_colors_silent),
+        }
+    }
     match clipboard() {
         Some(tool) => say(true, fill(&words.doctor_clip_ok, &[("tool", tool)])),
         None => say(
@@ -106,18 +127,31 @@ fn core() -> Result<(), Unreached> {
     }
 }
 
-/// 问一次终端的字色、底色和 16 色（同 `say` 起来时问的）：都问到了才算。标准输入不是终端的不问。
-fn colors() -> bool {
+/// 设了它，`doctor` 把终端对颜色问句的原始回话印到标准错误（主人那台机器上取不到颜色时看终端到底回了什么）。
+const COLOR_DEBUG: &str = "MIYU_TUI_COLOR_DEBUG";
+
+/// 问一次终端的字色、底色和 16 色（后面跟 DA1），交回原始回话。标准输入不是终端的不问。
+fn colors() -> Option<Vec<u8>> {
     if !io::stdin().is_terminal() {
-        return false;
+        return None;
     }
-    if ratatui::crossterm::terminal::enable_raw_mode().is_err() {
-        return false;
-    }
-    let ground = crate::theme::terminal_colors::probe_ground();
-    let sixteen = crate::theme::terminal_colors::probe();
+    ratatui::crossterm::terminal::enable_raw_mode().ok()?;
+    let raw = crate::theme::terminal_colors::probe_raw();
     drop(ratatui::crossterm::terminal::disable_raw_mode());
-    ground.is_some() && sixteen.is_some()
+    raw
+}
+
+/// 原始回话写成看得见的：ESC 写 `\e`，BEL 写 `\a`，别的控制字符写 `\xNN`。
+fn escaped(raw: &[u8]) -> String {
+    String::from_utf8_lossy(raw)
+        .chars()
+        .map(|c| match c {
+            '\x1b' => "\\e".to_string(),
+            '\x07' => "\\a".to_string(),
+            c if c.is_control() => format!("\\x{:02x}", u32::from(c)),
+            c => c.to_string(),
+        })
+        .collect()
 }
 
 /// `Ctrl+V` 读剪贴板用哪个：macOS、Windows 在进程里直接问系统（`clipboard::native_name`）；Linux 照 `clipboard::read` 试的
@@ -140,4 +174,15 @@ fn on_path(tool: &str) -> bool {
     };
     std::env::var_os("PATH")
         .is_some_and(|path| std::env::split_paths(&path).any(|dir| dir.join(&file).is_file()))
+}
+
+#[cfg(test)]
+mod tests {
+    #[test]
+    fn the_raw_reply_is_written_with_visible_control_characters() {
+        assert_eq!(
+            super::escaped(b"\x1b]11;rgb:1a1a/1b1b/2626\x07\x1b[?62;22c\x01"),
+            "\\e]11;rgb:1a1a/1b1b/2626\\a\\e[?62;22c\\x01"
+        );
+    }
 }

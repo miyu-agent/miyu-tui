@@ -120,9 +120,16 @@ pub struct Words {
     /// `doctor`：终端是不是真彩色。
     pub doctor_truecolor_ok: String,
     pub doctor_truecolor_bad: String,
-    /// `doctor`：问不问得到终端的颜色。
+    /// `doctor`：问不问得到终端的字色、底色（2026-12-06 主人在 Omarchy 上取不到终端颜色：和 16 色分开报）。
+    pub doctor_ground_ok: String,
+    pub doctor_ground_bad: String,
+    /// `doctor`：终端的 16 色答全了、只答了几个（`{count}`）、一个都没答。
     pub doctor_colors_ok: String,
+    pub doctor_colors_part: String,
     pub doctor_colors_bad: String,
+    /// `doctor`：设了 `MIYU_TUI_COLOR_DEBUG` 时印终端的原始回话（`{raw}`，控制字符写成 `\e` 这样）；没回话的那一句。
+    pub doctor_colors_raw: String,
+    pub doctor_colors_silent: String,
     /// `doctor`：读剪贴板用哪个命令（`{tool}`）、一个都没有。
     pub doctor_clip_ok: String,
     pub doctor_clip_bad: String,
@@ -144,8 +151,9 @@ crate::from_json::record! {
         too_long_attached, unknown_command, stale_hook, renewed, units, slash_skipped,
         slash_pending, slash_new, slash_model, slash_theme, slash_effort, slash_restored,
         slash_sessions, slash_persona, slash_preset, doctor_ok, doctor_bad, doctor_core_ok,
-        doctor_core_bad, doctor_truecolor_ok, doctor_truecolor_bad, doctor_colors_ok,
-        doctor_colors_bad, doctor_clip_ok, doctor_clip_bad, slash_ambiguous, slash_no_match,
+        doctor_core_bad, doctor_truecolor_ok, doctor_truecolor_bad, doctor_ground_ok,
+        doctor_ground_bad, doctor_colors_ok, doctor_colors_part, doctor_colors_bad, doctor_colors_raw,
+        doctor_colors_silent, doctor_clip_ok, doctor_clip_bad, slash_ambiguous, slash_no_match,
     }
 }
 

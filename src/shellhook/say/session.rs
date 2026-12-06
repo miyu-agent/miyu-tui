@@ -292,7 +292,11 @@ impl Session {
         // 定下来：整段照最后的样子印一遍（做完收起的照配置收起），留在滚动区。
         let (width, height) = size();
         let view = self.view(turn, width, height, 0);
-        let lines = view.lines(&turn.transcript, turn.scope(), turn.todos_changed);
+        let mut lines = view.lines(&turn.transcript, turn.scope(), turn.todos_changed);
+        // 末尾信息行和下一个提示符之间空一行（2026-12-06 主人）：只在定稿这一遍加，活动区不加（擦写时会多一行）。
+        if !lines.is_empty() {
+            lines.push(Printed::default());
+        }
         let rest = &lines[committed.min(lines.len())..];
         let mut settled = self.painter.printed(width, rest)?;
         self.media.pictures.borrow().settle(rest, &mut settled);

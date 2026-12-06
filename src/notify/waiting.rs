@@ -14,7 +14,7 @@ use std::time::{Duration, Instant};
 
 use super::click::Clicked;
 
-/// 等点击最多等多久：照核心等人确认的出厂时长（`permission.confirm.timeout`，5 分钟，「确认和提问的抽屉」）——这么久没回来
+/// 等点击最多等多久：5 分钟（原来照核心等人确认的出厂时长 `permission.confirm.timeout`；2026-12-06 核心把它的出厂值改成 0、一直等，这里照旧 5 分钟，挂着的进程不能一直留）——这么久没回来
 /// 的人回来时看侧边栏的圆点、会话列表，不靠点这一条。
 pub const CLICK_WAIT: Duration = Duration::from_secs(5 * 60);
 

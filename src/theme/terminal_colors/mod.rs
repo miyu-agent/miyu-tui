@@ -66,12 +66,25 @@ fn write() -> RwLockWriteGuard<'static, Seen> {
     SEEN.write().unwrap_or_else(PoisonError::into_inner)
 }
 
-/// 问终端 16 色：16 个都答了才算；不是终端、不认的、测试里的是 `None`。
+/// 问终端 16 色：答了几个用几个，缺的照 Tokyo Night 补（`answer.rs`）；一个都没答、不是终端、不认的、测试里的是 `None`。
 pub fn probe() -> Option<Colors> {
     if cfg!(test) {
         return None;
     }
-    answer::ask(&answer::sixteen_query(), WAIT).and_then(|got| answer::sixteen(&got))
+    answer::ask(&answer::sixteen_query(), WAIT).and_then(|got| answer::sixteen_some(&got))
+}
+
+/// `shellhook doctor` 诊断：字色、底色、16 色一次问全（后面跟 DA1），交回终端的原始回话；不是终端、没回话的是 `None`。
+pub fn probe_raw() -> Option<Vec<u8>> {
+    if cfg!(test) {
+        return None;
+    }
+    answer::ask(&answer::all_query(), WAIT)
+}
+
+/// 原始回话里：字色、底色问到没有，16 色答了几个。
+pub fn tally(raw: &[u8]) -> (bool, usize) {
+    (answer::ground(raw).is_some(), answer::count(raw))
 }
 
 /// 问终端的字色、底色（OSC 10、11）：要在开始读按键之前问；不认的终端、问不到的、测试里的是 `None`。
@@ -142,7 +155,7 @@ pub fn ask_again() -> std::io::Result<()> {
 pub fn ask_again() -> bool {
     asked_before()
         && answer::ask(&answer::all_query(), WAIT_AGAIN)
-            .is_some_and(|got| update(answer::sixteen(&got), answer::ground(&got)))
+            .is_some_and(|got| update(answer::sixteen_some(&got), answer::ground(&got)))
 }
 
 /// 终端回的一句（`reader/replies.rs` 截下的 `ESC ]` 和收尾中间的字）：不是颜色的回话交回 `None`；是的收下，字色、底色
