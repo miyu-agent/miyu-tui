@@ -125,6 +125,12 @@ pub struct Entry {
 pub struct Shell {
     /// 跑完了的结果；还在跑、还排着的是 `None`。
     pub ran: Option<crate::core::ShellRan>,
+    /// 跑着时读到的输出（`shell.output`，`app/shell_live.rs`）：还在跑时画最后几行。
+    pub live: Option<crate::core::JobOutput>,
+    /// 读输出的那一次还没回来。
+    pub reading: bool,
+    /// 不再读了（核心说没有这一份了、旧核心不认）：等 `shell.ran`。
+    pub unreadable: bool,
 }
 
 impl Entry {

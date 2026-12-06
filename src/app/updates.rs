@@ -96,6 +96,17 @@ impl App {
         if self.asking_update(&update) {
             return;
         }
+        // `!` 命令跑着时的输出：记在那一条上（`shell_live.rs`）。
+        if let Update::ShellOutput {
+            session,
+            message,
+            output,
+            after,
+        } = update
+        {
+            self.took_shell_output(&session, message, output, after);
+            return;
+        }
         // 命令的输出：记进任务表，不经正文（`output.rs`）。
         if let Update::Output {
             session,

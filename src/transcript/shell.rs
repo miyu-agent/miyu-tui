@@ -36,7 +36,10 @@ impl Transcript {
             .rev()
             .find(|e| e.kind == Kind::User && e.seq == Some(ran.message))
         {
-            entry.shell = Some(Shell { ran: Some(ran) });
+            entry.shell = Some(Shell {
+                ran: Some(ran),
+                ..Shell::default()
+            });
         }
     }
 }

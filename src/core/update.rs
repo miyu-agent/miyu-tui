@@ -268,6 +268,17 @@ pub enum Update {
         /// 是接着读的一段（带 `after`）：接在已有的后面，不整份换。
         after: bool,
     },
+    /// 一条 `!` 命令到这时为止的输出（[`Command::ShellOutput`] 的回应）；读不了的（跑完了、旧核心）是 `None`。
+    ShellOutput {
+        /// 哪个会话。
+        session: String,
+        /// 那句话的序号。
+        message: u64,
+        /// 读到的（同 `job.output`）。
+        output: Option<JobOutput>,
+        /// 是接着读的一段。
+        after: bool,
+    },
     /// 人打的 `/dream` 正在整理：记忆流推来的一样（`memory.rs`，蓝图「整理记忆」）。
     Dream {
         /// 哪个会话订阅的。

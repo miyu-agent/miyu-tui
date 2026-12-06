@@ -145,6 +145,13 @@ pub(super) async fn take(
                 output: None,
                 after,
             }),
+            // 读不了（`unknown_shell`：跑完了、核心删了那一份；旧核心不认这个方法）：不再读，照 `shell.ran` 定稿。
+            Some(Awaiting::ShellOutput(session, message, after)) => notify(Update::ShellOutput {
+                session,
+                message,
+                output: None,
+                after,
+            }),
             _ => notify(Update::Refused { reason, message }),
         };
     }
@@ -206,6 +213,15 @@ pub(super) async fn take(
             return notify(Update::Output {
                 session,
                 job,
+                output,
+                after,
+            });
+        }
+        Some(Awaiting::ShellOutput(session, seq, after)) => {
+            let output = Some(JobOutput::read(&message["result"]));
+            return notify(Update::ShellOutput {
+                session,
+                message: seq,
                 output,
                 after,
             });

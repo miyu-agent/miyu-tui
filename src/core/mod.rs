@@ -215,6 +215,13 @@ pub enum Command {
         /// 任务编号。
         job: String,
     },
+    /// 读人用 `!` 打的、还在跑的命令到这时为止的输出（`shell.output`，核心 2026-12-06，照 `job.output` 的形状）：哪个会话、
+    /// 那句话的序号、怎么读。
+    ShellOutput {
+        session: String,
+        message: u64,
+        read: OutputRead,
+    },
     /// 读一条后台命令到这时为止的输出（`job.output`）：哪个会话派的、任务编号、怎么读。
     Output {
         /// 哪个会话派的。

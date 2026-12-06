@@ -3,8 +3,8 @@
 
 use serde_json::Value;
 
-/// `job.output` 的回应。
-#[derive(Debug, Clone, Default, PartialEq, Eq)]
+/// `job.output` 的回应（`shell.output` 同形状）。
+#[derive(Debug, Clone, Default, PartialEq, Eq, Hash)]
 pub struct JobOutput {
     /// 交的字：最后 `tail` 行，照原样接起来，没清过转义序列。
     pub text: String,

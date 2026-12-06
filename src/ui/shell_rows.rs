@@ -1,6 +1,7 @@
 //! 你用 `!` 打的命令（蓝图 `tui.md`「人自己跑命令 `!`」第 4 条，排期第 21 条）：竖线照你说的话，「! 命令行」强调色；下面一块
-//! 输出（暗色，长的只留头尾，中间写省了几行）；跑着时末尾转圈，跑完一行暗字「退出码 0 · 1.2s」，非 0 的、被信号杀的、超时的
-//! 红字，被打断、核心重启没跑完的暗字。
+//! 输出（暗色，长的只留头尾，中间写省了几行）；跑着时末尾转圈，上面露着到这时为止输出的最后几行（`shell.output`，2026-12-06
+//! 主人：「`!` 运行命令要有一块持续刷新的输出预览」，`app/shell_live.rs`）；跑完一行暗字「退出码 0 · 1.2s」，非 0 的、被信号杀的、
+//! 超时的红字，被打断、核心重启没跑完的暗字。
 
 use ratatui::style::Style;
 use ratatui::text::Span;
@@ -38,6 +39,9 @@ pub fn rows(entry: &Entry, shell: &Shell, ctx: &Ctx) -> Vec<Row> {
             out.push(line(vec![Span::styled(text, style)]));
         }
         None if !entry.queued => {
+            if let Some(live) = &shell.live {
+                out.extend(live_tail(live, ctx).into_iter().map(|s| line(vec![s])));
+            }
             let spin = ctx.config.timeline.spin(ctx.frame);
             out.push(line(vec![Span::styled(
                 format!("{spin} {}", ctx.config.text.shell.running),
@@ -78,6 +82,27 @@ fn output(ran: &ShellRan, ctx: &Ctx) -> Vec<Span<'static>> {
     out.push(dim(note));
     out.extend(lines[lines.len() - KEEP..].iter().cloned().map(dim));
     out
+}
+
+/// 跑着时读到的输出：洗过（转义序列、回车覆盖的进度条、控制字符），照宽度折行，只露最后几行（`layout.json` 的
+/// `output.panel_rows`，同后台命令的面板）。
+fn live_tail(live: &crate::core::JobOutput, ctx: &Ctx) -> Vec<Span<'static>> {
+    let look = &ctx.config.layout.output;
+    let text = crate::jobs::clean::clean(&live.text, look.tab);
+    let text = text.trim_end_matches('\n');
+    if text.is_empty() {
+        return Vec::new();
+    }
+    let width = ctx.width.max(1);
+    let lines: Vec<String> = wrap_words(text, width)
+        .iter()
+        .map(|l| text[l.start..l.end].to_string())
+        .collect();
+    let from = lines.len().saturating_sub(look.panel_rows);
+    lines[from..]
+        .iter()
+        .map(|l| Span::styled(l.clone(), theme::dim()))
+        .collect()
 }
 
 /// 跑完那一行：写什么、什么颜色。
