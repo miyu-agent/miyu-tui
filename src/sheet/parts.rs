@@ -200,6 +200,8 @@ pub struct Marks {
     pub heat: String,
     /// 撤销那一行删掉了几行前面的减号。
     pub minus: String,
+    /// 子代理状态行里往下一层的连线，落在上一层那个圆的那一列（「切进子会话」第 6 条）。
+    pub branch: String,
     /// 回答里的任务列表。
     pub task: Task,
     /// 用量柱状图一格里八分之一到八分之八高。
@@ -217,7 +219,7 @@ pub struct Marks {
 crate::from_json::record! {
     Marks, deny {
         pointer, on, off, now, ok, fail, ellipsis, caret, gap, next, sep, dash, rule, quote, bar,
-        side, secret, enter, swatch, heat, minus, task, chart, block, edge, fill, ring,
+        side, secret, enter, swatch, heat, minus, branch, task, chart, block, edge, fill, ring,
     }
 }
 

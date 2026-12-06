@@ -29,6 +29,7 @@
     "swatch": "##",
     "heat": "# ",
     "minus": "-",
+    "branch": "`",
     "task": {
       "todo": "[ ] ",
       "done": "[x] "
