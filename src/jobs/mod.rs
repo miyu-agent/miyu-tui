@@ -5,6 +5,7 @@ mod announce;
 pub use announce::announce;
 
 pub mod clean;
+pub mod tree;
 
 use std::time::{Duration, Instant};
 

@@ -170,16 +170,18 @@ impl App {
                 self.enter_agent(i - 1);
                 focus
             }
-            // 选中的子代理按 x：停掉它（主会话那一行、报完了的不管）。列的是主会话的任务表，照主会话停。
+            // 选中的子代理按 x：停掉它（主会话那一行、报完了的不管）。照派它的那个会话停（列的是一棵树，「切进子会话」第 6 条）。
             (Focus::Agent(i), KeyCode::Char('x')) if i > 0 => {
                 let listed = self.talk.listed_agents();
-                let job = listed
+                let stop = listed
                     .get(i - 1)
-                    .filter(|j| j.running())
-                    .map(|j| j.job.clone());
-                if let Some(job) = job {
-                    let session = self.talk.main_session();
-                    self.link.core.send(Command::Stop { session, job });
+                    .filter(|row| row.job.running())
+                    .map(|row| (row.owner.clone(), row.job.job.clone()));
+                if let Some((session, job)) = stop {
+                    self.link.core.send(Command::Stop {
+                        session: Some(session),
+                        job,
+                    });
                 }
                 focus
             }

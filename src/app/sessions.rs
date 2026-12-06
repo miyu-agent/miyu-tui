@@ -372,7 +372,7 @@ impl App {
             .talk
             .listed_agents()
             .get(index)
-            .and_then(|j| j.session.clone());
+            .and_then(|row| row.job.session.clone());
         if let Some(child) = child {
             self.switch(child);
         }
