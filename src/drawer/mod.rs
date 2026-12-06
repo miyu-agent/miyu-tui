@@ -27,7 +27,7 @@ mod asks;
 pub use asks::Asks;
 pub use event::{Answer, Answered, Approval, Asked, Decided, Decision, Pasted, Question};
 pub use package::{PackageTexts, Plan};
-pub use report::{Report, said};
+pub use report::{Exchange, Report, said};
 pub use texts::Texts;
 
 /// 问的是什么。
