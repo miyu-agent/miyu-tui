@@ -75,6 +75,25 @@ pub(super) fn request(command: &Command) -> Option<(&'static str, Value, Option<
             let awaiting = Awaiting::Output(session.clone(), job.clone(), after);
             ("job.output", params, Some(awaiting))
         }
+        // 读 `!` 命令的输出（`shell.output`）：同上，照那句话的序号。
+        Command::ShellOutput {
+            session,
+            message,
+            read,
+        } => {
+            let (params, after) = match read {
+                OutputRead::Tail(tail) => (
+                    json!({"session": session, "message": message, "tail": tail}),
+                    false,
+                ),
+                OutputRead::After { size, wait } => (
+                    json!({"session": session, "message": message, "after": size, "wait": wait}),
+                    true,
+                ),
+            };
+            let awaiting = Awaiting::ShellOutput(session.clone(), *message, after);
+            ("shell.output", params, Some(awaiting))
+        }
         Command::ListPersonas => ("persona.list", json!({}), Some(Awaiting::Personas)),
         Command::Catalog(session) => {
             let params = session

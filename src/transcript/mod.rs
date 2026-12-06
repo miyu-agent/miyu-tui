@@ -233,6 +233,7 @@ impl Transcript {
             // 改名成了只弹提示（界面那头办了），标题照推送换。
             Update::Elsewhere { .. }
             | Update::Output { .. }
+            | Update::ShellOutput { .. }
             | Update::Renamed(_)
             | Update::Retitling
             | Update::Sessions(_)

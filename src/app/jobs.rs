@@ -100,9 +100,10 @@ pub enum Panel {
 }
 
 impl App {
-    /// 到点了：读一次后台命令的输出。
+    /// 到点了：读一次后台命令的输出，接着读还在跑的 `!` 命令的输出（`shell_live.rs`）。
     pub(super) fn advance_jobs(&mut self) {
         self.poll_output();
+        self.poll_shell();
     }
 
     /// 下一次该重画的时刻：有在跑的后台任务，每秒重画一次（用时在走）。

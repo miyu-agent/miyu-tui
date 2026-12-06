@@ -17,6 +17,8 @@ pub(super) enum Awaiting {
     Watch(String),
     /// 读一条后台命令的输出：哪个会话、任务编号、是不是接着读的一段。
     Output(String, String, bool),
+    /// 读一条 `!` 命令的输出：哪个会话、那句话的序号、是不是接着读的一段。
+    ShellOutput(String, u64, bool),
     /// 要回顾：交回的是上一句的，界面照回应画（写成了的照推送画）。
     Recap,
     /// 改名：成了弹一句（`None` 是去掉了标题）。

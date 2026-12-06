@@ -371,3 +371,4 @@ fn an_open_drawer_takes_the_footer_the_status_and_the_queued_rows() {
 }
 
 mod no_spinner;
+mod shell_live;

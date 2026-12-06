@@ -147,7 +147,8 @@ pub(super) fn request(
         | Command::Widgets(_)
         | Command::Dream(_)
         | Command::PackageCall { .. }
-        | Command::Output { .. } => {
+        | Command::Output { .. }
+        | Command::ShellOutput { .. } => {
             return None;
         }
     })
