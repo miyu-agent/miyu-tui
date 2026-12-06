@@ -12,18 +12,36 @@ pub(super) fn wait() -> Duration {
     Duration::from_secs(1)
 }
 
-/// 读不到：这台机器上没有能用的剪贴板命令，或者都失败了、卡住了。
+/// 读不到：这台机器上没有能用的剪贴板命令，或者都失败了、卡住了，或者读出来的不是字。
 #[derive(Debug, Clone, Copy, PartialEq, Eq)]
 pub struct Unreadable;
+
+/// 读字没读成（[`read_raw`]）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub enum Raw {
+    /// 每个剪贴板命令都读不到（没装、失败、卡住）。
+    Unreadable,
+    /// 读出来的不是字（不是 UTF-8）：多半是图的原始字节（剪贴板没说清有哪几种时，`wl-paste` 交出的就是这个）。
+    Bytes(Vec<u8>),
+}
 
 /// 读系统剪贴板里的字。剪贴板是空的交回空字符串。
 ///
 /// # Errors
 ///
-/// 每个剪贴板命令都读不到（没装、失败、卡住）时交回 [`Unreadable`]。
+/// 读不到、读出来的不是字时交回 [`Unreadable`]。
 pub fn read() -> Result<String, Unreadable> {
+    read_raw().map_err(|_| Unreadable)
+}
+
+/// 同 [`read`]，读出来的不是字的交回那些字节（shellhook 拿来认一次是不是图：认不出也不能当字插进命令行）。
+///
+/// # Errors
+///
+/// 见 [`Raw`]。
+pub fn read_raw() -> Result<String, Raw> {
     if let Some(text) = super::system::text() {
-        return text.ok_or(Unreadable);
+        return text.ok_or(Raw::Unreadable);
     }
     let list = candidates(this_os(), wayland());
     let allowed: Vec<_> = list
@@ -82,17 +100,23 @@ pub(super) fn candidates(os: Os, wayland: bool) -> Vec<(&'static str, &'static [
     }
 }
 
-/// 依次试 `list` 里的命令，第一个成功退出的算数；每个最多等 `wait`。
-pub(super) fn read_with(list: &[(&str, &[&str])], wait: Duration) -> Result<String, Unreadable> {
-    list.iter()
-        .find_map(|(cmd, args)| run(cmd, args, wait))
-        .ok_or(Unreadable)
-}
-
-/// 跑一个命令，读它的输出当字。不是 UTF-8 的（剪贴板里是图片：`wl-paste` 交出 PNG 的原始字节）当没读到，不硬转成一串
-/// 替代符（2026-10-22 项目主人在确认的理由里 `Ctrl+V`，贴进来一大片乱码）。
-fn run(cmd: &str, args: &[&str], wait: Duration) -> Option<String> {
-    run_bytes(cmd, args, wait).and_then(|out| String::from_utf8(out).ok())
+/// 依次试 `list` 里的命令，第一个读出字的算数；每个最多等 `wait`。读出来不是 UTF-8 的（剪贴板里是图片：`wl-paste` 交出
+/// PNG 的原始字节）当没读到、接着试下一个，不硬转成一串替代符（2026-10-22 项目主人在确认的理由里 `Ctrl+V`，贴进来一大片
+/// 乱码）；都没读出字的，有读出字节的交回头一份字节。
+pub(super) fn read_with(list: &[(&str, &[&str])], wait: Duration) -> Result<String, Raw> {
+    let mut bytes = None;
+    for (cmd, args) in list {
+        let Some(out) = run_bytes(cmd, args, wait) else {
+            continue;
+        };
+        match String::from_utf8(out) {
+            Ok(text) => return Ok(text),
+            Err(not_text) => {
+                bytes.get_or_insert_with(|| not_text.into_bytes());
+            }
+        }
+    }
+    Err(bytes.map_or(Raw::Unreadable, Raw::Bytes))
 }
 
 /// 跑一个命令，读它的输出；没装、失败、到点还没完的交回 `None`（到点的杀掉）。输出边跑边在另一个线程里读：

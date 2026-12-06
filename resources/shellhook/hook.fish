@@ -12,12 +12,17 @@ function __miyu_insert_newline
 end
 
 # Ctrl+V：程序自己读剪贴板，复制的文件、图收成块（`[图片 1]`），大段的字收成 `[已粘贴 14 行]`，插进命令行；说这句话时
-# 换回原文、带上附件（同终端界面「输入框」第 11、12 条）。读不到剪贴板的照 fish 自己的粘贴。
+# 换回原文、带上附件（同终端界面「输入框」第 11、12 条）。读不到剪贴板的照 fish 自己的粘贴；剪贴板里有图却贴不上的
+# （退出码 3）不照：fish 自己的粘贴会把图的字节当字插进命令行（2026-12-06 主人），印出程序给的原因。
 function __miyu_paste
     # 命令替换按行拆开：拼回去（`set` 之后的 $status 是命令替换的）。
     set -l got (__miyu_shellhook paste --shell-pid $fish_pid 2>/dev/null)
-    if test $status -eq 0
+    set -l code $status
+    if test $code -eq 0
         commandline -i -- (string join \n -- $got)
+    else if test $code -eq 3
+        printf '\n%s\n' (string join \n -- $got) >&2
+        commandline -f repaint
     else
         fish_clipboard_paste
     end

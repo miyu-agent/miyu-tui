@@ -1,16 +1,38 @@
-//! Windows 剪贴板里的位图换成 PNG（核心只收 PNG、JPEG、GIF、WebP）：截图（`PrintScreen`、`Win+Shift+S`）多半只放位图
-//! （`CF_DIB`、`CF_DIBV5`），读出来是一份 BMP。在进程里解开、存成 PNG，压得快一点，不起 PowerShell（`windows.rs`）。
-//! 平台无关，哪个平台都编、都测。
+//! 剪贴板里核心不直接收的图换成 PNG（核心只收 PNG、JPEG、GIF、WebP）：Windows 截图（`PrintScreen`、`Win+Shift+S`）多半只放
+//! 位图（`CF_DIB`、`CF_DIBV5`），读出来是一份 BMP（`windows.rs`）；Linux、macOS 上有的程序只放 BMP、TIFF（2026-12-06 主人：
+//! shell 里 `Ctrl+V` 贴这种图「应该让它粘贴上」，`image.rs`）。在进程里解开、存成 PNG，压得快一点。平台无关，哪个平台都编、都测。
 
 use image::codecs::png::{CompressionType, FilterType, PngEncoder};
 use image::{DynamicImage, ImageEncoder, ImageFormat};
 
-/// 一份 BMP 换成 PNG；解不开、存不成的是 `None`。32 位的位图里透明度一律是 0 的（不少程序放进剪贴板的截图就是这样，
-/// 那一个字节当填充）当不透明，不然贴出来是一张全透明的图。
-pub(super) fn to_png(bmp: &[u8]) -> Option<Vec<u8>> {
-    let image = image::load_from_memory_with_format(bmp, ImageFormat::Bmp).ok()?;
+/// 核心直接收的几种：原样交，不转。
+const AS_IS: [(ImageFormat, &str); 4] = [
+    (ImageFormat::Png, "png"),
+    (ImageFormat::Jpeg, "jpg"),
+    (ImageFormat::Gif, "gif"),
+    (ImageFormat::WebP, "webp"),
+];
+
+/// 从剪贴板读来的一份图：照字节认是哪种（不信剪贴板说的类型），核心直接收的原样交回、带扩展名，别的换成 PNG；认不出、
+/// 解不开的是 `None`。原样交的只读图头（宽高）看是不是图，不整张解开：贴大截图不多等。
+pub(super) fn usable(bytes: Vec<u8>) -> Option<(Vec<u8>, &'static str)> {
+    let format = image::guess_format(&bytes).ok()?;
+    if let Some((_, ext)) = AS_IS.iter().find(|(f, _)| *f == format) {
+        image::ImageReader::with_format(std::io::Cursor::new(&bytes), format)
+            .into_dimensions()
+            .ok()?;
+        return Some((bytes, ext));
+    }
+    to_png(&bytes).map(|png| (png, "png"))
+}
+
+/// 一份图（BMP、TIFF 这些，照字节认）换成 PNG；解不开、存不成的是 `None`。32 位的位图里透明度一律是 0 的（不少程序放进
+/// 剪贴板的截图就是这样，那一个字节当填充）当不透明，不然贴出来是一张全透明的图。
+pub(super) fn to_png(bytes: &[u8]) -> Option<Vec<u8>> {
+    let bmp = image::guess_format(bytes).ok()? == ImageFormat::Bmp;
+    let image = image::load_from_memory(bytes).ok()?;
     let image = match image {
-        DynamicImage::ImageRgba8(mut rgba) => {
+        DynamicImage::ImageRgba8(mut rgba) if bmp => {
             if rgba.pixels().all(|p| p[3] == 0) {
                 rgba.pixels_mut().for_each(|p| p[3] = u8::MAX);
             }
@@ -32,7 +54,7 @@ pub(super) fn to_png(bmp: &[u8]) -> Option<Vec<u8>> {
 
 #[cfg(test)]
 mod tests {
-    use super::to_png;
+    use super::{to_png, usable};
 
     /// 一份 32 位、带透明度掩码的 BMP（`BITMAPV5HEADER`，同 `CF_DIBV5`），自下而上：`pixels` 照从上到下、从左到右给
     /// （B、G、R、A）。
@@ -115,5 +137,34 @@ mod tests {
     #[test]
     fn what_is_not_a_bitmap_is_none() {
         assert_eq!(to_png(b"not a bitmap"), None);
+        assert_eq!(usable(b"not a picture".to_vec()), None);
+        let png = encoded(image::ImageFormat::Png);
+        assert_eq!(
+            usable(png[..20].to_vec()),
+            None,
+            "PNG 只剩个开头：图头读不出来"
+        );
+    }
+
+    fn encoded(format: image::ImageFormat) -> Vec<u8> {
+        let mut out = Vec::new();
+        image::RgbImage::from_pixel(3, 2, image::Rgb([200, 30, 60]))
+            .write_to(&mut std::io::Cursor::new(&mut out), format)
+            .unwrap();
+        out
+    }
+
+    #[test]
+    fn what_the_core_takes_stays_as_is_and_bmp_or_tiff_turn_into_png() {
+        // 2026-12-06 主人：shell 里 Ctrl+V 贴只有 image/bmp 的图「应该让它粘贴上」。
+        let png = encoded(image::ImageFormat::Png);
+        assert_eq!(usable(png.clone()), Some((png, "png")), "PNG 原样");
+        let jpeg = encoded(image::ImageFormat::Jpeg);
+        assert_eq!(usable(jpeg.clone()), Some((jpeg, "jpg")), "JPEG 原样");
+        for format in [image::ImageFormat::Bmp, image::ImageFormat::Tiff] {
+            let (bytes, ext) = usable(encoded(format)).unwrap();
+            assert_eq!(ext, "png", "{format:?} 换成 PNG");
+            assert_eq!(decoded(&bytes).get_pixel(2, 1).0, [200, 30, 60, 255]);
+        }
     }
 }

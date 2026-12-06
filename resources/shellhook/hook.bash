@@ -137,10 +137,17 @@ __miyu_accept_line() {
 }
 
 # Ctrl+V（同 fish）：程序自己读剪贴板，复制的文件、图收成块（`[图片 1]`），大段的字收成 `[已粘贴 14 行]`，插进命令行；
-# 说这句话时换回原文、带上附件。读不到剪贴板的不动。
+# 说这句话时换回原文、带上附件。读不到剪贴板的不动；剪贴板里有图却贴不上的（退出码 3）在命令行上面印出程序给的原因
+# （bash 跑完绑的命令自己重画命令行）。
 __miyu_paste() {
-    local got
-    got=$(__miyu_shellhook paste --shell-pid $$ 2>/dev/null) || return
+    local got code
+    got=$(__miyu_shellhook paste --shell-pid $$ 2>/dev/null)
+    code=$?
+    if ((code == 3)); then
+        printf '%s\n' "$got" >&2
+        return
+    fi
+    ((code == 0)) || return
     READLINE_LINE=${READLINE_LINE:0:READLINE_POINT}$got${READLINE_LINE:READLINE_POINT}
     READLINE_POINT=$((READLINE_POINT + ${#got}))
 }

@@ -712,6 +712,7 @@
   },
   "clipboard_unreadable": "Can't read the clipboard: use your terminal's own paste (Ctrl+Shift+V in kitty)",
   "clipboard_text_only": "Only text can be pasted here",
+  "clipboard_image_failed": "Couldn't read the image on the clipboard; nothing was pasted",
   "attach_deny_only": "Images can only go with \"Don't allow\"",
   "answer_files_lost": "The images could not be uploaded, so only the text was sent: {message}",
   "clipboard_empty": "The clipboard is empty",

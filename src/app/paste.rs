@@ -100,9 +100,18 @@ impl App {
                 return;
             }
             let dir = self.typing.staging.as_ref().map(clipboard::Staging::dir);
-            if let Some(file) = dir.and_then(clipboard::read_image) {
-                self.typing.input.attach(file, IMAGE);
-                return;
+            match dir.map_or(clipboard::Picture::Absent, clipboard::take_image) {
+                clipboard::Picture::Saved(file) => {
+                    self.typing.input.attach(file, IMAGE);
+                    return;
+                }
+                // 说有图却读不出来：照实说，不去读字（读出来是图的字节，只会提示「无法读取剪贴板」）。
+                clipboard::Picture::Failed => {
+                    let hint = self.config.text.clipboard_image_failed.clone();
+                    self.hint(hint, false);
+                    return;
+                }
+                clipboard::Picture::Absent => {}
             }
         }
         // 抽屉开着：复制的图片文件、截图收成这一道（确认是「不允许」）的图（核心 Q-A，`drawer_attach.rs`）。
