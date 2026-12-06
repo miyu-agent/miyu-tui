@@ -277,17 +277,19 @@ pub struct ShellTexts {
     pub exited: String,
     /// 被信号杀掉：`{signal}`、`{elapsed}`。
     pub signal: String,
-    /// 跑满 120 秒被杀。
+    /// 跑到时限被杀（2026-12-06 起核心不再限时，旧会话里的照样认）。
     pub timed_out: String,
     /// 你打断的。
     pub interrupted: String,
     /// 核心重启、崩了，没跑完。
     pub aborted: String,
+    /// 运行状态行：最近那条 `!` 命令还在跑时写的词（不从词库挑：这几秒模型没在想，2026-12-07 真机实测）。
+    pub pulse: String,
 }
 
 crate::from_json::record! {
     ShellTexts, deny {
-        placeholder, no_attachments, running, exited, signal, timed_out, interrupted, aborted,
+        placeholder, no_attachments, running, exited, signal, timed_out, interrupted, aborted, pulse,
     }
 }
 

@@ -160,6 +160,17 @@ impl Transcript {
     }
 
     /// 这一轮到 `now` 跑了多久，等人确认、答题的那几段不算（`waited.rs`，同核心的口径）；没在跑是 `None`。
+    /// 最近那句你说的话是 `!` 命令、还在跑（落了盘、还没有 `shell.ran`）：运行状态行写「运行命令」，不从词库挑（这几秒模型
+    /// 没在想，命令跑完才去问模型，2026-12-07 真机实测）。
+    pub fn shell_running(&self) -> bool {
+        self.entries
+            .iter()
+            .rev()
+            .find(|e| e.kind == super::Kind::User && !e.queued)
+            .and_then(|e| e.shell.as_ref())
+            .is_some_and(|s| s.ran.is_none())
+    }
+
     pub fn ran(&self, now: std::time::Instant) -> Option<std::time::Duration> {
         let start = self.running?;
         Some(

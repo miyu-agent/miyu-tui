@@ -85,3 +85,15 @@ fn queued_commands_stay_separate_from_the_words_heard_with_them() {
         ]
     );
 }
+
+#[test]
+fn the_pulse_says_running_command_only_while_the_latest_command_runs() {
+    // 2026-12-07 真机实测：命令跑着时运行状态行照词库写「深度求索… 8s」，这几秒模型没在想（命令跑完才去问模型）。
+    let mut t = Transcript::default();
+    assert!(!t.shell_running());
+    t.shell_user("make".into());
+    apply(&mut t, vec![Push::UserMessage(3)]);
+    assert!(t.shell_running(), "最近那条是还在跑的命令");
+    apply(&mut t, vec![ran(3, 0)]);
+    assert!(!t.shell_running(), "跑完了照词库挑");
+}
