@@ -72,6 +72,7 @@
   "doctor_colors_bad": "ターミナルの 16 色を取得できません：ターミナルに合わせる配色は 16 色だけになります（tmux などはパススルーが必要）。MIYU_TUI_COLOR_DEBUG=1 を付けて実行するとターミナルの生の応答を表示します",
   "doctor_colors_raw": "ターミナルの生の応答：{raw}",
   "doctor_colors_silent": "ターミナルから応答がありません",
+  "doctor_colors_no_tty": "標準出力がターミナルではない（リダイレクトされている）ため、ターミナルの色を問い合わせられません。標準エラーだけをリダイレクトしてください（例：2> colors.txt）",
   "doctor_clip_ok": "Ctrl+V は {tool} でクリップボードを読みます",
   "doctor_clip_bad": "クリップボードを読むコマンドがありません（{tools}）：Ctrl+V はターミナル自身の貼り付けだけになります",
   "slash_restored": "取り消したやり取りを復元しました"
