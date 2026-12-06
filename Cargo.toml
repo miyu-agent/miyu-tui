@@ -43,8 +43,9 @@ base64 = "0.22"
 # 钉 12.0.0-rc.2：kitty 的虚拟放置从这一版起带占几列几行（c、r），终端照格子缩放，不照像素自己推（蓝图「图片、公式和
 # mermaid 图」第 2 条，2026-10-09 项目主人报图盖住正文）。正式版出了换掉。
 ratatui-image = { version = "=12.0.0-rc.2", default-features = false, features = ["crossterm"] }
-# 读图片文件：常见的四种，加上 bmp 和 grim 截图出的 ppm（两种都是小解码）。
-image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "pnm"] }
+# 读图片文件：常见的四种，加上 bmp 和 grim 截图出的 ppm（两种都是小解码）；tiff 是剪贴板里只放 TIFF 的图要换成 PNG
+# （2026-12-06 主人：shell 里 Ctrl+V 贴图「应该让它粘贴上」，`clipboard/bitmap.rs`）。
+image = { version = "0.25", default-features = false, features = ["png", "jpeg", "gif", "webp", "bmp", "pnm", "tiff"] }
 # 问终端的底色是深是浅（主题「跟随终端」，蓝图「主题」第 3 条）。
 terminal-colorsaurus = "1.0.3"
 # 跟随头像的配色：从头像取主色、照 MD3 生成一套（蓝图「主题」第 5 条，照网页的 theme-persona）。

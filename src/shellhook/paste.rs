@@ -16,6 +16,19 @@ use crate::input::{Attachment, Block, Draft, InputBox, PasteRule};
 /// 剪贴板里的截图算哪一种附件（`attachments.json` 里的名字，同全屏）。
 const IMAGE: &str = "image";
 
+/// 剪贴板里有图却贴不上时的退出码：脚本照它印标准输出上的那句原因，不退回 shell 自己的粘贴（2026-12-06 主人：fish 退回
+/// `fish_clipboard_paste`，图的字节被当字插进了命令行，回车后一行行当命令跑）。读不到、是空的照旧是 1。
+pub const PICTURE_FAILED: u8 = 3;
+
+/// 没贴成：交回提示的那一句（[`run`] 照它给退出码）。
+#[derive(Debug, Clone, Copy, PartialEq, Eq)]
+pub(crate) enum Missed<'a> {
+    /// 读不到剪贴板、剪贴板是空的。
+    Text(&'a str),
+    /// 剪贴板里有图，读不出来、解不开、存不下。
+    Picture(&'a str),
+}
+
 /// 记着的一块。
 #[derive(Debug, Clone, PartialEq, Eq, Serialize, Deserialize)]
 struct Stored {
@@ -42,7 +55,8 @@ fn load(shell: u32) -> Vec<Stored> {
         .unwrap_or_default()
 }
 
-/// 读剪贴板、收成块，块上的字印到标准输出；读不到、是空的，提示一句到标准错误，退出码 1（脚本照 shell 自己的粘贴办）。
+/// 读剪贴板、收成块，块上的字印到标准输出；读不到、是空的，提示一句到标准错误，退出码 1（fish 照它自己的粘贴办）；
+/// 剪贴板里有图贴不上的，原因印到标准输出，退出码 [`PICTURE_FAILED`]（脚本印原因，不插字）。
 ///
 /// # Errors
 ///
@@ -52,9 +66,18 @@ pub fn run(shell: u32) -> io::Result<ExitCode> {
     let config = super::say::config()?;
     let mut input = InputBox::new(1, std::time::Duration::ZERO);
     rules(&mut input, &config, shell);
-    if let Err(hint) = grab(&mut input, shell, &config) {
-        drop(writeln!(io::stderr(), "{hint}"));
-        return Ok(ExitCode::FAILURE);
+    match grab(&mut input, shell, &config) {
+        Ok(()) => {}
+        Err(Missed::Text(hint)) => {
+            drop(writeln!(io::stderr(), "{hint}"));
+            return Ok(ExitCode::FAILURE);
+        }
+        Err(Missed::Picture(hint)) => {
+            let mut out = io::stdout();
+            out.write_all(hint.as_bytes())?;
+            out.flush()?;
+            return Ok(ExitCode::from(PICTURE_FAILED));
+        }
     }
     let draft = input.draft();
     remember(shell, &draft)?;
@@ -103,12 +126,13 @@ pub(crate) fn remember(shell: u32, draft: &Draft) -> io::Result<()> {
     std::fs::write(path, serde_json::to_vec(&stored).map_err(io::Error::other)?)
 }
 
-/// 照全屏的先后读：复制的文件，图，字。读不到、是空的，交回该提示的那一句。
+/// 照全屏的先后读：复制的文件，图，字。读不到、是空的，交回该提示的那一句（[`Missed`]）。
 pub(crate) fn grab<'a>(
     input: &mut InputBox,
     shell: u32,
     config: &'a Config,
-) -> Result<(), &'a str> {
+) -> Result<(), Missed<'a>> {
+    use crate::clipboard::{Picture, Raw};
     if crate::clipboard::read_files().is_some_and(|files| input.paste_files(&files)) {
         return Ok(());
     }
@@ -116,11 +140,19 @@ pub(crate) fn grab<'a>(
     let dir = miyu_client::places::cache_root(&miyu_client::places::Env::current())
         .ok()
         .map(|root| crate::clipboard::staging_root(&root).join(shell.to_string()));
-    if let Some(file) = dir.as_deref().and_then(crate::clipboard::read_image) {
-        input.attach(file, IMAGE);
-        return Ok(());
+    let failed = Missed::Picture(&config.text.clipboard_image_failed);
+    match dir
+        .as_deref()
+        .map_or(Picture::Absent, crate::clipboard::take_image)
+    {
+        Picture::Saved(file) => {
+            input.attach(file, IMAGE);
+            return Ok(());
+        }
+        Picture::Failed => return Err(failed),
+        Picture::Absent => {}
     }
-    match crate::clipboard::read() {
+    match crate::clipboard::read_raw() {
         // 读来的字全是本机现成的文件、目录（复制的路径）的也收成块（同全屏，2026-10-20 项目主人验收：原来只认复制的文件）。
         Ok(text) if !text.is_empty() => {
             if !input.paste_files(&text) {
@@ -128,8 +160,17 @@ pub(crate) fn grab<'a>(
             }
             Ok(())
         }
-        Ok(_) => Err(&config.text.clipboard_empty),
-        Err(_) => Err(&config.text.clipboard_unreadable),
+        Ok(_) => Err(Missed::Text(&config.text.clipboard_empty)),
+        // 读出来的不是字：剪贴板没说清有哪几种时，图的原始字节从这条路来。认得出是图的照图收，认不出的也不当字插。
+        Err(Raw::Bytes(bytes)) => {
+            let file = dir
+                .as_deref()
+                .and_then(|dir| crate::clipboard::keep_image(dir, bytes))
+                .ok_or(failed)?;
+            input.attach(file, IMAGE);
+            Ok(())
+        }
+        Err(Raw::Unreadable) => Err(Missed::Text(&config.text.clipboard_unreadable)),
     }
 }
 

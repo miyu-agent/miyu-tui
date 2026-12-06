@@ -5,7 +5,7 @@ use std::time::{Duration, Instant};
 
 use super::{Os, candidates};
 #[cfg(unix)]
-use super::{Unreadable, read_with};
+use super::{Raw, read_with};
 
 fn names(list: &[(&str, &[&str])]) -> Vec<String> {
     list.iter().map(|(cmd, _)| (*cmd).to_string()).collect()
@@ -45,7 +45,7 @@ fn the_first_reader_that_works_wins() {
         &[("false", &[]), ("no-such-clipboard-tool", &[])],
         Duration::from_secs(1),
     );
-    assert_eq!(none, Err(Unreadable));
+    assert_eq!(none, Err(Raw::Unreadable));
 }
 
 #[cfg(unix)]
@@ -53,7 +53,7 @@ fn the_first_reader_that_works_wins() {
 fn a_reader_that_hangs_is_cut_off() {
     let t = Instant::now();
     let got = read_with(&[("sleep", &["5"])], Duration::from_millis(200));
-    assert_eq!(got, Err(Unreadable));
+    assert_eq!(got, Err(Raw::Unreadable));
     assert!(t.elapsed() < Duration::from_secs(2), "等到点就放弃");
 }
 
@@ -67,7 +67,7 @@ fn a_reader_whose_child_keeps_the_pipe_is_cut_off_too() {
         &[("sh", &["-c", "sleep 8 & sleep 8"])],
         Duration::from_millis(200),
     );
-    assert_eq!(hung, Err(Unreadable));
+    assert_eq!(hung, Err(Raw::Unreadable));
     assert!(t.elapsed() < Duration::from_secs(3), "命令卡住：到点就放弃");
     // 命令印完正常退出了，留下的子进程还拿着管道：也只等到点
     let t = Instant::now();
@@ -75,7 +75,7 @@ fn a_reader_whose_child_keeps_the_pipe_is_cut_off_too() {
         &[("sh", &["-c", "printf 字; sleep 8 &"])],
         Duration::from_millis(200),
     );
-    assert_eq!(left, Err(Unreadable));
+    assert_eq!(left, Err(Raw::Unreadable));
     assert!(t.elapsed() < Duration::from_secs(3), "管道没关：到点就放弃");
 }
 
@@ -95,7 +95,11 @@ fn a_big_clipboard_is_read_whole() {
 fn a_picture_on_the_clipboard_is_not_read_as_text() {
     // 2026-10-22 项目主人在确认的理由里 Ctrl+V，剪贴板里是截图：wl-paste 交出 PNG 的原始字节，原来硬转成一大片乱码贴进去。
     let picture = read_with(&[("printf", &["\\211PNG\\r\\n"])], Duration::from_secs(1));
-    assert_eq!(picture, Err(Unreadable), "不是 UTF-8 的当没读到");
+    assert_eq!(
+        picture,
+        Err(Raw::Bytes(b"\x89PNG\r\n".to_vec())),
+        "不是 UTF-8 的当没读到字，交回那些字节（shellhook 认一次是不是图，2026-12-06）"
+    );
     let next = read_with(
         &[("printf", &["\\211PNG\\r\\n"]), ("printf", &["字"])],
         Duration::from_secs(1),

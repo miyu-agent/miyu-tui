@@ -5,7 +5,6 @@
 
 #[cfg(any(target_os = "macos", test))]
 mod apple;
-#[cfg(any(windows, test))]
 mod bitmap;
 mod finder;
 mod image;
@@ -21,8 +20,8 @@ mod write;
 pub use finder::pasted_files;
 #[cfg(test)]
 pub use finder::pasted_files_with;
-pub use image::{read_files, read_image};
-pub use read::{read, tools as read_tools};
+pub use image::{Picture, keep_image, read_files, read_image, take_image};
+pub use read::{Raw, read, read_raw, tools as read_tools};
 pub use staging::{Staging, is_staged, root as staging_root};
 pub use system::native_name;
 pub use write::copy;

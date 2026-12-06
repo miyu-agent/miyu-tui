@@ -4,6 +4,8 @@
 //! 单元测试里、测具起的界面里（设了 `MIYU_TUI_FAKES`）不在进程里问：不碰跑测试那台机器上的剪贴板。这时 macOS 照命令那条路
 //! （测具放了假的 `pbcopy`、`pbpaste`），Windows 当读不到、写不成（写的照 OSC 52）。
 
+use super::image::Found;
+
 /// 能在进程里直接问：macOS、Windows，不在测试里。
 pub(super) fn native() -> bool {
     (cfg!(target_os = "macos") || cfg!(windows))
@@ -33,8 +35,8 @@ pub(super) fn files() -> Option<Option<String>> {
     native().then(here::files)
 }
 
-/// 图：交回 `Some`（里面是字节和扩展名，没有图的是 `None`），问不了的 `None`。
-pub(super) fn image() -> Option<Option<(Vec<u8>, &'static str)>> {
+/// 图：交回 `Some`（里面是取到了什么），问不了的 `None`。
+pub(super) fn image() -> Option<Found> {
     native().then(here::image)
 }
 
@@ -49,17 +51,20 @@ mod here {
 
     use super::super::apple::{self, Picture};
     use super::super::mac_board::General;
+    use super::Found;
 
     pub(super) fn files() -> Option<String> {
         apple::files(&General)
     }
 
-    /// 只有 TIFF 的照原来的办法起一次 `osascript` 要 PNG（`image.rs`）。
-    pub(super) fn image() -> Option<(Vec<u8>, &'static str)> {
+    /// TIFF 进程里换不成 PNG 的照原来的办法起一次 `osascript` 要 PNG（`image.rs`）。
+    pub(super) fn image() -> Found {
         match apple::image(&General) {
-            Picture::Got(bytes, ext) => Some((bytes, ext)),
-            Picture::Tiff => super::super::image::tiff_as_png().map(|png| (png, "png")),
-            Picture::Nothing => None,
+            Picture::Got(bytes, ext) => Found::Got(bytes, ext),
+            Picture::Tiff => super::super::image::tiff_as_png()
+                .map_or(Found::Failed, |png| Found::Got(png, "png")),
+            Picture::Failed => Found::Failed,
+            Picture::Nothing => Found::Absent,
         }
     }
 }
@@ -68,8 +73,10 @@ mod here {
 mod here {
     pub(super) use super::super::windows::{files, text, write};
 
-    pub(super) fn image() -> Option<(Vec<u8>, &'static str)> {
-        super::super::windows::image().map(|png| (png, "png"))
+    use super::Found;
+
+    pub(super) fn image() -> Found {
+        super::super::windows::image().map_or(Found::Absent, |png| Found::Got(png, "png"))
     }
 }
 
@@ -84,8 +91,8 @@ mod here {
         None
     }
 
-    pub(super) fn image() -> Option<(Vec<u8>, &'static str)> {
-        None
+    pub(super) fn image() -> super::Found {
+        super::Found::Absent
     }
 
     pub(super) fn write(_: &str) -> bool {

@@ -712,6 +712,7 @@
   },
   "clipboard_unreadable": "无法读取剪贴板：请使用终端的粘贴（kitty 为 Ctrl+Shift+V）",
   "clipboard_text_only": "这里只能粘贴文字",
+  "clipboard_image_failed": "剪贴板里的图片读取失败，未粘贴",
   "attach_deny_only": "只有选「不允许」时才能附带图片",
   "answer_files_lost": "图片没传上去，回答只交了文字：{message}",
   "clipboard_empty": "剪贴板为空",

@@ -167,11 +167,16 @@ autoload -Uz add-zle-hook-widget
 add-zle-hook-widget line-init __miyu_line_init
 
 # Ctrl+V（同 fish）：程序自己读剪贴板，复制的文件、图收成块（`[图片 1]`），大段的字收成 `[已粘贴 14 行]`，插进命令行；
-# 说这句话时换回原文、带上附件。读不到剪贴板的不动。
+# 说这句话时换回原文、带上附件。读不到剪贴板的不动；剪贴板里有图却贴不上的（退出码 3）在命令行底下印出程序给的原因。
 __miyu_paste() {
-    local got
-    got=$(__miyu_shellhook paste --shell-pid $$ 2>/dev/null) || return
-    LBUFFER+=$got
+    local got code
+    got=$(__miyu_shellhook paste --shell-pid $$ 2>/dev/null)
+    code=$?
+    if (( code == 0 )); then
+        LBUFFER+=$got
+    elif (( code == 3 )); then
+        zle -M "$got"
+    fi
 }
 zle -N __miyu_paste
 bindkey '^V' __miyu_paste

@@ -8,7 +8,7 @@ crate::from_json::record! {
         side_recent, side_context, side_context_value, side_usage, side_total, side_split, side_hit,
         side_compactions, side_breaks, side_cost, jobs, shell, prefix, help, widget, usage, status,
         tool_list, context_box, settings, drawer, paste_label, attach, mention, skill_word,
-        clipboard_unreadable, clipboard_text_only, attach_deny_only, answer_files_lost,
+        clipboard_unreadable, clipboard_text_only, clipboard_image_failed, attach_deny_only, answer_files_lost,
         clipboard_empty, home_placeholder, archived_placeholder, levels, done, speed, copied,
         copy_failed, nothing_to_copy, connecting, core_starting, no_core_bin, core_failed, reconnecting, turn_cut,
         missing_core, not_connected, start_core, switching, crash_saved, notify, refused,

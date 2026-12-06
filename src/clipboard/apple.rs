@@ -8,16 +8,18 @@
 /// 复制的文件（「访达」里复制的）。
 pub(super) const FILE_URL: &str = "public.file-url";
 
-/// 认的几种图（核心只收这几种），先后是挑的先后：UTI 和存成的扩展名。截图放进剪贴板的是 `public.png`。
-const KINDS: [(&str, &str); 4] = [
-    ("public.png", "png"),
-    ("public.jpeg", "jpg"),
-    ("com.compuserve.gif", "gif"),
-    ("org.webmproject.webp", "webp"),
+/// 认的几种图（UTI），先后是挑的先后：核心直接收的四种，再是读来换成 PNG 的 BMP、TIFF（`bitmap.rs`，2026-12-06 主人：shell 里
+/// `Ctrl+V` 贴这种图「应该让它粘贴上」）。截图放进剪贴板的是 `public.png`。扩展名照字节认（`bitmap::usable`）。
+const KINDS: [&str; 6] = [
+    "public.png",
+    "public.jpeg",
+    "com.compuserve.gif",
+    "org.webmproject.webp",
+    "com.microsoft.bmp",
+    TIFF,
 ];
 
-/// 只有 TIFF 的图（有的程序复制图片只放这一种）：进程里转不了 PNG（`AppKit` 转格式的那几个接口要写 `unsafe`），照原来的
-/// 办法起一次 `osascript` 要 PNG（`image.rs`）。
+/// TIFF（有的程序复制图片只放这一种）：进程里换不成 PNG 的，换一种读法，起一次 `osascript` 要 PNG（`image.rs`）。
 pub(super) const TIFF: &str = "public.tiff";
 
 /// 问剪贴板（测试里换成假的）。
@@ -46,10 +48,12 @@ pub(super) fn files(board: &dyn Board) -> Option<String> {
 /// 剪贴板里的图。
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Picture {
-    /// 认得的一种：原始字节和扩展名。
+    /// 核心收的字节和扩展名（BMP、TIFF 已经换成了 PNG）。
     Got(Vec<u8>, &'static str),
-    /// 只有 TIFF：由调用的照 `osascript` 那条路要 PNG。
+    /// 有 TIFF、进程里没读成：由调用的照 `osascript` 那条路要 PNG。
     Tiff,
+    /// 说有图，都读不出来、解不开。
+    Failed,
     /// 没有图，或者复制的是文件（「访达」复制文件时另附一张图标，不当图）。
     Nothing,
 }
@@ -61,17 +65,20 @@ pub(super) fn image(board: &dyn Board) -> Picture {
     if has(FILE_URL) {
         return Picture::Nothing;
     }
-    for (kind, ext) in KINDS {
-        if has(kind)
-            && let Some(bytes) = board.data(kind).filter(|b| !b.is_empty())
-        {
-            return Picture::Got(bytes, ext);
-        }
+    let offered: Vec<&str> = KINDS.into_iter().filter(|k| has(k)).collect();
+    if let Some((bytes, ext)) = offered
+        .iter()
+        .filter_map(|kind| board.data(kind).filter(|b| !b.is_empty()))
+        .find_map(super::bitmap::usable)
+    {
+        return Picture::Got(bytes, ext);
     }
     if has(TIFF) {
         Picture::Tiff
-    } else {
+    } else if offered.is_empty() {
         Picture::Nothing
+    } else {
+        Picture::Failed
     }
 }
 
@@ -93,7 +100,7 @@ mod tests {
     use super::{Board, Picture, files, image};
 
     /// 假的剪贴板：说它有的几种、每种的字节、复制的文件。
-    struct Fake(Vec<(&'static str, &'static [u8])>, Vec<&'static str>);
+    struct Fake(Vec<(&'static str, Vec<u8>)>, Vec<&'static str>);
 
     impl Board for Fake {
         fn types(&self) -> Vec<String> {
@@ -104,7 +111,7 @@ mod tests {
             self.0
                 .iter()
                 .find(|(t, _)| *t == kind)
-                .map(|(_, b)| b.to_vec())
+                .map(|(_, b)| b.clone())
         }
 
         fn file_urls(&self) -> Vec<String> {
@@ -112,30 +119,63 @@ mod tests {
         }
     }
 
+    fn encoded(format: image::ImageFormat) -> Vec<u8> {
+        let mut out = Vec::new();
+        image::RgbImage::from_pixel(2, 2, image::Rgb([10, 200, 90]))
+            .write_to(&mut std::io::Cursor::new(&mut out), format)
+            .unwrap();
+        out
+    }
+
     #[test]
     fn a_screenshot_is_taken_as_png_bytes_without_conversion() {
+        let png = encoded(image::ImageFormat::Png);
         let shot = Fake(
-            vec![("public.tiff", b"II*\0"), ("public.png", b"\x89PNG")],
+            vec![
+                ("public.tiff", b"II*\0".to_vec()),
+                ("public.png", png.clone()),
+            ],
             Vec::new(),
         );
-        assert_eq!(image(&shot), Picture::Got(b"\x89PNG".to_vec(), "png"));
+        assert_eq!(image(&shot), Picture::Got(png, "png"));
         assert_eq!(files(&shot), None);
-        let jpeg = Fake(vec![("public.jpeg", b"\xff\xd8")], Vec::new());
-        assert_eq!(image(&jpeg), Picture::Got(b"\xff\xd8".to_vec(), "jpg"));
-        let tiff = Fake(vec![("public.tiff", b"II*\0")], Vec::new());
+        let jpeg = encoded(image::ImageFormat::Jpeg);
+        let copied = Fake(vec![("public.jpeg", jpeg.clone())], Vec::new());
+        assert_eq!(image(&copied), Picture::Got(jpeg, "jpg"));
+        let words = Fake(vec![("public.utf8-plain-text", b"hi".to_vec())], Vec::new());
+        assert_eq!(image(&words), Picture::Nothing);
+    }
+
+    #[test]
+    fn bmp_and_tiff_turn_into_png_and_an_unreadable_picture_is_failed() {
+        // 2026-12-06 主人：贴只有 BMP、TIFF 的图「应该让它粘贴上」。
+        for (kind, format) in [
+            ("com.microsoft.bmp", image::ImageFormat::Bmp),
+            ("public.tiff", image::ImageFormat::Tiff),
+        ] {
+            let only = Fake(vec![(kind, encoded(format))], Vec::new());
+            assert!(
+                matches!(image(&only), Picture::Got(ref b, "png") if b.starts_with(b"\x89PNG")),
+                "{kind}"
+            );
+        }
+        let tiff = Fake(vec![("public.tiff", b"II*\0".to_vec())], Vec::new());
         assert_eq!(
             image(&tiff),
             Picture::Tiff,
-            "只有 TIFF：照 osascript 那条路取"
+            "TIFF 进程里解不开：照 osascript 那条路取"
         );
-        let words = Fake(vec![("public.utf8-plain-text", b"hi")], Vec::new());
-        assert_eq!(image(&words), Picture::Nothing);
+        let broken = Fake(vec![("public.png", b"\x89PNG broken".to_vec())], Vec::new());
+        assert_eq!(image(&broken), Picture::Failed, "说有图却解不开");
     }
 
     #[test]
     fn copied_files_come_back_as_paths_and_their_icon_is_not_a_picture() {
         let copied = Fake(
-            vec![("public.file-url", b""), ("public.png", b"\x89PNG icon")],
+            vec![
+                ("public.file-url", Vec::new()),
+                ("public.png", encoded(image::ImageFormat::Png)),
+            ],
             vec![
                 "file:///Users/alice/%E6%99%9A%E9%9C%9E.png",
                 "file:///Users/alice/%E6%8A%A5%E5%91%8A%201.pdf",
@@ -147,7 +187,10 @@ mod tests {
             Some("/Users/alice/晚霞.png\n/Users/alice/报告 1.pdf\n/Users/alice/图")
         );
         assert_eq!(image(&copied), Picture::Nothing, "访达附的图标不当图");
-        let remote = Fake(vec![("public.file-url", b"")], vec!["https://a.com/x"]);
+        let remote = Fake(
+            vec![("public.file-url", Vec::new())],
+            vec!["https://a.com/x"],
+        );
         assert_eq!(files(&remote), None);
     }
 }

@@ -11,7 +11,8 @@ use super::{Tui, WAIT};
 /// 替身：脚本调它是 `<程序> shellhook --hook <记号> <命令> [选项]`。`say` 读标准输入那句话；`/edit` 照真程序把「touch edited」写进
 /// `--leftover`、旁边放 `.redo`；有 `answer` 的把它印到标准输出（找不到命令那条路的输出进了 `$(…)` 就会被执行）；有 `typed`
 /// 的把它写进 `--leftover`（像她答话时你敲了这几个字）；有 `wake` 的往信箱放一件、给 shell 发 SIGUSR1（像她答话时来了后台
-/// 回报）。`report` 照 `mail` 办：有的印一行、`typed` 写进 `--leftover`；`--pending` 只问有没有。
+/// 回报）。`report` 照 `mail` 办：有的印一行、`typed` 写进 `--leftover`；`--pending` 只问有没有。`paste` 印 `paste`，退出码照
+/// `paste_code`（`Ctrl+V`）。
 const STUB: &str = r#"#!/bin/sh
 dir=@DIR@
 # shellhook --hook <记号>
@@ -57,6 +58,12 @@ case $cmd in
         printf '%s\n' "report [$args]" >> "$dir/calls"
         printf 'stub reported\n' > /dev/tty
         [ -e "$dir/typed" ] && [ -n "$left" ] && cat "$dir/typed" > "$left"
+        exit 0
+        ;;
+    paste)
+        printf '%s\n' "paste [$args]" >> "$dir/calls"
+        [ -e "$dir/paste" ] && cat "$dir/paste"
+        [ -e "$dir/paste_code" ] && exit "$(cat "$dir/paste_code")"
         exit 0
         ;;
     classify) exit 0 ;;
