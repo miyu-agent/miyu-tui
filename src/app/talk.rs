@@ -5,7 +5,7 @@
 use super::{Unsent, new_session, sessions, takeback};
 use crate::core::{Bill, Usage};
 use crate::drawer::Drawers;
-use crate::jobs::{Board, Job};
+use crate::jobs::Board;
 use crate::transcript::Transcript;
 
 /// 会话。
@@ -76,9 +76,50 @@ impl Talk {
         }
     }
 
-    /// 子代理状态行列的子代理：主会话任务表里在跑的，加上正在看的那个（报完了也留着，「切进子会话」第 5 条）。
-    pub fn listed_agents(&self) -> Vec<&Job> {
-        self.tree().listed(self.viewing())
+    /// 子代理状态行列的子代理，照树（`jobs/tree.rs`，「切进子会话」第 6 条）：主会话派的在跑的；切进了子会话的，从主会话到它
+    /// 这一路展开，路上每个会话派的挂在它底下（报完了的这一路上的也留着，第 5 条）。
+    pub fn listed_agents(&self) -> Vec<crate::jobs::tree::Row<'_>> {
+        let Some(main) = self.home.as_deref().or(self.transcript.session.as_deref()) else {
+            return Vec::new();
+        };
+        let path = self.agent_path();
+        let board = |s: &str| self.board_of(s);
+        crate::jobs::tree::rows(main, &path, &board)
+    }
+
+    /// 从主会话派的那一个往下到正在看的会话的一路；看着主会话是空的。
+    fn agent_path(&self) -> Vec<String> {
+        let (Some(main), Some(viewing)) = (self.home.as_deref(), self.viewing()) else {
+            return Vec::new();
+        };
+        let parent = |child: &str| self.parent_of(child);
+        crate::jobs::tree::path_to(main, viewing, &parent)
+    }
+
+    /// 一个会话的任务表：正在看的，停放着的。
+    fn board_of(&self, session: &str) -> Option<&Board> {
+        if self.transcript.session.as_deref() == Some(session) {
+            Some(&self.board)
+        } else {
+            self.parked.get(session).map(|p| &p.board)
+        }
+    }
+
+    /// 子会话 `child` 是哪个会话派的（在谁的任务表里）。
+    fn parent_of(&self, child: &str) -> Option<String> {
+        let owns = |board: &Board| {
+            board
+                .jobs
+                .iter()
+                .any(|j| j.session.as_deref() == Some(child))
+        };
+        if owns(&self.board) {
+            return self.transcript.session.clone();
+        }
+        self.parked
+            .iter()
+            .find(|(_, p)| owns(&p.board))
+            .map(|(session, _)| session.clone())
     }
 
     /// 正在看的会话是导进来的只读存档（照会话列表里那一项的 `archived`，排期第 38 条）。
