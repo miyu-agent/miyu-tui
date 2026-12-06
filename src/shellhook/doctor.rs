@@ -69,6 +69,9 @@ pub fn run(words: &Words) -> io::Result<ExitCode> {
         ),
     }
     if std::env::var_os(COLOR_DEBUG).is_some() {
+        if !io::stdout().is_terminal() {
+            eprintln!("{}", words.doctor_colors_no_tty);
+        }
         match raw.as_deref().filter(|r| !r.is_empty()) {
             Some(raw) => eprintln!(
                 "{}",
@@ -130,9 +133,10 @@ fn core() -> Result<(), Unreached> {
 /// 设了它，`doctor` 把终端对颜色问句的原始回话印到标准错误（主人那台机器上取不到颜色时看终端到底回了什么）。
 const COLOR_DEBUG: &str = "MIYU_TUI_COLOR_DEBUG";
 
-/// 问一次终端的字色、底色和 16 色（后面跟 DA1），交回原始回话。标准输入不是终端的不问。
+/// 问一次终端的字色、底色和 16 色（后面跟 DA1），交回原始回话。标准输入、标准输出不是终端的不问：问句写在标准输出上，
+/// 重定向进了文件的终端收不到，原来照「没回话」报（2026-12-07 真机实测撞见）。
 fn colors() -> Option<Vec<u8>> {
-    if !io::stdin().is_terminal() {
+    if !io::stdin().is_terminal() || !io::stdout().is_terminal() {
         return None;
     }
     ratatui::crossterm::terminal::enable_raw_mode().ok()?;
@@ -141,13 +145,15 @@ fn colors() -> Option<Vec<u8>> {
     raw
 }
 
-/// 原始回话写成看得见的：ESC 写 `\e`，BEL 写 `\a`，别的控制字符写 `\xNN`。
+/// 原始回话写成看得见的：ESC 写 `\e`，BEL 写 `\a`，别的控制字符写 `\xNN`，反斜杠写两个（不然 `ESC \` 收尾接着下一句的
+/// `ESC ]` 写成 `\e\\e]`，看不出一句在哪儿完）。
 fn escaped(raw: &[u8]) -> String {
     String::from_utf8_lossy(raw)
         .chars()
         .map(|c| match c {
             '\x1b' => "\\e".to_string(),
             '\x07' => "\\a".to_string(),
+            '\\' => "\\\\".to_string(),
             c if c.is_control() => format!("\\x{:02x}", u32::from(c)),
             c => c.to_string(),
         })
@@ -183,6 +189,11 @@ mod tests {
         assert_eq!(
             super::escaped(b"\x1b]11;rgb:1a1a/1b1b/2626\x07\x1b[?62;22c\x01"),
             "\\e]11;rgb:1a1a/1b1b/2626\\a\\e[?62;22c\\x01"
+        );
+        // ST（`ESC \`）的反斜杠写两个：看得出一句在哪儿完。
+        assert_eq!(
+            super::escaped(b"\x1b]10;rgb:ff/ff/ff\x1b\\\x1b]11;rgb:0/0/0\x1b\\"),
+            r"\e]10;rgb:ff/ff/ff\e\\\e]11;rgb:0/0/0\e\\"
         );
     }
 }

@@ -130,6 +130,8 @@ pub struct Words {
     /// `doctor`：设了 `MIYU_TUI_COLOR_DEBUG` 时印终端的原始回话（`{raw}`，控制字符写成 `\e` 这样）；没回话的那一句。
     pub doctor_colors_raw: String,
     pub doctor_colors_silent: String,
+    /// `doctor`：标准输出不是终端（重定向进了文件），问句终端收不到。
+    pub doctor_colors_no_tty: String,
     /// `doctor`：读剪贴板用哪个命令（`{tool}`）、一个都没有。
     pub doctor_clip_ok: String,
     pub doctor_clip_bad: String,
@@ -153,7 +155,7 @@ crate::from_json::record! {
         slash_sessions, slash_persona, slash_preset, doctor_ok, doctor_bad, doctor_core_ok,
         doctor_core_bad, doctor_truecolor_ok, doctor_truecolor_bad, doctor_ground_ok,
         doctor_ground_bad, doctor_colors_ok, doctor_colors_part, doctor_colors_bad, doctor_colors_raw,
-        doctor_colors_silent, doctor_clip_ok, doctor_clip_bad, slash_ambiguous, slash_no_match,
+        doctor_colors_silent, doctor_colors_no_tty, doctor_clip_ok, doctor_clip_bad, slash_ambiguous, slash_no_match,
     }
 }
 

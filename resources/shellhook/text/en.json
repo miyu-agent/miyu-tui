@@ -72,6 +72,7 @@
   "doctor_colors_bad": "Can't read the terminal's 16 colors: following the terminal uses its 16 colors only (tmux and the like need passthrough); run again with MIYU_TUI_COLOR_DEBUG=1 to see the terminal's raw reply",
   "doctor_colors_raw": "The terminal's raw reply: {raw}",
   "doctor_colors_silent": "The terminal did not reply",
+  "doctor_colors_no_tty": "Standard output isn't a terminal (it was redirected), so the terminal's colors can't be asked: redirect only standard error, e.g. 2> colors.txt",
   "doctor_clip_ok": "Ctrl+V reads the clipboard with {tool}",
   "doctor_clip_bad": "No clipboard command found ({tools}): Ctrl+V can only use the terminal's own paste",
   "slash_restored": "Brought back the turn you just undid"
