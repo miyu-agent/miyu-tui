@@ -20,29 +20,35 @@ pub fn draw(frame: &mut Frame, area: Rect, seen: &Seen, mascot: &mut MascotState
     let (Some(start), Some(ran)) = (transcript.running, transcript.ran(Instant::now())) else {
         return;
     };
+    // 最近那条 `!` 命令还在跑：写「运行命令」，不从词库挑（`Transcript::shell_running`）。
+    let word = transcript
+        .shell_running()
+        .then_some(seen.config.text.shell.pulse.as_str());
     let line = pulse_line(
         (start, ran),
         seen.talk.transcript.beat(),
         seen.talk.transcript.retry.as_deref(),
-        &mut mascot.pulse,
+        (&mut mascot.pulse, word),
         seen.config,
     );
     frame.render_widget(Paragraph::new(line), area);
 }
 
 /// 运行状态行的那一行（shellhook 也照它画，图纸 `shellhook.md`）：这一轮从 `start` 起跑、跑了 `ran`（等人确认、答题的
-/// 不算，发版前 check 2026-11-12 项目主人，`transcript/waited.rs`）、出过 `beat` 件事，在重试的带着给人看的那一句。
+/// 不算，发版前 check 2026-11-12 项目主人，`transcript/waited.rs`）、出过 `beat` 件事，在重试的带着给人看的那一句。`fixed` 是
+/// 不从词库挑、照写的词（`!` 命令还在跑时的「运行命令」）。
 pub fn pulse_line(
     (start, ran): (Instant, std::time::Duration),
     beat: usize,
     retry: Option<&str>,
-    pulse: &mut crate::pulse::Pulse,
+    (pulse, fixed): (&mut crate::pulse::Pulse, Option<&str>),
     config: &crate::config::Config,
 ) -> Line<'static> {
     let now = Instant::now();
-    let word = pulse
+    let picked = pulse
         .word_after(start, ran, beat, now, &config.pulse)
         .to_string();
+    let word = fixed.map_or(picked, str::to_string);
     let layout = &config.layout;
     // 流光一直照原来工作区那一档的颜色，不跟着权限级别变（2026-10-17 项目主人：开放权限时整行变红不对）；照配色方案算、
     // 不写死强调色，终端配色时和模式字对得上（2026-10-14 项目主人定）。
