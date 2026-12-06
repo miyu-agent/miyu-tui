@@ -115,19 +115,21 @@ fn a_command_approval_shows_its_short_title_and_the_command() {
 
 #[test]
 fn a_destructive_command_is_refused_without_opening_the_drawer() {
-    // 核心 SEC-8（2026-12-01 项目主人：不再弹「高危命令确认」）：完全放开下 `git push --force` 直接拒，不来问；抽屉一次都不开，
-    // 这一轮照常往下走。真的 `shell`：拒在跑之前；后面接一句 `echo`，真跑了这一步就是成功的，被拒才是出错。
-    let args = r#"{"command": "git push --force; echo pushed", "description": "强推上去"}"#;
+    // 核心 SEC-8（2026-12-01 项目主人：不再弹「高危命令确认」）：完全放开下高危命令直接拒，不来问；抽屉一次都不开，这一轮照常
+    // 往下走。真的 `shell`：拒在跑之前；后面接一句 `echo`，真跑了这一步就是成功的，被拒才是出错。核心 HZ-2（d27770b1）起高危只剩
+    // 五种删东西的，原来用的 `git push --force` 不算了；换成删远端仓库，删的是不存在的账号下的仓库——万一没拦住真跑了，也只是
+    // 找不到仓库，不碰任何东西（删家目录、数据根那几种在 Linux 测试里没换 HOME，没拦住就删真的，不能用）。
+    let args = r#"{"command": "gh repo delete miyu-test-no-such-owner/none --yes; echo deleted", "description": "删掉远端仓库"}"#;
     let script = Script::new([
         Play::Calls(vec![("shell".into(), args.into())]),
-        Play::Says("好，不推了。"),
+        Play::Says("好，不删了。"),
     ]);
     let home = Home::with_tools(script, "");
     let mut tui = home.tui("zh_CN.UTF-8");
     tui.wait_for("开放权限");
-    tui.say("推上去");
+    tui.say("删掉它");
     let end = Instant::now() + support::WAIT;
-    while !tui.shows("好，不推了。") {
+    while !tui.shows("好，不删了。") {
         assert!(
             !tui.shows("允许本次"),
             "不该来问：\n{}",
@@ -142,7 +144,7 @@ fn a_destructive_command_is_refused_without_opening_the_drawer() {
     }
     assert!(!tui.shows("允许本次"), "{}", tui.lines().join("\n"));
     // 被拒的一步照别的出错的画（核心回 `status: denied`）。
-    tui.wait_for("强推上去 · 1 err");
+    tui.wait_for("删掉远端仓库 · 1 err");
 }
 
 #[test]
