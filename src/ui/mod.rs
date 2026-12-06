@@ -200,8 +200,10 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     let drawer_rows = std::cell::Cell::new(None);
     let open_drawer = app.talk.drawers.current.as_ref().filter(|_| !aside);
     let half = (main.height / 2).saturating_sub(2).max(3);
-    // 抽屉开着时框下面那一行、运行状态行和排队的消息让给它，让出几行就多几行（发版前 check 44，`layout.rs`）。
-    let gives = open_drawer.is_some() && !home;
+    // 抽屉开着时框下面那一行、运行状态行和排队的消息让给它，让出几行就多几行（发版前 check 44，`layout.rs`）。看「有没有
+    // 开着的抽屉」，不看「这一帧画不画抽屉」：往上滚、抽屉整个滑出去让开了也照抽屉开着办（2026-12-07 主人经 LiteMiyu 转来：
+    // 「我发现了，是我向上滚，就又会出现footer」「这容易误触」——原来让开以后照没开抽屉排，几样又画回来、点得到）。
+    let gives = app.talk.drawers.open() && !home;
     let preview = open_drawer.is_some_and(|d| d.has_preview());
     let keep = app.config.layout.drawer_keep_rows;
     let drawer_max =

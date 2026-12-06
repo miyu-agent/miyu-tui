@@ -3,11 +3,21 @@
 
 use super::{Answer, Ask, Decision, Drawer, Outcome, Texts};
 
+/// 提问答了，一道的一问一答：问题原文、回答（`ui/answered_rows.rs` 画成问题一行暗色、下面「→ 回答」）。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Exchange {
+    /// 问题原文，不写短名（2026-12-07 主人经 LiteMiyu 转来：「提问，选择了回答之后显示的不是问题和回答」，原来写短名
+    /// `header`，问的那一整句没了，只剩「规则范围 → 不写」）；问题是空的才退回短名。
+    pub question: String,
+    /// 回答：选的用「、」接，自己写的照原样分行（不再挤成一行加 `↵`），补充接在后面 `（补充：…）`；没答的 `未回答`。
+    pub answer: String,
+}
+
 /// 了结以后留什么。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub enum Report {
-    /// 提问答了：一道一行「问题：回答」，接在时间线里「提问」那一步下面（第 6 条，2026-10-11 项目主人）。
-    Answers(Vec<String>),
+    /// 提问答了：一道一问一答（第 6 条）。只是给人看的那一块，交给核心的回答不变。
+    Answers(Vec<Exchange>),
     /// 不允许：红 `✗` 一行、点开看的全文。理由有几行的，那一行只写第一行接「…」，全文点开看（2026-10-22 项目主人：
     /// 换行写成一串「↵」露在那一行里）；只有一行的全文是空的。
     Denied(String, String),
@@ -20,22 +30,33 @@ impl Drawer {
     pub fn report(&self, outcome: &Outcome, texts: &Texts) -> Report {
         match outcome {
             Outcome::Answered(a) => {
-                let lines = a.answers.iter().enumerate().map(|(p, answer)| {
-                    let said = if empty(answer) {
+                // 照问的几道排（N 数真的问题个数）：核心记下的回答比问题少的，少的那几道写未回答。
+                let asked = match &self.ask {
+                    Ask::Questions(qs) => qs.len(),
+                    Ask::Approval(_) => a.answers.len(),
+                };
+                let none = Answer::default();
+                let pairs = (0..asked).map(|p| {
+                    let answer = a.answers.get(p).unwrap_or(&none);
+                    let mut said = if empty(answer) {
                         texts.unanswered.clone()
                     } else {
-                        said(answer)
+                        spoken(answer, |text| text.trim().to_string())
                     };
-                    let mut line = texts
-                        .answered_line
-                        .replace("{label}", &self.label(p))
-                        .replace("{answer}", &said);
                     if let Some(notes) = &answer.notes {
-                        line.push_str(&texts.notes_suffix.replace("{notes}", &inline(notes)));
+                        said.push_str(&texts.notes_suffix.replace("{notes}", &inline(notes)));
                     }
-                    line
+                    let question = self
+                        .question_at(p)
+                        .map(|q| q.question.trim())
+                        .filter(|q| !q.is_empty())
+                        .map_or_else(|| self.label(p), str::to_string);
+                    Exchange {
+                        question,
+                        answer: said,
+                    }
                 });
-                Report::Answers(lines.collect())
+                Report::Answers(pairs.collect())
             }
             Outcome::Cancelled => Report::Nothing,
             Outcome::Decided(d) if d.decision != Decision::Deny => Report::Nothing,
@@ -132,10 +153,15 @@ fn empty(answer: &Answer) -> bool {
     answer.picked.is_empty() && answer.text.is_none() && answer.files.is_empty()
 }
 
-/// 一道的回答写成一句：选了的用「、」接起来，再接自己写的话。
+/// 一道的回答写成一句：选了的用「、」接起来，再接自己写的话（换行写成 `↵`，「确认」页一道一行用）。
 pub fn said(answer: &Answer) -> String {
+    spoken(answer, inline)
+}
+
+/// 一道的回答：选了的用「、」接起来，再接自己写的话（`text` 定怎么写：一行的 `↵`，还是照原样分行）。
+fn spoken(answer: &Answer, text: impl Fn(&str) -> String) -> String {
     let mut parts = answer.picked.clone();
-    parts.extend(answer.text.as_deref().map(inline));
+    parts.extend(answer.text.as_deref().map(text));
     let mut said = parts.join("、");
     // 贴的图接在后面写块上的字（`[图片 1]`）。
     for file in &answer.files {

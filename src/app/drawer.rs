@@ -177,13 +177,14 @@ pub(crate) fn report_into(
     texts: &crate::drawer::Texts,
 ) {
     match drawer.report(outcome, texts) {
-        Report::Answers(lines) => {
-            let head = texts.answered_head.replace("{n}", &lines.len().to_string());
-            let text = std::iter::once(head)
-                .chain(lines)
-                .collect::<Vec<_>>()
-                .join("\n");
-            transcript.note(Kind::Answered, text);
+        Report::Answers(pairs) => {
+            // 头一行一句「你回答了 N 个问题」，下面一问一答另放一格，画的时候问题暗色、回答照常（2026-12-07 主人：原来
+            // 一道一行「短名 → 答案」，问题原文没了）。
+            let head = texts.answered_head.replace("{n}", &pairs.len().to_string());
+            transcript.note(Kind::Answered, head);
+            if let Some(entry) = transcript.entries.last_mut() {
+                entry.answers = pairs;
+            }
         }
         Report::Denied(text, full) => transcript.job_line(JobMark::Failed, text, full),
         Report::Nothing => return,

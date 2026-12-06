@@ -284,10 +284,14 @@ impl App {
         if self.sidebar_mouse(mouse, at) {
             return true;
         }
-        self.screen.agents_hover = areas
-            .agents
-            .contains(at)
-            .then(|| usize::from(at.y - areas.agents.y));
+        // 抽屉开着时子代理状态行照画，但悬停不亮、点了不切、滚了不动（2026-12-07 主人经 LiteMiyu 转来：抽屉开着时底下那几样
+        // 「容易误触」，照 LiteMiyu 同一天的改法）。
+        let over_agents = areas.agents.contains(at);
+        if over_agents && self.talk.drawers.open() {
+            self.screen.agents_hover = None;
+            return true;
+        }
+        self.screen.agents_hover = over_agents.then(|| usize::from(at.y - areas.agents.y));
         // 侧边栏的短编号：点了复制完整的会话编号（第 7 条）。
         if areas.session_id.contains(at) {
             if press && let Some(session) = self.talk.transcript.session.clone() {
@@ -431,7 +435,7 @@ impl App {
             || self.screen.view.bar_hover
             // 排着队的话点了能撤回（`takeback.rs`）。
             || self.queued_row().and_then(|row| self.withdrawable(row)).is_some()
-            || self.screen.agents_hover.is_some_and(|r| r >= 2)
+            || (self.screen.agents_hover.is_some_and(|r| r >= 2) && !self.talk.drawers.open())
             || self
                 .screen
                 .widget_spots

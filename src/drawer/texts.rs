@@ -73,8 +73,8 @@ pub struct Texts {
     pub keys_tabs: String,
     /// 回答了以后正文里那一块的第一行，`{n}`：「你回答了 N 个问题」（`ui/answered_rows.rs`）。
     pub answered_head: String,
-    /// 回答一道一行，`{label}` `{answer}`：「问题 → 答案」。
-    pub answered_line: String,
+    /// 回答前面的记号「→ 」：问题下面一行「→ 回答」，回答有几行的，后面几行和记号后面的字对齐（`ui/answered_rows.rs`）。
+    pub answer_mark: String,
     /// 补充的话接在那一行后面，`{notes}`。
     pub notes_suffix: String,
     /// 按过一下 `Esc` 以后，按键提示那一行换成的。
@@ -89,7 +89,7 @@ crate::from_json::record! {
         pointer, unchecked, checked, other, notes_label, decisions, reason_hint, reason_key,
         command_above, command_below, keys_scroll, keys_scroll_preview, preview_below, access,
         access_other, package, unanswered, keys, keys_multi, keys_approve, keys_review, keys_edit,
-        keys_reason, keys_tabs, answered_head, answered_line, notes_suffix, cancel_hint,
+        keys_reason, keys_tabs, answered_head, answer_mark, notes_suffix, cancel_hint,
         denied_with,
     }
 }

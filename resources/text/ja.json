@@ -705,7 +705,7 @@
     "keys_reason": "Enter 送信 · Esc 編集終了",
     "keys_tabs": " · ←/→ 質問切り替え",
     "answered_head": "{n} 件の質問に回答しました",
-    "answered_line": "{label} → {answer}",
+    "answer_mark": "→ ",
     "notes_suffix": "（補足：{notes}）",
     "denied_with": "許可しません · {reason}",
     "cancel_hint": "もう一度 Esc でキャンセル"

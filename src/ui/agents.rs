@@ -164,7 +164,8 @@ pub fn draw(frame: &mut Frame, area: Rect, seen: &Seen, screen: &Screen) {
     let tree = Tree {
         viewing: seen.talk.viewing(),
         nested: &nested,
-        hover: screen.agents_hover,
+        // 抽屉开着时这几行点不动，也不亮（2026-12-07，`app/jobs.rs`）：抽屉是在指针停在这里时开的，记着的那一行不算。
+        hover: screen.agents_hover.filter(|_| !seen.talk.drawers.open()),
         focus: match seen.focus() {
             crate::focus::Focus::Agent(i) => Some(i),
             _ => None,

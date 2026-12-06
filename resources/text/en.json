@@ -705,7 +705,7 @@
     "keys_reason": "Enter submit · Esc stop editing",
     "keys_tabs": " · ←/→ switch question",
     "answered_head": "You answered {n} question(s)",
-    "answered_line": "{label} → {answer}",
+    "answer_mark": "→ ",
     "notes_suffix": " (notes: {notes})",
     "denied_with": "Not allowed · {reason}",
     "cancel_hint": "Press Esc again to cancel"

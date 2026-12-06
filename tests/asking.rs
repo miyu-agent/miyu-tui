@@ -176,16 +176,18 @@ fn ask_user_opens_the_question_drawer_and_the_answers_reach_her() {
     tui.wait_for("测试：不要");
     tui.key(b"\r");
     tui.wait_for("好，照你说的写。");
-    // 回答不进时间线，照你说的话的样子另起一块（2026-10-26 项目主人）：头一行「你回答了 N 个问题」，一题一行「问题 → 答案」。
-    // 一题一行在头一行下面：等到它们也画出来再看。
+    // 回答不进时间线，照你说的话的样子另起一块（2026-10-26 项目主人）：头一行「你回答了 N 个问题」，下面一问一答——问题原文、
+    // 「→ 回答」，短名不写（2026-12-07 主人：「提问，选择了回答之后显示的不是问题和回答」）。等到都画出来再看。
     let screen = tui
-        .wait_for_all(&["┃ 你回答了 2 个问题", "┃ 语言 → ", "┃ 测试 → "])
+        .wait_for_all(&[
+            "┃ 你回答了 2 个问题",
+            "┃ 用哪种语言写？",
+            "┃ → Rust（推荐）",
+            "┃ 要不要写测试？",
+            "┃ → 不要（补充：以后再说）",
+        ])
         .join("\n");
-    assert!(screen.contains("┃ 语言 → Rust（推荐）"), "{screen}");
-    assert!(
-        screen.contains("┃ 测试 → 不要（补充：以后再说）"),
-        "{screen}"
-    );
+    assert!(!screen.contains("语言 → "), "短名不写：{screen}");
 }
 
 #[test]
@@ -235,7 +237,7 @@ fn switching_to_a_session_with_an_answered_question_draws_the_answer() {
     tui.say("帮我写个小工具");
     tui.wait_for("用哪种语言写？");
     tui.key(b"\r");
-    tui.wait_for("语言 → Rust");
+    tui.wait_for("┃ → Rust");
     tui.key(b"\r");
     tui.wait_for("好，用 Rust。");
     tui.say("/new");
@@ -247,7 +249,7 @@ fn switching_to_a_session_with_an_answered_question_draws_the_answer() {
     tui.key(DOWN);
     tui.key(b"\r");
     tui.wait_for("好，用 Rust。");
-    tui.wait_for("┃ 语言 → Rust");
+    tui.wait_for_all(&["┃ 用哪种语言写？", "┃ → Rust"]);
     assert!(
         !tui.lines().iter().any(|l| l.contains("在问")),
         "{}",
@@ -291,11 +293,20 @@ fn page_up_with_a_drawer_open_scrolls_the_body_and_the_drawer_steps_aside() {
         "翻上去了：\n{}",
         tui.lines().join("\n")
     );
-    // 回到底部：抽屉回来，还能答。
+    // 抽屉让开了也照开着办：框下面那一行（写权限级别的那一行）不画回来（2026-12-07 主人：「是我向上滚，就又会出现
+    // footer」「这容易误触」）。
+    tui.pump(Duration::from_millis(200));
+    assert!(
+        !tui.shows("开放权限"),
+        "框下面那一行不回来：\n{}",
+        tui.lines().join("\n")
+    );
+    // 回到底部：抽屉回来，还能答；答完框下面那一行回来。
     tui.key(b"\x1b[1;5F");
     tui.wait_for("允许本次");
     tui.key(b"\r");
     wait(&mut tui, "装上", || fake.calls().len() == 1);
+    tui.wait_for("开放权限");
 }
 
 /// 侧边栏「最近会话」（「后台命令、子代理和侧边栏」第 7 条，反馈第 21 条）：在问人的那个会话写黄色的 `?`（核心 SL-1 的
