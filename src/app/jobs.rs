@@ -107,7 +107,8 @@ impl App {
 
     /// 下一次该重画的时刻：有在跑的后台任务，每秒重画一次（用时在走）。
     pub(super) fn jobs_deadline(&self) -> Option<Instant> {
-        let running = self.talk.board.busy() || self.talk.tree().busy();
+        // 每一份任务表都算：切进孙辈时它自己那一行在派它的子会话的表里（叫醒的孙辈也是，`jobs/woken.rs`）。
+        let running = self.talk.boards().any(crate::jobs::Board::busy);
         running.then(|| Instant::now() + Duration::from_secs(1))
     }
 
@@ -170,19 +171,23 @@ impl App {
                 focus
             }
             // 选中的子代理按 x：停掉它（主会话那一行、报完了的不管）。照派它的那个会话停（列的是一棵树，「切进子会话」第 6 条）。
-            (Focus::Agent(i), KeyCode::Char('x')) if i > 0 => {
+            // 停了以后这一行不在了的（不在正在看的这一路上），焦点回主会话那一行：原来落到滑上来的那一行，再按一次 x 停错了
+            // （2026-12-07）；还在的（正在看它、留着写「已停止」）照旧停在它上面。主会话那一行按 x 不管、焦点不动（原来当成打字，
+            // x 落进输入框）。
+            (Focus::Agent(i), KeyCode::Char('x')) => {
                 let listed = self.talk.listed_agents();
-                let stop = listed
-                    .get(i - 1)
+                let stop = i
+                    .checked_sub(1)
+                    .and_then(|row| listed.get(row))
                     .filter(|row| row.job.running())
-                    .map(|row| (row.owner.clone(), row.job.job.clone()));
-                if let Some((session, job)) = stop {
-                    self.link.core.send(Command::Stop {
-                        session: Some(session),
-                        job,
-                    });
+                    .map(|row| (row.owner.clone(), row.job.job.clone(), row.open));
+                match stop {
+                    Some((session, job, stays)) => {
+                        self.stop_agent(Some(session), job);
+                        if stays { focus } else { Focus::Agent(0) }
+                    }
+                    None => focus,
                 }
-                focus
             }
             // 别的键：焦点回输入框，字照打进去。
             _ => {

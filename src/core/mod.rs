@@ -122,6 +122,9 @@ pub enum Command {
         /// 排着队的消息接着发。
         send: bool,
     },
+    /// 打断会话 `0`（不管正在看的是哪个）在进行的这一轮，排着队的消息接着发：停报完了又被叫醒的子代理（`jobs/woken.rs`），
+    /// 核心那边它的任务已经结束了，`job.stop` 不认。
+    StopTurn(String),
     /// 撤销最后一轮（`session.revert`，不写 `turn`）。
     Revert,
     /// 退回一句排着队、她还没听到的话（`session.withdraw`，核心 759bfcfa）：写了序号的退那一句，`None` 退最新的一条。
