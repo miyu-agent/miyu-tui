@@ -6,6 +6,7 @@ pub use announce::announce;
 
 pub mod clean;
 pub mod tree;
+mod woken;
 
 use std::time::{Duration, Instant};
 
@@ -89,6 +90,10 @@ pub struct Job {
     pub waiting: bool,
     /// fork 出来的子代理（核心 A-F 补）。
     pub fork: bool,
+    /// 界面收到它结束了的时刻（`woken.rs` 照它认报完以后才开的一轮）。
+    pub heard_end: Option<Instant>,
+    /// 报完了又被叫醒、它的会话这一轮在跑（`woken.rs`）：报完时的结局，这一轮结束了照它写。
+    pub woke: Option<JobState>,
 }
 
 impl Job {
@@ -177,6 +182,8 @@ impl Board {
             asked: None,
             waiting: false,
             fork: start.fork,
+            heard_end: None,
+            woke: None,
         });
         self.next_id
     }
@@ -186,6 +193,8 @@ impl Board {
         if let Some(j) = self.jobs.iter_mut().find(|j| j.job == job) {
             j.state = JobState::Running;
             j.ended = None;
+            // 留了言的照核心的回报认：核心那边又欠一份回报，不再照它会话的忙闲。
+            j.woke = None;
         }
     }
 
@@ -205,6 +214,8 @@ impl Board {
         };
         let took = end.duration_ms.map(Duration::from_millis);
         job.ended = Some(took.map_or(now, |d| job.started + d));
+        job.heard_end = Some(now);
+        job.woke = None;
         if job.kind == JobKind::Agent {
             job.report.clone_from(&end.text);
         }
