@@ -51,8 +51,13 @@ pub fn announce(
         _ if stopped => (JobMark::Stopped, words.stopped_note.clone()),
         _ => (JobMark::Done, words.done_note.clone()),
     };
+    // 子代理照它的名字写，没起名字的「子代理 N」（`jobs/name.rs`，2026-12-07：原来空着，只剩「后台任务完成 ·  · 1:02」）。
+    let title = match job.kind {
+        JobKind::Agent => super::headline(&board.agent_name(job).text(&words.agent_nth)),
+        JobKind::Shell => job.headline(),
+    };
     let text = text
-        .replace("{title}", &job.headline())
+        .replace("{title}", &title)
         .replace("{elapsed}", &elapsed)
         .replace("{why}", why);
     // 点开看的全文：子代理是交回来的回答；命令先是命令本身，输出读回来了接在后面（`app/output.rs`）。

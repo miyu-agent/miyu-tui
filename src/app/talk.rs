@@ -136,19 +136,15 @@ impl Talk {
             .find(|s| s.session == session)
     }
 
-    /// 正在看的子会话的子代理叫什么（输入框右上角写，「切进子会话」第 2 条）；看着主会话是 `None`。
-    pub fn viewing_title(&self) -> Option<String> {
-        self.viewing().and_then(|child| self.agent_title(child))
+    /// 正在看的子会话的子代理叫什么（输入框右上角写，「切进子会话」第 2 条；没起名字的「子代理 N」，`jobs/name.rs`）；
+    /// 看着主会话是 `None`。
+    pub fn viewing_agent(&self) -> Option<crate::jobs::AgentName<'_>> {
+        self.viewing().and_then(|child| self.agent_named(child))
     }
 
-    /// 子会话 `child` 的子代理叫什么（在哪个会话的任务表里都找）。
-    pub(super) fn agent_title(&self, child: &str) -> Option<String> {
-        self.boards().find_map(|b| {
-            b.jobs
-                .iter()
-                .find(|j| j.session.as_deref() == Some(child))
-                .map(|j| j.title.clone())
-        })
+    /// 子会话 `child` 的子代理叫什么（在哪个会话的任务表里都找：N 照派它的那个会话的任务表数）。
+    pub(super) fn agent_named(&self, child: &str) -> Option<crate::jobs::AgentName<'_>> {
+        self.boards().find_map(|b| b.agent_named(child))
     }
 
     /// 正在看的这棵会话树：主会话和它派出去的子代理（一层层往下，照任务表）。别的会话问的不弹（「确认和提问的抽屉」第 10 条）。

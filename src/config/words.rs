@@ -84,6 +84,8 @@ pub struct JobTexts {
     pub stopped_note: String,
     /// 后台任务（子代理）完成 `{title}` `{elapsed}`。
     pub agent_note: String,
+    /// 没起名字的子代理写成什么：`{n}` 是派它的会话第几个派出去的子代理（`jobs/name.rs`，照网页 `notes.agent_nth`）。
+    pub agent_nth: String,
     /// 通知前面成功的记号（绿）。
     pub ok_mark: String,
     /// 通知前面失败的记号（红）。
@@ -170,8 +172,10 @@ pub struct JobTexts {
     pub peer_gone: String,
     /// 认不得的原因，`{who}`、`{reason}`。
     pub peer_other: String,
-    /// 来处：这个会话派的子代理，`{job}` 任务编号。
+    /// 来处：这个会话派的子代理，`{title}` 它的名字（`jobs/name.rs`）。
     pub from_agent: String,
+    /// 同上，没起名字的：`{n}` 同 `agent_nth`。
+    pub from_agent_nth: String,
     /// 来处：别的 harness，`{name}` 它报的名字（洗过）。
     pub from_harness: String,
     /// 收着时那一行：`{from}` 来处，`{text}` 话的预览。
@@ -189,13 +193,13 @@ pub struct JobTexts {
 crate::from_json::record! {
     JobTexts, deny {
         button, title, active, hint, running, done, failed, stopped, done_note, failed_note,
-        stopped_note, agent_note, ok_mark, fail_mark, stop_mark, main, more, more_above, more_both, killed, undone,
+        stopped_note, agent_note, agent_nth, ok_mark, fail_mark, stop_mark, main, more, more_above, more_both, killed, undone,
         restarted, timed_out, too_large, too_chatty, lines_note, lines_mark, no_output, more_ended,
         less_ended, killed_note, agent_stopped_note, why_undone, why_restarted, why_timed_out,
         why_too_large, why_too_chatty, doing_thinking, doing_replying, from_person, from_person_at,
         heads, external, external_speaker, external_manager, poke, from_main, from_session,
         from_session_untitled, peer_who, peer_who_untitled, peer_idle, peer_expired, peer_gone,
-        peer_other, from_agent, from_harness, received, child_tag, finished, todo, todo_more,
+        peer_other, from_agent, from_agent_nth, from_harness, received, child_tag, finished, todo, todo_more,
     }
 }
 

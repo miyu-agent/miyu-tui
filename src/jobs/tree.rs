@@ -16,6 +16,16 @@ pub struct Row<'a> {
     pub depth: usize,
     /// 它在正在看的这一路上、它派的挂在底下了（不再写「（+N）」）。
     pub open: bool,
+    /// 它是派它的会话第几个派出去的子代理（没起名字的写「子代理 N」，`jobs/name.rs`）。
+    pub nth: usize,
+}
+
+impl<'a> Row<'a> {
+    /// 这一行的子代理叫什么（`jobs/name.rs`）。
+    pub fn name(&self) -> super::AgentName<'a> {
+        let job = self.job;
+        super::agent_name(&job.title, &job.job, job.session.as_deref(), self.nth)
+    }
 }
 
 /// 照树列：`main` 是主会话，`path` 是从主会话派的那一个往下到正在看的会话的一路（看着主会话是空的），`board` 交回一个会话的
@@ -46,6 +56,7 @@ pub fn rows<'a>(
                 owner: owner.to_string(),
                 depth,
                 open,
+                nth: list.agent_nth(&job.job),
             });
         }
         let at = insert_at;

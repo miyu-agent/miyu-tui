@@ -74,7 +74,7 @@ pub(crate) fn sidebar(
 /// 输入框上面那一截写什么、打头的记号：看着的会话的（看着子会话时不写）。
 pub(super) fn shown(app: &crate::app::App) -> Option<(String, String)> {
     let session = app.talk.transcript.session.as_deref();
-    let session = session.filter(|_| app.talk.viewing_title().is_none());
+    let session = session.filter(|_| app.talk.viewing_agent().is_none());
     let now = (Timestamp::now(), &crate::zone::local());
     let mine = of(&app.link.loops, session);
     let text = tag(&mine, &app.config, now)?;

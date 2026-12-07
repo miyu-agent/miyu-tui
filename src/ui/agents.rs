@@ -109,10 +109,12 @@ pub fn lines(
         } else {
             ""
         };
+        // 没起名字的写「子代理 N」（`jobs/name.rs`，2026-12-07：原来名字空着，只剩一个「○」）。
+        let name = row.name().text(&words.agent_nth);
         if nested > 0 {
-            format!("{fork}{}（+{nested}）", job.title)
+            format!("{fork}{name}（+{nested}）")
         } else {
-            format!("{fork}{}", job.title)
+            format!("{fork}{name}")
         }
     };
     // 圆前面的缩进、连线连着名字算宽，对齐成一列。
