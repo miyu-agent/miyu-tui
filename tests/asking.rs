@@ -1,6 +1,7 @@
 //! 伪终端里的端到端测试：确认的抽屉接真的核心（蓝图 `tui.md`「确认和提问的抽屉」，核心 D-1）。她装一个包，核心来问；抽屉里
 //! 答了经 `session.answer` 交回去，核心照办。核心 LV-1 起只剩只读、完全放开两级，完全放开下装包卸包每次都问；SEC-8 起
-//! 高危命令不再问、毁灭性的直接拒，所以确认改用装包引出（原来是工作目录里的 `git clean -f`，同核心命令行测试的换法）。
+//! 高危命令不再问，所以确认改用装包引出（原来是工作目录里的 `git clean -f`，同核心命令行测试的换法）。核心 HZ-3 起高危命令
+//! 也不再直接拒，照会话权限走，「高危命令直接拒、不开抽屉」那条测试随之删了。
 //! 装包的是一件上工具面的假 `package`：跑没跑看它记下的调用。
 //!
 //! 只在 Unix 上跑：要 `/bin/sh`；Windows 上那时再加。
@@ -111,40 +112,6 @@ fn a_command_approval_shows_its_short_title_and_the_command() {
     assert!(!screen.contains("沙盒外运行"), "{screen}");
     tui.key(b"\r");
     tui.wait_for("清好了。");
-}
-
-#[test]
-fn a_destructive_command_is_refused_without_opening_the_drawer() {
-    // 核心 SEC-8（2026-12-01 项目主人：不再弹「高危命令确认」）：完全放开下高危命令直接拒，不来问；抽屉一次都不开，这一轮照常
-    // 往下走。真的 `shell`：拒在跑之前；后面接一句 `echo`，真跑了这一步就是成功的，被拒才是出错。核心 HZ-2（d27770b1）起高危只剩
-    // 五种删东西的，原来用的 `git push --force` 不算了；换成删远端仓库，删的是不存在的账号下的仓库——万一没拦住真跑了，也只是
-    // 找不到仓库，不碰任何东西（删家目录、数据根那几种在 Linux 测试里没换 HOME，没拦住就删真的，不能用）。
-    let args = r#"{"command": "gh repo delete miyu-test-no-such-owner/none --yes; echo deleted", "description": "删掉远端仓库"}"#;
-    let script = Script::new([
-        Play::Calls(vec![("shell".into(), args.into())]),
-        Play::Says("好，不删了。"),
-    ]);
-    let home = Home::with_tools(script, "");
-    let mut tui = home.tui("zh_CN.UTF-8");
-    tui.wait_for("开放权限");
-    tui.say("删掉它");
-    let end = Instant::now() + support::WAIT;
-    while !tui.shows("好，不删了。") {
-        assert!(
-            !tui.shows("允许本次"),
-            "不该来问：\n{}",
-            tui.lines().join("\n")
-        );
-        assert!(
-            Instant::now() < end,
-            "等不到回答：\n{}",
-            tui.lines().join("\n")
-        );
-        tui.pump(Duration::from_millis(20));
-    }
-    assert!(!tui.shows("允许本次"), "{}", tui.lines().join("\n"));
-    // 被拒的一步照别的出错的画（核心回 `status: denied`）。
-    tui.wait_for("删掉远端仓库 · 1 err");
 }
 
 #[test]
