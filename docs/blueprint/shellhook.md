@@ -225,7 +225,7 @@
    - `/model`（`pick/model.rs`）：列表、筛、画法用终端界面的 `model_list`；换终端会话的模型（`session.configure`），也记成新会话的默认（同终端界面）；终端会话的最新一页读回来以后停到正在用的那个上。`/model 名字` 只认写全的名字、引用（不分大小写），没写全的不猜、列几个对得上的（2026-10-21 项目主人：「v4.1 flash 不是能匹配很多东西吗？怎么能知道自己要换的是什么呢？」）。
    - `/theme`（`pick/theme.rs`）：排法用 `ui::themes`；挪到哪种当场换成哪种的样子，`Enter` 写 `tui.theme`（和终端界面共一项），`Esc` 换回。参数认值和照界面语言的名字。
    - `/effort`（`pick/effort.rs`）：终端会话读回来、知道用的哪个模型再问几级，排法用 `ui::effort_list`；用的是模型池的说一句不让改（同终端界面）。参数认档名、`default`。
-   - `/sessions`（`pick/sessions.rs`）：列表、筛、画法用 `session_list`；选了 `session.set_terminal`，之后说进它。置顶、删除到终端界面去做。
+   - `/sessions`（`pick/sessions.rs`）：列表、筛、画法用 `session_list`；选了 `session.set_terminal`，之后说进它。置顶、删除到终端界面去做。切过去印的「已切换会话：名字」和列表那一行写同一个名字（`SessionInfo::name`：标题，没起名的是第一句话开头），都没有的才写短编号（2026-12-07 验收：列表上写「你好」，提示原来只认标题、写成「#261b9f69」）。
    - `/persona`、`/preset`（`pick/persona.rs`）：按键用 `pick_box::press`，排法用 `ui::persona_list`；选了写 `terminal.persona`、`terminal.preset`（系统配置，`config.set` 不写 `layer`：核心 SU-3 上起设置只剩这一份），之后新开的终端会话照它，正在说的不换。按 `e` 编辑要整个配置页，先不做。
    - `/status`（`pick/status.rs`）：等终端会话读回来，照 `ui::status_box` 印一个框留在滚动区；数照终端会话的最新一页填（`status_box::memory_calls` 导出给这里），终端界面才有的（连同子代理的用量、花费）不写。
    - `/usage`（`pick/usage.rs`）：排法用终端界面的 `ui::usage::page_lines`（2026-10-20 和终端界面会话商定从 `lines` 拆出来，不碰界面：`Sources` 收配置、币种、知道的会话），自己发五次 `usage.query` 收齐；`Tab` `←` `→` 换页、`↑` `↓` 滚、`t` 切 token、花费；`Esc` 收掉，正看着的那一页（去掉补齐的空行）留在滚动区。

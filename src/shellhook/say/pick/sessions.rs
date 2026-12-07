@@ -7,7 +7,7 @@ use serde_json::json;
 
 use super::{Picked, Picker, result};
 use crate::config::Config;
-use crate::core::{Command, Core, Update};
+use crate::core::{Command, Core, SessionInfo, Update};
 use crate::session_list::{SessionList, short};
 use crate::shellhook::say::turn::Turn;
 use crate::shellhook::words::{Words, fill};
@@ -83,13 +83,9 @@ impl Picker for SessionsPick {
                         ),
                     });
                 }
-                let title = picked
-                    .title
-                    .clone()
-                    .unwrap_or_else(|| format!("#{}", short(&picked.session)));
                 return Picked::Done(Some(result(&fill(
                     &self.words.slash_sessions,
-                    &[("title", &title)],
+                    &[("title", &switched_name(&picked))],
                 ))));
             }
             _ => {}
@@ -126,3 +122,13 @@ impl Picker for SessionsPick {
         (chrome.hint(hint), lines)
     }
 }
+
+/// 切过去的提示里写的名字：同列表那一行（`SessionInfo::name`，没标题的是第一句话开头），都没有的才写短编号
+/// （2026-12-07 验收：列表上写「你好」，原来提示只认标题、退回成「#261b9f69」）。
+fn switched_name(info: &SessionInfo) -> String {
+    info.name()
+        .map_or_else(|| format!("#{}", short(&info.session)), str::to_owned)
+}
+
+#[cfg(test)]
+mod tests;

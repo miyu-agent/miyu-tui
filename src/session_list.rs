@@ -45,13 +45,7 @@ impl SessionList {
         let found: Vec<(&SessionInfo, &String)> =
             found.into_iter().map(|(_, s)| s).zip(&shorts).collect();
         crate::fuzzy::rank(&self.query, found, |(s, id)| {
-            vec![
-                s.title
-                    .as_deref()
-                    .or(s.preview.as_deref())
-                    .unwrap_or_default(),
-                id.as_str(),
-            ]
+            vec![s.name().unwrap_or_default(), id.as_str()]
         })
         .into_iter()
         .map(|(s, _)| s)
