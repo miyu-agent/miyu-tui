@@ -3,6 +3,8 @@
 
 mod announce;
 pub use announce::announce;
+mod name;
+pub use name::{AgentName, agent_name};
 
 pub mod clean;
 pub mod tree;
@@ -99,13 +101,7 @@ pub struct Job {
 impl Job {
     /// 一行里写的标题：多行的命令只写第一行，后面接 ` …`（2026-09-30 项目主人：原来换行被吃掉，几行挤成一串）。
     pub fn headline(&self) -> String {
-        let mut lines = self.title.trim().lines();
-        let first = lines.next().unwrap_or_default().trim_end();
-        if lines.next().is_some() {
-            format!("{first} {}", crate::sheet::ellipsis())
-        } else {
-            first.to_string()
-        }
+        headline(&self.title)
     }
 
     /// 还在跑。
@@ -118,6 +114,17 @@ impl Job {
         self.ended
             .unwrap_or(now)
             .saturating_duration_since(self.started)
+    }
+}
+
+/// 一段字写成一行：只写第一行，后面还有的接 ` …`（`Job::headline`）。
+pub fn headline(text: &str) -> String {
+    let mut lines = text.trim().lines();
+    let first = lines.next().unwrap_or_default().trim_end();
+    if lines.next().is_some() {
+        format!("{first} {}", crate::sheet::ellipsis())
+    } else {
+        first.to_string()
     }
 }
 
@@ -240,14 +247,6 @@ impl Board {
     /// 还有在跑的。
     pub fn busy(&self) -> bool {
         self.jobs.iter().any(Job::running)
-    }
-
-    /// 子会话 `session` 的那个子代理的名字。
-    pub fn agent_title(&self, session: &str) -> Option<&str> {
-        self.jobs
-            .iter()
-            .find(|j| j.session.as_deref() == Some(session))
-            .map(|j| j.title.as_str())
     }
 
     /// 子会话 `session` 的那个子代理。

@@ -67,9 +67,15 @@ impl App {
     }
 
     fn asking(&mut self, owner: &str, session: Option<&String>, asking: &Asking) {
-        let who = session.map(|s| {
-            let name = self.talk.board.agent_title(s).unwrap_or(s);
-            self.config.text.drawer.agent.replace("{name}", name)
+        // 起了名字的「子代理 名字」，没起的「子代理 N」（`jobs/name.rs`，2026-12-07），哪张任务表里都找不到的写会话编号。
+        let who = session.map(|s| match self.talk.agent_named(s) {
+            Some(nth @ crate::jobs::AgentName::Nth(_)) => {
+                nth.text(&self.config.text.jobs.agent_nth)
+            }
+            Some(crate::jobs::AgentName::Titled(name)) => {
+                self.config.text.drawer.agent.replace("{name}", name)
+            }
+            None => self.config.text.drawer.agent.replace("{name}", s),
         });
         let drawer = match asking {
             Asking::Asked(body) => serde_json::from_value::<Asked>(body.clone())

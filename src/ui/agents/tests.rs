@@ -39,11 +39,13 @@ fn agent(
 /// 一份任务表列的，当主会话派的那一层（不展开）。
 fn flat(jobs: Vec<&Job>) -> Vec<Row<'_>> {
     jobs.into_iter()
-        .map(|job| Row {
+        .enumerate()
+        .map(|(i, job)| Row {
             job,
             owner: "m".into(),
             depth: 0,
             open: false,
+            nth: i + 1,
         })
         .collect()
 }
@@ -55,6 +57,7 @@ fn row<'a>(job: &'a Job, owner: &str, depth: usize, open: bool) -> Row<'a> {
         owner: owner.into(),
         depth,
         open,
+        nth: 1,
     }
 }
 
@@ -362,4 +365,38 @@ fn the_shown_rows_scroll_with_the_focus_and_the_folded_line_counts_both_ends() {
     let over = texts(&lines(&listed, &config, 70, 5, &at(None, 99), t0));
     let end = texts(&lines(&listed, &config, 70, 5, &at(None, 15), t0));
     assert_eq!(over, end, "滚过头的照最后一截画");
+}
+
+#[test]
+fn an_unnamed_agent_is_the_nth_agent_its_session_sent() {
+    // 2026-12-07 真窗口复验：没起名字的那一行只剩一个「○」。照网页写「子代理 N」，N 只数子代理、不数后台命令。
+    let config = Config::builtin().unwrap();
+    let mut board = Board::default();
+    let t0 = Instant::now();
+    let shell = JobStart {
+        call_id: String::new(),
+        job: "j1".into(),
+        agent: false,
+        title: "cargo test".into(),
+        session: None,
+        foreground: false,
+        fork: false,
+    };
+    board.start(&shell, None, t0);
+    agent(&mut board, "j2", "", "s2", t0, "", 0);
+    agent(&mut board, "j3", "j3", "s3", t0, "", 0);
+    agent(&mut board, "j4", "查资料", "s4", t0, "", 0);
+    let none = |_: &str| 0;
+    let main = Tree {
+        viewing: None,
+        nested: &none,
+        hover: None,
+        focus: None,
+        top: 0,
+    };
+    let listed = crate::jobs::tree::rows("m", &[], &|_: &str| Some(&board));
+    let text = texts(&lines(&listed, &config, 70, 5, &main, t0));
+    assert!(text[2].starts_with("  ○ 子代理 1 "), "{}", text[2]);
+    assert!(text[3].starts_with("  ○ 子代理 2 "), "{}", text[3]);
+    assert!(text[4].starts_with("  ○ 查资料 "), "{}", text[4]);
 }

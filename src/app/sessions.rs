@@ -272,8 +272,12 @@ impl App {
             Sender::Harness(name) => words.from_harness.replace("{name}", &untrusted(name)),
             Sender::Session(id) => {
                 let receiver_is_child = self.agent_job(session).is_some();
-                match notes::relation(self.agent_job(id), receiver_is_child) {
-                    Relation::Agent(job) => words.from_agent.replace("{job}", &job),
+                let agent = self.talk.boards().find_map(|b| b.agent_named(id));
+                match notes::relation(
+                    agent.map(|a| notes::from_agent(a, words)),
+                    receiver_is_child,
+                ) {
+                    Relation::Agent(from) => from,
                     Relation::Parent => words.from_main.clone(),
                     Relation::Other => {
                         notes::from_session(id, self.session_title(id).as_deref(), words)

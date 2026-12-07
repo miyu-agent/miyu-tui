@@ -45,7 +45,7 @@ impl Facts {
                 placeholder(seen.config, home, seen.typing.tips.at()).to_string()
             },
             tag: super::border_tag::border(
-                seen.talk.viewing_title(),
+                seen.talk.viewing_agent(),
                 seen.talk
                     .transcript
                     .title

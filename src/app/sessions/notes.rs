@@ -5,7 +5,7 @@ use crate::human::Human;
 
 use crate::config::JobTexts;
 use crate::core::{Bill, Usage};
-use crate::jobs::Board;
+use crate::jobs::{AgentName, Board};
 use crate::transcript::{Entry, JobMark, Kind, StepKind, Transcript};
 
 /// 一条后台任务结束了：正文末尾一行（挪到了 `jobs/announce.rs`，shellhook 也用）。
@@ -59,7 +59,7 @@ pub(super) fn tokens(transcript: &Transcript) -> u64 {
 /// 会话发来的话是谁发的（「别处来的话」第 2 条）。
 #[derive(Debug, PartialEq, Eq)]
 pub(super) enum Relation {
-    /// 自己派的子代理（孙代理也是），带任务编号。
+    /// 自己派的子代理（孙代理也是），带来处那一句（`from_agent`）。
     Agent(String),
     /// 收话的是子代理：发话的是派它的那个会话。
     Parent,
@@ -74,6 +74,15 @@ pub(super) fn relation(sender_job: Option<String>, receiver_is_child: bool) -> R
         Some(job) => Relation::Agent(job),
         None if receiver_is_child => Relation::Parent,
         None => Relation::Other,
+    }
+}
+
+/// 子代理留言的来处：起了名字的「从子代理「名字」收到消息」，没起的「从子代理 N 收到消息」（`jobs/name.rs`，2026-12-07：原来
+/// 一律写任务编号，网页写名字）。
+pub(super) fn from_agent(name: AgentName, words: &JobTexts) -> String {
+    match name {
+        AgentName::Titled(title) => words.from_agent.replace("{title}", title),
+        AgentName::Nth(n) => words.from_agent_nth.replace("{n}", &n.to_string()),
     }
 }
 
@@ -400,6 +409,21 @@ mod tests {
         assert_eq!(
             super::from_session(id, None, &words),
             "从会话 22334455 收到消息"
+        );
+    }
+
+    #[test]
+    fn an_agent_is_named_by_its_title_or_its_place() {
+        use crate::jobs::AgentName;
+        let words = crate::config::Config::builtin().unwrap().text.jobs;
+        assert_eq!(
+            super::from_agent(AgentName::Titled("查资料"), &words),
+            "从子代理「查资料」收到消息"
+        );
+        assert_eq!(
+            super::from_agent(AgentName::Nth(3), &words),
+            "从子代理 3 收到消息",
+            "没起名字的不写任务编号"
         );
     }
 

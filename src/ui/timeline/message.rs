@@ -28,10 +28,11 @@ fn target(step: &Step, ctx: &Ctx) -> String {
             format!("{id}{}{}", crate::sheet::sep(), t.trim())
         });
     }
+    // 没起名字的写「子代理 N」（`jobs/name.rs`，2026-12-07：原来写成「j3 · 」）。
+    let nth = &ctx.config.text.jobs.agent_nth;
     let name = ctx
         .board
-        .and_then(|b| b.jobs.iter().find(|j| j.job == to))
-        .map(|j| j.title.clone());
+        .and_then(|b| Some(b.agent_name(b.by_job(to)?).text(nth)));
     name.map_or(to.to_string(), |n| {
         format!("{to}{}{n}", crate::sheet::sep())
     })
