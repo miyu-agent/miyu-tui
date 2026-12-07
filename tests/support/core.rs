@@ -50,7 +50,7 @@ pub enum Tools {
     /// 只有这几件（带显示名的假工具这类，`miyu_tool::testkit`）。
     Only(Vec<Arc<dyn Tool>>),
     /// 同 `Shipped`，`package` 所在的那一包换成这一件（访问类别 `install` 的假 `package`，同核心命令行测试的
-    /// `support/asking.rs`）：完全放开下装包每次都问人，端到端测试拿它引出确认（核心 SEC-8 起高危命令直接拒、不问）。
+    /// `support/asking.rs`）：完全放开下装包每次都问人，端到端测试拿它引出确认（核心 SEC-8 起高危命令不再问，HZ-3 起也不再拦）。
     Installer(Arc<dyn Tool>),
 }
 
