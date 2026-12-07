@@ -705,7 +705,7 @@
     "keys_reason": "Enter 提交 · Esc 退出编辑",
     "keys_tabs": " · ←/→ 换题",
     "answered_head": "你回答了 {n} 个问题",
-    "answered_line": "{label} → {answer}",
+    "answer_mark": "→ ",
     "notes_suffix": "（补充：{notes}）",
     "denied_with": "不允许 · {reason}",
     "cancel_hint": "再按一次 Esc 取消"

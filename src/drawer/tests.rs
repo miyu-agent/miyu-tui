@@ -4,7 +4,8 @@
 use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
 
 use super::{
-    Answer, Approval, Asked, Decision, Drawer, Drawers, Edit, Item, Outcome, Report, Step,
+    Answer, Answered, Approval, Asked, Decision, Drawer, Drawers, Edit, Exchange, Item, Outcome,
+    Report, Step,
 };
 use crate::config::Config;
 
@@ -297,10 +298,45 @@ fn drawers_open_one_at_a_time() {
     assert!(!desk.current.as_ref().unwrap().is_question());
 }
 
+/// 留下的一问一答（2026-12-07 主人：「选择了回答之后显示的不是问题和回答」）：问题是空的才退回短名；自己写的几行照原样
+/// 分行，不再挤成一行加 `↵`；核心记下的回答比问题少的，照问题数排，少的写未回答。
+#[test]
+fn answers_left_behind_keep_the_question_and_typed_lines() {
+    let texts = Config::builtin().unwrap().text.drawer;
+    let asked: Asked = serde_json::from_value(serde_json::json!({
+        "call_id": "c1",
+        "questions": [
+            {"header": "说明", "question": "  还有要说的吗？ ", "options": [{"label": "没有"}]},
+            {"header": "只有短名", "question": "", "options": [{"label": "好"}]},
+        ]
+    }))
+    .unwrap();
+    let d = Drawer::question(None, asked);
+    let typed = Answer {
+        text: Some("第一行\n第二行\n".into()),
+        ..Answer::default()
+    };
+    let outcome = Outcome::Answered(Answered {
+        call_id: "c1".into(),
+        answers: vec![typed],
+    });
+    let Report::Answers(pairs) = d.report(&outcome, &texts) else {
+        panic!("提问答了要留一问一答");
+    };
+    let got: Vec<(&str, &str)> = pairs
+        .iter()
+        .map(|p| (p.question.as_str(), p.answer.as_str()))
+        .collect();
+    assert_eq!(
+        got,
+        [("还有要说的吗？", "第一行\n第二行"), ("只有短名", "未回答")]
+    );
+}
+
 #[test]
 fn what_is_left_behind() {
     let texts = Config::builtin().unwrap().text.drawer;
-    // 提问：旧版的引用块，短名（没有的写问题）：回答；补充接在后面。
+    // 提问：一问一答，写问题原文不写短名（2026-12-07 主人：原来写短名 `build`，问的话没了）；补充接在回答后面。
     let mut d = Drawer::question(None, two());
     d.key(key(KeyCode::Char('n')));
     typed(&mut d, "快点");
@@ -314,10 +350,16 @@ fn what_is_left_behind() {
     };
     assert_eq!(
         d.report(&outcome, &texts),
-        // 一题一行「问题 → 答案」，补充接在后面（2026-10-26 项目主人；头一行「你回答了 N 个问题」由正文那一边加）。
+        // 头一行「你回答了 N 个问题」由正文那一边加。
         Report::Answers(vec![
-            "build → 删掉（补充：快点）".into(),
-            "要哪几样？ → 未回答".into(),
+            Exchange {
+                question: "删不删？".into(),
+                answer: "删掉（补充：快点）".into(),
+            },
+            Exchange {
+                question: "要哪几样？".into(),
+                answer: "未回答".into(),
+            },
         ])
     );
     // 确认：允许了不留字；不允许红叉；取消的暗色一行。

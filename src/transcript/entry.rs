@@ -118,6 +118,9 @@ pub struct Entry {
     pub kept: Vec<crate::dream::Kept>,
     /// 你用 `!` 打的命令（蓝图「人自己跑命令 `!`」第 4 条）：`text` 是命令行，跑完了带结果。别的条是 `None`。
     pub shell: Option<Shell>,
+    /// 回答了提问的那一块（`Kind::Answered`）：一道一问一答，`text` 只是头一行「你回答了 N 个问题」（`ui/answered_rows.rs`）。
+    /// 别的条是空的。
+    pub answers: Vec<crate::drawer::Exchange>,
 }
 
 /// 你用 `!` 打的一条命令。
@@ -162,6 +165,7 @@ impl Entry {
             at: None,
             kept: Vec::new(),
             shell: None,
+            answers: Vec::new(),
         }
     }
 
