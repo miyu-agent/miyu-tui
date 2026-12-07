@@ -88,6 +88,7 @@ fn a_blank_then_the_main_session_then_one_row_per_agent() {
         nested: &none,
         hover: None,
         focus: None,
+        top: 0,
     };
     let listed = flat(board.listed(None));
     let later = t0 + Duration::from_secs(65);
@@ -132,6 +133,7 @@ fn a_forked_agent_has_the_fork_mark_before_its_name() {
         nested: &none,
         hover: None,
         focus: None,
+        top: 0,
     };
     let text = texts(&lines(&flat(board.listed(None)), &config, 70, 5, &main, t0));
     let fork = &config.icons.fork;
@@ -156,6 +158,7 @@ fn the_focused_row_has_a_magenta_arrow_and_plain_text_and_the_rest_are_dim() {
         nested: &none,
         hover: None,
         focus,
+        top: 0,
     };
     let listed = flat(board.listed(None));
     let second = lines(&listed, &config, 70, 5, &at(Some(2)), t0);
@@ -197,6 +200,7 @@ fn the_session_being_viewed_is_the_solid_dot_and_nested_ones_are_counted() {
         nested: &nested,
         hover: None,
         focus: None,
+        top: 0,
     };
     let text = texts(&lines(
         &flat(board.listed(Some("s2"))),
@@ -234,6 +238,7 @@ fn the_branch_being_viewed_hangs_under_its_sender_and_lines_up() {
         nested: &nested,
         hover: None,
         focus: None,
+        top: 0,
     };
     let text = texts(&lines(&rows, &config, 70, 9, &tree, t0));
     assert!(
@@ -294,6 +299,7 @@ fn the_viewed_agent_stays_listed_after_it_reports() {
         nested: &none,
         hover: None,
         focus: None,
+        top: 0,
     };
     let text = texts(&lines(
         &listed,
@@ -309,4 +315,51 @@ fn the_viewed_agent_stays_listed_after_it_reports() {
         "用时停在报完的时候：{}",
         text[2]
     );
+}
+
+#[test]
+fn the_shown_rows_scroll_with_the_focus_and_the_folded_line_counts_both_ends() {
+    // 2026-12-07 验收：20 个子代理时焦点停在第 5 个，后面的选不到。露着的那一截跟着焦点滚，收起来的那一行照上面、下面
+    // 各藏了几个写；焦点照列着的第几个认，不照画在第几行认。
+    let config = Config::builtin().unwrap();
+    let mut board = Board::default();
+    let t0 = Instant::now();
+    for i in 1..=20 {
+        agent(
+            &mut board,
+            &format!("j{i}"),
+            &format!("代理{i:02}"),
+            &format!("s{i}"),
+            t0,
+            "",
+            0,
+        );
+    }
+    let none = |_: &str| 0;
+    let at = |focus, top| Tree {
+        viewing: None,
+        nested: &none,
+        hover: None,
+        focus,
+        top,
+    };
+    let listed = flat(board.listed(None));
+    let first = texts(&lines(&listed, &config, 70, 5, &at(None, 0), t0));
+    assert_eq!(first.len(), 8, "高度照旧：空行、主会话、5 行、收起来的一行");
+    assert_eq!(first[7], "  还有 15 个", "只有下面藏着的照原来写");
+    let middle = texts(&lines(&listed, &config, 70, 5, &at(Some(7), 3), t0));
+    assert_eq!(middle.len(), 8);
+    assert!(middle[2].starts_with("  ○ 代理04"), "{middle:?}");
+    assert!(middle[6].starts_with("  ○ 代理08"), "{middle:?}");
+    assert!(
+        middle[5].starts_with("❯ ○ 代理07"),
+        "焦点停的第 7 行是列着的第 7 个（第 0 行是主会话），画在露着的第 4 行：{middle:?}"
+    );
+    assert_eq!(middle[7], "  ↑ 还有 3 个 · ↓ 还有 12 个");
+    let last = texts(&lines(&listed, &config, 70, 5, &at(Some(20), 15), t0));
+    assert!(last[6].starts_with("❯ ○ 代理20"), "{last:?}");
+    assert_eq!(last[7], "  ↑ 还有 15 个");
+    let over = texts(&lines(&listed, &config, 70, 5, &at(None, 99), t0));
+    let end = texts(&lines(&listed, &config, 70, 5, &at(None, 15), t0));
+    assert_eq!(over, end, "滚过头的照最后一截画");
 }

@@ -569,6 +569,8 @@
     "stopped": "(stopped)",
     "main": "Main session",
     "more": "{count} more",
+    "more_above": "↑ {count} more",
+    "more_both": "↑ {above} more · ↓ {below} more",
     "todo": "To-dos {done}/{total}", "todo_more": "{n} more",
     "done_note": "Background command done · {title} · {elapsed}",
     "failed_note": "Background command failed · {title} · exit code {code}",

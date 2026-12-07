@@ -122,6 +122,7 @@ impl App {
                 history_placed: false,
                 old_history,
                 focus: Focus::Input,
+                agents_top: 0,
                 esc_at: None,
                 composing: None,
                 staging,

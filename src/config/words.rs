@@ -92,8 +92,12 @@ pub struct JobTexts {
     pub stop_mark: String,
     /// 子代理状态行第一行：主会话。
     pub main: String,
-    /// 收起来的，`{count}` 个。
+    /// 收起来的，`{count}` 个（子代理状态行：只有露着的下面藏着的）。
     pub more: String,
+    /// 子代理状态行露着的跟着焦点滚了、只有上面藏着的，`{count}` 个（2026-12-07）。
+    pub more_above: String,
+    /// 子代理状态行上面、下面都藏着的，`{above}` `{below}` 个（2026-12-07）。
+    pub more_both: String,
     /// 命令被信号杀掉的状态：`{signal}`。
     pub killed: String,
     /// 撤销时停掉的状态。
@@ -185,7 +189,7 @@ pub struct JobTexts {
 crate::from_json::record! {
     JobTexts, deny {
         button, title, active, hint, running, done, failed, stopped, done_note, failed_note,
-        stopped_note, agent_note, ok_mark, fail_mark, stop_mark, main, more, killed, undone,
+        stopped_note, agent_note, ok_mark, fail_mark, stop_mark, main, more, more_above, more_both, killed, undone,
         restarted, timed_out, too_large, too_chatty, lines_note, lines_mark, no_output, more_ended,
         less_ended, killed_note, agent_stopped_note, why_undone, why_restarted, why_timed_out,
         why_too_large, why_too_chatty, doing_thinking, doing_replying, from_person, from_person_at,

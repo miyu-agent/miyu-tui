@@ -85,9 +85,40 @@ impl Focus {
     }
 }
 
+/// 子代理状态行露着的那一截从列着的第几个子代理起（2026-12-07 验收：20 个子代理时焦点停在第 5 个、后面的选不到也停不了）。
+/// 一共 `count` 个、最多露 `most` 行，`top` 是记着的（上一次挪焦点、滚轮以后的）：先限在不露出空行的范围里，焦点停在
+/// 一个子代理上的，再挪到刚好露出它（往下走过露着的最后一行，整块往下滚一行；往上同理）。画、点、按键都照它算，对得上。
+pub fn agent_top(top: usize, focus: Focus, count: usize, most: usize) -> usize {
+    if most == 0 {
+        return 0;
+    }
+    let top = top.min(count.saturating_sub(most));
+    match focus {
+        // 第 0 行是主会话，一直露着；子代理从第 1 行起，列着的第 `i - 1` 个。
+        Focus::Agent(i) if i > 0 && i - 1 < top => i - 1,
+        Focus::Agent(i) if i > top + most => i - most,
+        _ => top,
+    }
+}
+
 #[cfg(test)]
 mod tests {
-    use super::{Button, Focus, Stops};
+    use super::{Button, Focus, Stops, agent_top};
+
+    #[test]
+    fn the_shown_agent_rows_follow_the_focus() {
+        // 20 个、露 5 行：焦点在前 5 个里不滚，走到第 6 个整块往下滚一行，到第 20 个露最后 5 个。
+        assert_eq!(agent_top(0, Focus::Agent(5), 20, 5), 0);
+        assert_eq!(agent_top(0, Focus::Agent(6), 20, 5), 1);
+        assert_eq!(agent_top(1, Focus::Agent(20), 20, 5), 15);
+        // 往上：走到露着的第一行上面，整块往上滚一行；主会话那一行、输入框不挪。
+        assert_eq!(agent_top(15, Focus::Agent(15), 20, 5), 14);
+        assert_eq!(agent_top(15, Focus::Agent(0), 20, 5), 15);
+        assert_eq!(agent_top(15, Focus::Input, 20, 5), 15);
+        // 子代理少了：不露出空行。
+        assert_eq!(agent_top(15, Focus::Input, 7, 5), 2);
+        assert_eq!(agent_top(3, Focus::Input, 4, 5), 0);
+    }
 
     #[test]
     fn down_goes_input_then_the_button_then_agents_and_up_comes_back() {

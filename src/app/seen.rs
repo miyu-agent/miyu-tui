@@ -76,18 +76,24 @@ impl<'a> Seen<'a> {
             .collect()
     }
 
-    /// 子代理状态行里焦点能停的几行：主会话那一行加上列着的子代理（`sessions.rs` 的 `listed_agents`）；
-    /// 没有列着的子代理，这一块不在，一行都没有。
+    /// 子代理状态行里焦点能停的几行：主会话那一行加上列着的每一个子代理（`sessions.rs` 的 `listed_agents`），露不下的
+    /// 也算，焦点走过去时露着的那一截跟着滚（[`Seen::agents_top`]；2026-12-07 验收：原来只算露着的 `agent_rows` 个，
+    /// 后面的选不到、停不了）；没有列着的子代理，这一块不在，一行都没有。
     pub(super) fn agent_stops(&self) -> usize {
-        match self
-            .talk
-            .listed_agents()
-            .len()
-            .min(self.config.layout.agent_rows)
-        {
+        match self.talk.listed_agents().len() {
             0 => 0,
             n => n + 1,
         }
+    }
+
+    /// 子代理状态行露着的那一截从列着的第几个子代理起：照记着的、焦点、一共几个算（`focus::agent_top`）。
+    pub fn agents_top(&self) -> usize {
+        crate::focus::agent_top(
+            self.typing.agents_top,
+            self.focus(),
+            self.talk.listed_agents().len(),
+            self.config.layout.agent_rows,
+        )
     }
 
     /// 焦点现在在哪：按钮、行没了就退回（第 2 条）。

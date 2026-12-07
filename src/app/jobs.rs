@@ -196,6 +196,7 @@ impl App {
                 return false;
             }
         };
+        self.follow_agent_focus();
         focus != Focus::Input || self.typing.focus != Focus::Input
     }
 
@@ -343,11 +344,19 @@ impl App {
             }
         }
         if let Some(row) = self.screen.agents_hover {
-            // 第 0 行是空行，第 1 行是主会话，子代理从第 2 行起：点了切过去（「切进子会话」第 1、4 条）。
-            if press && row == 1 {
-                self.leave_child();
-            } else if press && row >= 2 {
-                self.enter_agent(row - 2);
+            // 第 0 行是空行，第 1 行是主会话，子代理从第 2 行起：点了切过去（「切进子会话」第 1、4 条）；滚轮滚露着的那一截
+            // （`agent_window.rs`，2026-12-07）。
+            match mouse.kind {
+                MouseEventKind::ScrollUp | MouseEventKind::ScrollDown => {
+                    self.scroll_agents(mouse.kind == MouseEventKind::ScrollDown);
+                }
+                _ if !press => {}
+                _ if row == 1 => self.leave_child(),
+                _ => {
+                    if let Some(index) = self.agent_at_row(row) {
+                        self.enter_agent(index);
+                    }
+                }
             }
             return true;
         }
@@ -443,7 +452,9 @@ impl App {
             || self.screen.view.bar_hover
             // 排着队的话点了能撤回（`takeback.rs`）。
             || self.queued_row().and_then(|row| self.withdrawable(row)).is_some()
-            || (self.screen.agents_hover.is_some_and(|r| r >= 2) && !self.talk.drawers.open())
+            // 「还有 N 个」那一行点不动（2026-12-07）。
+            || (self.screen.agents_hover.and_then(|r| self.agent_at_row(r)).is_some()
+                && !self.talk.drawers.open())
             || self
                 .screen
                 .widget_spots
