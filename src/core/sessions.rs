@@ -44,6 +44,15 @@ pub struct SessionInfo {
     pub archived: bool,
 }
 
+impl SessionInfo {
+    /// 列表上写的名字：标题，没起名的是核心给的预览（第一句话开头）；都没有的是 `None`，各处自己补（会话列表写「未命名
+    /// 会话」，shell 集成切过去的提示写短编号）。2026-12-07 验收：shell 集成选了列表上写「你好」的那一行，提示却写
+    /// 「#261b9f69」，两处各写各的；名字只在这里定。
+    pub fn name(&self) -> Option<&str> {
+        self.title.as_deref().or(self.preview.as_deref())
+    }
+}
+
 /// 读 `session.list` 的回应、订阅会话列表的回应（两样一个形状）：子会话、一次性会话、整理会话不要，照核心交回的先后（照最近
 /// 动静，新的在前；界面上的先后由 `app/switch.rs` 照人最后一次发话重排）。
 pub fn read(result: &Value) -> Vec<SessionInfo> {
