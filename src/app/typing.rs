@@ -28,6 +28,9 @@ pub struct Typing {
     pub old_history: Option<std::path::PathBuf>,
     /// 焦点在哪：输入框、框下面那一行的按钮、子代理状态行。
     pub focus: Focus,
+    /// 子代理状态行露着的那一截从列着的第几个子代理起（2026-12-07）：记的是上一次挪焦点、滚轮以后的；画、点的时候照焦点、
+    /// 子代理有几个再限一次（`Seen::agents_top`）。
+    pub agents_top: usize,
     /// 在回答时第一下 `Esc` 的时刻：时限里再按一下才打断。
     pub esc_at: Option<Instant>,
     /// `Ctrl+G` 正在编辑器里写的那句（`compose.rs`）。

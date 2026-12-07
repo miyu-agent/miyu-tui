@@ -32,6 +32,8 @@ pub struct Tree<'a> {
     pub hover: Option<usize>,
     /// 焦点在第几行：0 是主会话，1 起是子代理（2026-09-30 项目主人：主会话那一行原来选不中，切不回去）。
     pub focus: Option<usize>,
+    /// 露着的那一截从列着的第几个子代理起（`Seen::agents_top`，2026-12-07）。
+    pub top: usize,
 }
 
 /// 这一块占几行（连上面的空行）；没有列着的子代理是 0。
@@ -42,7 +44,7 @@ pub fn height(count: usize, most: usize) -> u16 {
     u16::try_from(2 + count.min(most) + usize::from(count > most)).unwrap_or(u16::MAX)
 }
 
-/// 每一行：空行、主会话、子代理（名字、正在做什么各对齐成一列，用时和 token 靠右）、收起来的。
+/// 每一行：空行、主会话、子代理（露着的那一截；名字、正在做什么各对齐成一列，用时和 token 靠右）、收起来的。
 pub fn lines(
     agents: &[Row],
     config: &Config,
@@ -53,10 +55,11 @@ pub fn lines(
 ) -> Vec<Line<'static>> {
     let words = &config.text.jobs;
     let (hover, focus) = (tree.hover, tree.focus);
-    // 第 `row` 行（第 0 行是空行）的字：焦点所在的照常的颜色；悬停的亮一档；焦点不在这一块时正在看的那一行照常；
-    // 别的暗（2026-09-30 项目主人：原来焦点那一行整行品红）。
-    let style = |row: usize, viewed: bool| {
-        if focus == Some(row - 1) {
+    // 第 `row` 行（第 0 行是空行）、焦点停的第 `stop` 行的字：焦点所在的照常的颜色；悬停的亮一档；焦点不在这一块时
+    // 正在看的那一行照常；别的暗（2026-09-30 项目主人：原来焦点那一行整行品红）。露着的跟着焦点滚（2026-12-07），
+    // 画在第几行和焦点停的第几行不再是同一个数。
+    let style = |row: usize, stop: usize, viewed: bool| {
+        if focus == Some(stop) {
             Style::new()
         } else if hover == Some(row) {
             theme::hover()
@@ -67,8 +70,8 @@ pub fn lines(
         }
     };
     // 每行前面两格：焦点所在的那一行写品红的 `❯ `。
-    let lead = |row: usize, style: Style| {
-        if focus == Some(row - 1) {
+    let lead = |stop: usize, style: Style| {
+        if focus == Some(stop) {
             Span::styled(crate::sheet::mark(|m| &m.pointer), theme::picked())
         } else {
             Span::styled("  ", style)
@@ -82,11 +85,11 @@ pub fn lines(
             off_mark.clone()
         }
     };
-    let main_style = style(1, tree.viewing.is_none());
+    let main_style = style(1, 0, tree.viewing.is_none());
     let mut out = vec![
         Line::raw(""),
         Line::from(vec![
-            lead(1, main_style),
+            lead(0, main_style),
             Span::styled(
                 format!("{} {}", dot(tree.viewing.is_none()), words.main),
                 main_style,
@@ -115,9 +118,11 @@ pub fn lines(
     // 圆前面的缩进、连线连着名字算宽，对齐成一列。
     let head = |row: &Row| format!("{}{}", indent(row.depth), label(row));
     let name_w = agents.iter().map(|a| head(a).width()).max().unwrap_or(0);
-    for (i, listed) in agents.iter().take(most).enumerate() {
+    // 露出空行的不算（画的时候照它限过，`focus::agent_top`）。
+    let top = tree.top.min(agents.len().saturating_sub(most));
+    for (i, listed) in agents.iter().enumerate().skip(top).take(most) {
         let job = listed.job;
-        let row = i + 2;
+        let (row, stop) = (i - top + 2, i + 1);
         // token 不带「Σ」（2026-09-30 项目主人）；还是 0 的不写，只写用时（2026-10-26 项目主人）。
         let clock = meter::clock(job.elapsed(now).as_secs());
         let stats = if job.tokens == 0 {
@@ -142,24 +147,34 @@ pub fn lines(
         };
         let doing = clip(&what, u16::try_from(room).unwrap_or(0));
         let pad = room.saturating_sub(doing.width()) + 2;
-        let style = style(row, on);
+        let style = style(row, stop, on);
         out.push(Line::from(vec![
-            lead(row, style),
+            lead(stop, style),
             Span::styled(format!("{name}  {doing}{}", " ".repeat(pad)), style),
             Span::styled(stats, style),
         ]));
     }
     if agents.len() > most {
-        let more = words
-            .more
-            .replace("{count}", &(agents.len() - most).to_string());
-        let style = style(most + 2, false);
+        // 点不动、焦点不停（2026-12-07），一直暗。
         out.push(Line::from(vec![
-            lead(most + 2, style),
-            Span::styled(more, style),
+            Span::styled("  ", theme::dim()),
+            Span::styled(more(words, top, agents.len() - most - top), theme::dim()),
         ]));
     }
     out
+}
+
+/// 收起来的那一行：露着的上面藏了 `above` 个、下面藏了 `below` 个（2026-12-07：露着的跟着焦点滚，上面也会藏）。
+/// 只有下面藏着的照原来写「还有 N 个」。
+fn more(words: &crate::config::JobTexts, above: usize, below: usize) -> String {
+    match (above, below) {
+        (0, below) => words.more.replace("{count}", &below.to_string()),
+        (above, 0) => words.more_above.replace("{count}", &above.to_string()),
+        (above, below) => words
+            .more_both
+            .replace("{above}", &above.to_string())
+            .replace("{below}", &below.to_string()),
+    }
 }
 
 /// 第 `depth` 层的圆前面：主会话派的不缩；往下一层，连线 `└` 落在上一层那个圆的那一列，再往后两格是圆。缩进最多三层，
@@ -198,6 +213,7 @@ pub fn draw(frame: &mut Frame, area: Rect, seen: &Seen, screen: &Screen) {
             crate::focus::Focus::Agent(i) => Some(i),
             _ => None,
         },
+        top: seen.agents_top(),
     };
     let agents = seen.talk.listed_agents();
     let lines = lines(

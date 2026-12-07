@@ -569,6 +569,8 @@
     "stopped": "（停止済み）",
     "main": "メインセッション",
     "more": "他 {count} 件",
+    "more_above": "↑ 他 {count} 件",
+    "more_both": "↑ 他 {above} 件 · ↓ 他 {below} 件",
     "todo": "ToDo {done}/{total}", "todo_more": "あと {n} 件",
     "done_note": "バックグラウンドコマンド完了 · {title} · {elapsed}",
     "failed_note": "バックグラウンドコマンド失敗 · {title} · 終了コード {code}",
