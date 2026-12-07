@@ -40,6 +40,10 @@ pub(super) fn request(
                 json!({"session": session, "queued": queued}),
             )
         }
+        Command::StopTurn(other) => (
+            "session.interrupt",
+            json!({"session": other, "queued": "send"}),
+        ),
         Command::Revert => ("session.revert", json!({"session": session})),
         Command::Withdraw(message) => {
             let mut params = json!({"session": session});

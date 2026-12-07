@@ -41,11 +41,30 @@ impl App {
     pub(super) fn stop_agents(&mut self) {
         let session = self.talk.main_session();
         for job in self.agents_to_stop() {
-            self.link.core.send(Command::Stop {
-                session: session.clone(),
-                job,
-            });
+            self.stop_agent(session.clone(), job);
         }
+    }
+
+    /// 停一个子代理：`owner` 是派它的会话（`None` 是正在看的），`job` 是它在那边的任务编号。照旧对着派它的会话发 `job.stop`；
+    /// 报完了又被叫醒的（`jobs/woken.rs`）核心那边任务已经结束了、`job.stop` 不认，打断它的会话这一轮，结束了写「已停止」。
+    pub(super) fn stop_agent(&mut self, owner: Option<String>, job: String) {
+        let board = owner
+            .clone()
+            .or_else(|| self.talk.transcript.session.clone());
+        let woken = board
+            .and_then(|s| {
+                self.slot(&s)
+                    .map(|(_, b)| b.by_job_mut(&job).and_then(|j| j.halt_woken()))
+            })
+            .flatten();
+        let command = match woken {
+            Some(child) => Command::StopTurn(child),
+            None => Command::Stop {
+                session: owner,
+                job,
+            },
+        };
+        self.link.core.send(command);
     }
 
     /// 两下 `Esc` 停子代理：上一下还在时限里就停，不然只提示再按一次。

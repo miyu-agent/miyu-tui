@@ -304,14 +304,15 @@ impl App {
             .map(|p| (&mut p.transcript, &mut p.board))
     }
 
-    /// 子会话 `child` 推来了东西：照它的正文更新它那一行正在做什么、用了多少（「后台命令、子代理和侧边栏」）。
+    /// 子会话 `child` 推来了东西：照它的正文更新它那一行正在做什么、用了多少，报完了又开了一轮的当在跑（`jobs/woken.rs`，
+    /// 「后台命令、子代理和侧边栏」第 6 条）。
     pub(super) fn refresh_agent(&mut self, child: &str) {
         let transcript = if self.talk.transcript.session.as_deref() == Some(child) {
             Some(&self.talk.transcript)
         } else {
             self.talk.parked.get(child).map(|p| &p.transcript)
         };
-        let Some((doing, tokens)) = transcript.map(|t| {
+        let Some((doing, tokens, turn)) = transcript.map(|t| {
             (
                 doing(
                     t,
@@ -320,6 +321,7 @@ impl App {
                     self.config.language.code(),
                 ),
                 tokens(t),
+                t.running,
             )
         }) else {
             return;
@@ -330,6 +332,7 @@ impl App {
             if let Some(job) = board.agent_mut(child) {
                 job.doing = doing;
                 job.tokens = tokens;
+                job.follow(turn, Instant::now());
                 return;
             }
         }
@@ -372,7 +375,7 @@ impl App {
             .talk
             .listed_agents()
             .get(index)
-            .and_then(|j| j.session.clone());
+            .and_then(|row| row.job.session.clone());
         if let Some(child) = child {
             self.switch(child);
         }
