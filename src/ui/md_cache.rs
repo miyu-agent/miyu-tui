@@ -64,6 +64,10 @@ impl MdCache {
         width: u16,
         render: impl FnOnce() -> Vec<MdLine>,
     ) -> Vec<MdLine> {
+        // 整篇排的时候切口前那一截已经用不上（写完了，或者长过了切口的上限）：放掉，别再留一份。
+        if self.head.as_ref().is_some_and(|(i, _)| *i == index) {
+            self.head = None;
+        }
         if bytes > KEEP_UP_TO {
             self.kept.remove(&index);
             return render();
@@ -161,6 +165,15 @@ impl MdCache {
             },
         ));
         lines
+    }
+
+    /// 丢掉第 `index` 条回答记着的（整篇的、切口前那一截）：它改成一截一截排了，排好的行一截截记在按条记着的行里
+    /// （`rows/reply.rs`），这里再留就是整篇多一份（蓝图「量尺」长回答）。
+    pub fn forget(&mut self, index: usize) {
+        self.kept.remove(&index);
+        if self.head.as_ref().is_some_and(|(i, _)| *i == index) {
+            self.head = None;
+        }
     }
 
     /// 全丢掉（施工 LW-20）：换了一个会话，记着的是上一个会话的回答，照第几条认已经对不上、只是占着。
