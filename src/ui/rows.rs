@@ -143,8 +143,8 @@ pub struct CopyBlock {
     pub id: (usize, usize),
     /// 这一行内容里的起列和止列（不含）。
     pub cols: (u16, u16),
-    /// 整块原文或文件路径；折行只共享，不重复存全文。
-    pub text: std::rc::Rc<str>,
+    /// 整块原文或文件路径；折行只共享，不重复存全文（和正文里的块、输入历史共用一份）。
+    pub text: std::sync::Arc<str>,
 }
 
 /// 图的一行：哪张图（做好的图的键）的第几行。

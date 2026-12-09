@@ -3,6 +3,7 @@
 
 use std::collections::HashMap;
 use std::path::PathBuf;
+use std::sync::Arc;
 
 use super::{Kind, Transcript};
 
@@ -12,7 +13,7 @@ pub struct Chip {
     /// 块上写的：`[已粘贴 14 行]`、`[图片 1]`。
     pub label: String,
     /// 原文：粘贴块点开换成它；附件的就是块上的字，文件块的是路径。
-    pub full: String,
+    pub full: Arc<str>,
     /// 附件是哪一种（`image`、`pdf`、`audio`、`video`）；粘贴块是 `None`。
     pub kind: Option<String>,
     /// 附件、文件块是本机的哪个文件：点块用系统的程序打开它（「输入框」第 12 条）。粘贴块是 `None`。

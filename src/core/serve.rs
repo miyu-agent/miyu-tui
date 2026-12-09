@@ -319,7 +319,7 @@ pub(super) async fn serve(
                     Sent::Quit => return Served::Quit,
                     Sent::Skipped => {}
                     Sent::Awaiting(id, kind, opened) => {
-                        link.opened = opened.or(link.opened.take());
+                        link.opened = opened.map(|o| *o).or(link.opened.take());
                         awaiting.insert(id, kind);
                     }
                 }
@@ -329,6 +329,7 @@ pub(super) async fn serve(
                 if !super::take::take(rpc, link, &message, &mut awaiting, notify).await {
                     return Served::Quit;
                 }
+                super::prefix::settled(link, &message);
             }
         }
     }
@@ -336,8 +337,8 @@ pub(super) async fn serve(
 
 /// 一个命令发出去的结果。
 enum Sent {
-    /// 发出去了，回应要另外办；开轮的另带拼好的请求（[`super::prefix::Opened`]）。
-    Awaiting(String, Awaiting, Option<super::prefix::Opened>),
+    /// 发出去了，回应要另外办；开轮的另带拼好的请求（[`super::prefix::Opened`]，装盒：比别的几种大得多）。
+    Awaiting(String, Awaiting, Option<Box<super::prefix::Opened>>),
     /// 发出去了不用管，或者没发（没有对应的方法、附件传不上已经告诉界面了）。
     Skipped,
     /// 连接断了。
@@ -438,7 +439,10 @@ async fn send(
     let opened = super::prefix::record(kind.as_ref(), method, &params);
     match (rpc.send(method, params).await, kind) {
         (Err(_), _) => Sent::Lost,
-        (Ok(id), Some(kind)) => Sent::Awaiting(id, kind, opened),
+        (Ok(id), Some(kind)) => {
+            let opened = opened.map(|o| Box::new(o.sent_as(&id)));
+            Sent::Awaiting(id, kind, opened)
+        }
         (Ok(_), None) => Sent::Skipped,
     }
 }

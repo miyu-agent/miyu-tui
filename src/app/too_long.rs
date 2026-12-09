@@ -37,8 +37,8 @@ impl App {
     pub(super) fn pasted_said(&self, pasted: &Pasted) -> (String, Vec<Chip>) {
         let label = self.config.text.attach.file.replace("{name}", &pasted.name);
         let chip = Chip {
+            full: label.as_str().into(),
             label: label.clone(),
-            full: label.clone(),
             kind: Some(TEXT.to_string()),
             file: None,
             note: None,

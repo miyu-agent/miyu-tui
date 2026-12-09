@@ -3,6 +3,8 @@
 //! 块在输入框的字里就是它上面写的那几个字（`[已粘贴 14 行]`）。块在哪、原文是什么按位置记着，编辑时跟着挪，
 //! 不靠认字：两块写出来一样也各是各的原文，自己打出一样的字不算一块。
 
+use std::sync::Arc;
+
 use super::attach::Attachment;
 
 /// 什么时候收成一块、块上写什么（`layout.json`、`text/zh.json`）。
@@ -50,8 +52,9 @@ pub struct Block {
     pub start: usize,
     /// 到第几个字节（不含）。
     pub end: usize,
-    /// 粘贴的原文。
-    pub text: String,
+    /// 粘贴的原文：输入框、输入历史、正文里的块、退回的草稿共用这一份（蓝图「量尺」大段粘贴：原来各拷一份，粘 600 kB 常驻
+    /// 四份）。
+    pub text: Arc<str>,
     /// 附件：本机的哪个文件、哪一种。粘贴块是 `None`。
     pub attachment: Option<Attachment>,
     /// 文件块：拖进来的别的文件、目录，`text` 是写进话里的路径（蓝图「输入框」第 12 条）。别的块是 `None`。
@@ -65,7 +68,7 @@ impl Block {
         self.attachment.is_none()
             && self.path.is_none()
             && label.starts_with('$')
-            && self.text == label
+            && *self.text == *label
     }
 
     /// 点这一块打开哪个文件：附件的文件、文件块的路径；粘贴块是 `None`。
@@ -103,7 +106,7 @@ impl Draft {
     }
 
     /// 照正文里记着的样子和原文拼回来（被退回的排队消息）：每一块照先后在字里往后找它的样子。
-    pub fn from_pasted(text: &str, pasted: &[(String, String)]) -> Self {
+    pub fn from_pasted(text: &str, pasted: &[(String, Arc<str>)]) -> Self {
         let mut blocks = Vec::new();
         let mut from = 0;
         for (label, full) in pasted {
@@ -185,7 +188,7 @@ impl Draft {
             let Some(attached) = block.attachment.take_if(|a| refused.contains(&a.kind)) else {
                 continue;
             };
-            block.text = super::dropped::quoted(&attached.file);
+            block.text = super::dropped::quoted(&attached.file).into();
             block.path = Some(attached.file);
             if !kinds.contains(&attached.kind) {
                 kinds.push(attached.kind);
