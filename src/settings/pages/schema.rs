@@ -112,18 +112,18 @@ pub const GENERAL: &str = "general";
 pub const APPEARANCE: &str = "appearance";
 /// 「用户」页（核心 P-9 再补）：主菜单紧跟「通用」（「配置页」第 46 条）。
 pub const USER: &str = "user";
-/// 核心的「高级」页：终端自己的高级配置项（运行状态行自己加的词，2026-12-10 主人：「高级配置项」）排在这一页最后。
-const ADVANCED: &str = "advanced";
 /// 核心的「新会话」一组（核心排着做，2026-10-23）。
 const NEW_SESSION: &str = "new_session";
 /// 「新会话不再询问人格预设」。
 const AUTO_PICK: &str = "tui.auto_pick";
 /// 终端自己的配置项的键打头的那一截（终端软件包的编号）。
 const OWN: &str = "tui.";
+/// 终端自己的配置项里留在「软件包」页终端那一页的：运行状态行自定义词（2026-12-10 主人：「放软件包里吧」）。
+const STAY_IN_PACKAGE: &str = "tui.status_words";
 
 /// 终端自己的配置项里另分一组的：键的开头、组的编号、放哪一页（「配置页」第 33 条，2026-10-11 项目主人：时间线单独一个
 /// 标题，吉祥物也分出去；2026-10-14：主题、吉祥物、图标单开一页「外观」，时间线留在通用）。组照这个先后排。
-const OWN_GROUPS: [(&str, &str, &str); 8] = [
+const OWN_GROUPS: [(&str, &str, &str); 7] = [
     ("tui.look", "tui.look", APPEARANCE),
     ("tui.theme", "tui.theme", APPEARANCE),
     ("tui.mascot", "tui.mascot", APPEARANCE),
@@ -132,8 +132,6 @@ const OWN_GROUPS: [(&str, &str, &str); 8] = [
     ("tui.keys", "tui.keys", GENERAL),
     // 新会话不问人格、预设（2026-10-22）：先挂在按键模式那一组（交互），核心有「新会话」一组时再挪过去（`join_new_session`）。
     ("tui.auto_pick", "tui.keys", GENERAL),
-    // 运行状态行自己加的词（2026-12-10 主人：高级配置项）：核心没有「高级」页的（旧核心）照旧在终端那一组旁边。
-    ("tui.status_words", "tui.status", ADVANCED),
 ];
 
 /// 另分的那几组的名字（`text/zh.json` 的 `settings.more.own_groups`）。
@@ -153,11 +151,9 @@ pub struct OwnGroups {
     pub icons: String,
     /// 交互（按键模式这些，2026-10-21 项目主人：「按键模式」应在「交互」这个标题下）。
     pub keys: String,
-    /// 运行状态行（自己加的词，2026-12-10，排在「高级」页）。
-    pub status: String,
 }
 
-crate::from_json::record! { OwnGroups, deny { look, theme, timeline, mascot, icons, keys, status } }
+crate::from_json::record! { OwnGroups, deny { look, theme, timeline, mascot, icons, keys } }
 
 impl OwnGroups {
     /// 照组的编号取名字。
@@ -168,7 +164,6 @@ impl OwnGroups {
             "tui.timeline" => &self.timeline,
             "tui.icons" => &self.icons,
             "tui.keys" => &self.keys,
-            "tui.status" => &self.status,
             _ => &self.mascot,
         }
     }
@@ -216,20 +211,42 @@ impl Schema {
     }
 
     /// 终端自己的配置项（`tui.` 开头，核心排在「软件包」页这个包那一组）挪到「通用」页，组照旧（「配置页」第 33 条，
-    /// 2026-10-10 项目主人）。
+    /// 2026-10-10 项目主人）。运行状态行自定义词留在「软件包」页终端那一页（[`STAY_IN_PACKAGE`]）：原来那一组挪走了，
+    /// 「软件包」页上另留一份同编号、同名字的组，紧跟在原来那一组后面，包的先后不变。
     fn own_items_to_general(&mut self) {
         let mut moved = Vec::new();
+        let mut stays = Vec::new();
         for item in self.items.iter_mut().filter(|i| i.key.starts_with(OWN)) {
+            if item.key.starts_with(STAY_IN_PACKAGE) {
+                stays.push((item.group.clone(), item.page.clone()));
+                continue;
+            }
             item.page = GENERAL.to_string();
             moved.push(item.group.clone());
         }
-        for group in self.groups.iter_mut().filter(|g| moved.contains(&g.id)) {
+        let mut kept = Vec::new();
+        for (at, group) in self.groups.iter_mut().enumerate() {
+            if !moved.contains(&group.id) {
+                continue;
+            }
+            if let Some((_, page)) = stays.iter().find(|(id, _)| *id == group.id) {
+                kept.push((
+                    at + 1,
+                    Group {
+                        page: page.clone(),
+                        ..group.clone()
+                    },
+                ));
+            }
             group.page = GENERAL.to_string();
+        }
+        for (at, group) in kept.into_iter().rev() {
+            self.groups.insert(at, group);
         }
     }
 
     /// 终端自己的配置项分组、分页：主题、吉祥物、图标各一组放进「外观」（`appearance` 是这一页的名字，排在通用后面），
-    /// 时间线一组留在通用、排在终端那一组后面，运行状态行自己加的词一组放进核心的「高级」页最后；组名照界面的字。核心没有这几项的（旧核心）那几组是空的，不画，外观一项都没有
+    /// 时间线一组留在通用、排在终端那一组后面；组名照界面的字。核心没有这几项的（旧核心）那几组是空的，不画，外观一项都没有
     /// 的主菜单不列。
     pub fn split_own(&mut self, names: &OwnGroups, appearance: &str) {
         let own = |g: &Group, items: &[Item]| {
@@ -242,13 +259,11 @@ impl Schema {
         };
         let here = self.groups[at].page.clone();
         let mut added = 0;
-        let advanced = self.pages.iter().any(|(id, _)| id == ADVANCED);
         for (prefix, id, page) in &OWN_GROUPS {
-            let last = *page == ADVANCED && advanced;
-            let page = match *page {
-                APPEARANCE => APPEARANCE,
-                ADVANCED if advanced => ADVANCED,
-                _ => &here,
+            let page = if *page == APPEARANCE {
+                APPEARANCE
+            } else {
+                &here
             };
             for item in self.items.iter_mut().filter(|i| i.key.starts_with(prefix)) {
                 item.group = (*id).to_string();
@@ -263,11 +278,6 @@ impl Schema {
                 name: names.name(id).to_string(),
                 page: page.to_string(),
             };
-            // 放进「高级」页的排在那一页核心的几组后面。
-            if last {
-                self.groups.push(group);
-                continue;
-            }
             self.groups.insert(at + 1 + added, group);
             added += 1;
         }
