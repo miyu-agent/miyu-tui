@@ -107,6 +107,7 @@ mod loop_held;
 mod model_switch;
 mod models_changed;
 mod notices;
+mod old_todos;
 mod pools;
 mod prefix;
 mod quota;

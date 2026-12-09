@@ -70,7 +70,7 @@
   "swap": { "walk_ms": 600, "reveal_ms": 900 },
   "popup": { "width": 0.8, "height": 0.75, "max_width": 110 },
   "frame_ms": 33,
-  "sample_icons": ["edit", "read", "grep", "history", "subagent", "jobs", "send_message", "sessions", "ask_user", "todowrite"],
+  "sample_icons": ["edit", "read", "grep", "history", "subagent", "jobs", "send_message", "sessions", "ask_user", "web_search"],
   "welcome_wait_ms": 3000,
   "catalog_limit": 10000,
   "avatar_rows": 4

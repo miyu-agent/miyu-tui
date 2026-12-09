@@ -46,9 +46,6 @@ pub struct Layout {
     /// 底栏两段挂哪几件、什么先后（`tui.footer`，「挂载位」第 4 条 SL-2）；没配的照出厂。
     #[cfg_attr(test, serde(default))]
     pub footer: Vec<super::slots::Slot>,
-    /// 输入框上面那一块挂哪几件、什么先后、最多几行（`tui.above`，「挂载位」第 4 条 SL-2）；没配的照出厂。
-    #[cfg_attr(test, serde(default))]
-    pub above: Vec<super::slots::Slot>,
     /// 正文顶上挂哪几件（`tui.top`，排期第 16 条）；没配的照出厂。
     #[cfg_attr(test, serde(default))]
     pub top: Vec<super::slots::Slot>,
@@ -60,8 +57,6 @@ pub struct Layout {
     pub agent_rows: usize,
     /// 后台命令的输出（`job.output`）：面板里露几行、结束了读几行、隔多久读一次、制表符换成几个空格。
     pub output: OutputLook,
-    /// 待办每一项前面的记号。
-    pub todo_marks: TodoMarks,
     /// 界面块：每个位置的上限、列表的记号（蓝图「界面块」第 4 条）。
     pub widgets: super::WidgetLayout,
     /// 输入框和屏幕左右边之间至少留几列。
@@ -186,8 +181,8 @@ crate::from_json::record! {
     Layout {
         width_percent, settings, ime, narrow_below, home_max_width, sidebar_from, sidebar_width,
         mascot_home, bar, compaction, dream, mascot_sidebar, sidebar_sessions, sidebar_jumps,
-        sidebar_files, side(default), footer(default), above(default), top(default), vim, auto_pick,
-        agent_rows, output, todo_marks, widgets, side_gap, top_gap, pad_left, pad_right,
+        sidebar_files, side(default), footer(default), top(default), vim, auto_pick,
+        agent_rows, output, widgets, side_gap, top_gap, pad_left, pad_right,
         compact_below, compact_pad_left, compact_pad_right, compact_side_gap, paste_fold_lines,
         paste_fold_chars, max_rows, double_click_ms, esc_window_ms, drawer_keep_rows, currencies,
         usage, drawer_preview, notice_ms, frame_ms, key_burst_ms, markdown_cache, slow_frame_ms,
@@ -317,21 +312,6 @@ pub struct Bar {
 }
 
 crate::from_json::record! { Bar, deny { width, full, empty } }
-
-/// 待办每一项前面的记号（`layout.json` 的 `todo_marks`）。
-#[derive(Debug, Clone)]
-#[cfg_attr(test, derive(serde::Deserialize, PartialEq))]
-#[cfg_attr(test, serde(deny_unknown_fields))]
-pub struct TodoMarks {
-    /// 没做。
-    pub pending: String,
-    /// 在做。
-    pub active: String,
-    /// 做完。
-    pub done: String,
-}
-
-crate::from_json::record! { TodoMarks, deny { pending, active, done } }
 
 /// 后台命令的输出怎么读、露几行（蓝图「后台命令、子代理和侧边栏」第 3、5 条）。
 #[derive(Debug, Clone)]

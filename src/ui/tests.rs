@@ -56,10 +56,10 @@ fn while_answering_one_blank_above_the_status_and_one_below_it() {
 }
 
 #[test]
-fn the_narrow_todo_list_sits_above_the_box_with_a_blank_between() {
+fn the_above_block_sits_above_the_box_with_a_blank_between() {
     let layout = Config::builtin().unwrap().layout;
     let input = InputBox::new(8, Duration::from_millis(400));
-    // 没在回答：正文 · 空一行 · 待办 6 行 · 空一行 · 输入框。
+    // 没在回答：正文 · 空一行 · 输入框上面那一块 6 行 · 空一行 · 输入框。
     let a = areas(
         Rect::new(0, 0, 100, 40),
         &|w| input.rows(w),
@@ -71,10 +71,13 @@ fn the_narrow_todo_list_sits_above_the_box_with_a_blank_between() {
         6,
         false,
     );
-    assert_eq!((a.todo.height, a.todo.bottom() + 1), (6, a.frame.y));
-    assert_eq!(a.todo.y, a.body.bottom() + 1);
-    assert_eq!(a.todo.x, a.text.x, "和框里的字左对齐");
-    // 开着列表：列表是覆盖层，贴着输入框盖在待办上，待办不挪（2026-10-02）。
+    assert_eq!(
+        (a.above_block.height, a.above_block.bottom() + 1),
+        (6, a.frame.y)
+    );
+    assert_eq!(a.above_block.y, a.body.bottom() + 1);
+    assert_eq!(a.above_block.x, a.text.x, "和框里的字左对齐");
+    // 开着列表：列表是覆盖层，贴着输入框盖在那一块上，那一块不挪（2026-10-02）。
     let b = areas(
         Rect::new(0, 0, 100, 40),
         &|w| input.rows(w),
@@ -87,8 +90,8 @@ fn the_narrow_todo_list_sits_above_the_box_with_a_blank_between() {
         false,
     );
     assert_eq!(b.menu.bottom(), b.frame.y);
-    assert_eq!(b.todo, a.todo, "待办不挪");
-    // 在回答：运行状态行那一块在待办上面。
+    assert_eq!(b.above_block, a.above_block, "那一块不挪");
+    // 在回答：运行状态行那一块在输入框上面那一块的上面。
     let c = areas(
         Rect::new(0, 0, 100, 40),
         &|w| input.rows(w),
@@ -100,7 +103,7 @@ fn the_narrow_todo_list_sits_above_the_box_with_a_blank_between() {
         6,
         false,
     );
-    assert_eq!(c.pulse.y + 2, c.todo.y);
+    assert_eq!(c.pulse.y + 2, c.above_block.y);
 }
 
 #[test]
@@ -140,7 +143,7 @@ fn a_narrow_window_drops_the_margins() {
         0,
         false,
     );
-    // 运行状态行、待办从正文的字那一列起（2026-11-03 项目主人：「要有左侧间距……和正文输出内容对齐」），底栏照旧。
+    // 运行状态行、输入框上面那一块从正文的字那一列起（2026-11-03 项目主人：「要有左侧间距……和正文输出内容对齐」），底栏照旧。
     assert_eq!(
         (r.pulse.x, r.pulse.width),
         (3, 40),
@@ -157,7 +160,11 @@ fn a_narrow_window_drops_the_margins() {
         3,
         false,
     );
-    assert_eq!((t.todo.x, t.todo.width), (3, 40), "待办同运行状态行");
+    assert_eq!(
+        (t.above_block.x, t.above_block.width),
+        (3, 40),
+        "输入框上面那一块同运行状态行"
+    );
     let h = super::home::areas(Rect::new(0, 0, 44, 30), &rows, &layout, (0, 0), 0, 0, 0, 0);
     assert_eq!((h.frame.x, h.text.x, h.text.width), (1, 4, 37), "首页一样");
     // 99 列还是紧凑的；100 列起照旧留白，框下面那一行跟着框里的字对齐。
@@ -223,7 +230,7 @@ fn nothing_above_the_box_covers_it_in_a_short_window() {
     );
     assert_eq!(a.menu.bottom(), a.frame.y, "列表贴着输入框");
     assert_eq!(a.menu.height, a.frame.y, "只用输入框上面剩下的行");
-    for (name, r) in [("列表", a.menu), ("待办", a.todo)] {
+    for (name, r) in [("列表", a.menu), ("输入框上面那一块", a.above_block)] {
         assert!(
             !r.intersects(a.frame),
             "{name}盖住了输入框：{r:?} {:?}",
@@ -339,9 +346,9 @@ fn an_open_list_covers_the_body_instead_of_pushing_it_up() {
         let open = areas(area, &rows, &layout, 7, running, 2, 0, 3, false);
         assert_eq!(open.body, shut.body, "正文一行不动（在回答：{running}）");
         assert_eq!(
-            (open.pulse, open.queued, open.todo),
-            (shut.pulse, shut.queued, shut.todo),
-            "运行状态行、排队的、待办照没开框时的位置"
+            (open.pulse, open.queued, open.above_block),
+            (shut.pulse, shut.queued, shut.above_block),
+            "运行状态行、排队的、输入框上面那一块照没开框时的位置"
         );
         assert_eq!(open.menu.bottom(), open.frame.y, "框贴着输入框");
         assert_eq!(open.menu.height, 7);

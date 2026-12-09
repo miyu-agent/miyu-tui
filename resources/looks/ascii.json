@@ -69,11 +69,6 @@
     "undo_restored_mark": "+ ",
     "undo_left_mark": "x ",
     "queued_mark": "> ",
-    "todo_marks": {
-      "pending": "[ ] ",
-      "active": "[-] ",
-      "done": "[x] "
-    },
     "drawer_preview": {
       "divider": "|"
     },

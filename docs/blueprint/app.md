@@ -27,7 +27,7 @@
 |---|---|---|
 | `App` 本身 | 协调、退出、挂起 | `config`、`notifier`、`quit`、`suspend`、`cwd` |
 | `link` 连接 | 和核心说话、核心给的资料 | `core`、`abilities`、`human`、`currency`、`default_chat`、`system_language` |
-| `talk` 会话 | 正在看的和停放着的会话、切换、确认和提问 | `transcript`、`board`、`feed`、`parked`、`home`、`left`、`opening`、`sessions_seen`、`unsent`、`takeback`、`asks`、`drawers`、`todo_full`、`compaction_announced`、`workspace_pending`、`persona`、`preset`、`demo_drawers` |
+| `talk` 会话 | 正在看的和停放着的会话、切换、确认和提问 | `transcript`、`board`、`feed`、`parked`、`home`、`left`、`opening`、`sessions_seen`、`unsent`、`takeback`、`asks`、`drawers`、`compaction_announced`、`workspace_pending`、`persona`、`preset`、`demo_drawers` |
 | `typing` 输入 | 输入框和它上面的列表、编辑器 | `input`、`menu`、`mention`、`history`、`history_placed`、`old_history`、`focus`、`esc_at`、`composing`、`staging`、`editor`、`edit`、`ime`、`tips`、`notice` |
 | `boxes` 开着的框和整屏页 | 面板、各种框、配置页、引导、用量 | `panel`、`session_list`、`model_list`、`efforts`、`usage`、`settings`、`settings_prompt`、`oobe`、`oobe_editing`、`welcome_checked`、`welcome_known` |
 | `media` 要画的东西的账 | 排好的行、图、卡片、头像、吉祥物包 | `md_cache`、`row_cache`、`figures`、`cards`、`diagrams`、`avatars`、`mascot_pick` |

@@ -82,7 +82,7 @@ pub(super) fn recent(list: &Value) -> Option<String> {
     Some(best.1.session.clone())
 }
 
-/// 带 `after` 的订阅回应到了：补完了，还记着的读出来、钟回到现在，再交模型、人格、预设、待办、累计用量、限额和工作区
+/// 带 `after` 的订阅回应到了：补完了，还记着的读出来、钟回到现在，再交模型、人格、预设、累计用量、限额和工作区
 /// （从 `take.rs` 挪来，2026-10-11）。交回界面还在不在。
 pub(super) fn replayed(
     link: &mut Link,
@@ -109,12 +109,6 @@ pub(super) fn replayed(
     }
     if let Some(preset) = super::session_preset(&message["result"])
         && !notify(wrap(Update::SessionPreset(preset)))
-    {
-        return false;
-    }
-    // 现在的待办（核心 D-3）：订阅回应里带着，补发的事件里没有（`todos.changed` 是瞬时的）。
-    if let Some(todos) = super::todos::read(&message["result"])
-        && !notify(wrap(Update::Push(Push::Todos { todos })))
     {
         return false;
     }

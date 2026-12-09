@@ -204,12 +204,6 @@ pub enum Push {
     Shown(Shown),
     /// 确认、提问（核心 D-1、D-2）：开、收抽屉，写结果。
     Asking(Asking),
-    /// 待办换了（`todos.changed`，订阅回应里的也照它交，核心 D-3）：整份，空的是清空了；做完最后一项清空时 `done`
-    /// 是刚做完的那几项（D-3 补）。
-    Todos {
-        /// 现在的待办。
-        todos: Vec<super::TodoItem>,
-    },
     /// 有没有能压缩的变了（`compactable.changed`，核心 W-12 补）：瞬时的，订阅时的值在订阅回应里。
     Compactable(bool),
     /// 这一次回答落定时核心截掉了的（`model.called` 的 `cut`，核心 FT-1：模型在回答后面编的「下一轮」）：第几块（同增量的
@@ -424,7 +418,6 @@ pub fn read(event: &Value, mine: &dyn Fn(&str) -> bool) -> Vec<Push> {
             out.push(Push::Calls(calls));
             out.push(Push::Settled(body["interrupted"] == true));
         }
-        "todos.changed" => out.extend(super::todos::read(body).map(|todos| Push::Todos { todos })),
         "compactable.changed" => out.extend(body["compactable"].as_bool().map(Push::Compactable)),
         kind @ ("question.asked"
         | "tool.approval_requested"
@@ -445,6 +438,7 @@ pub fn read(event: &Value, mine: &dyn Fn(&str) -> bool) -> Vec<Push> {
                 message: text(&retry["message"]),
             });
         }
+        // 不认的不管：老日志里的 `todos.changed`（待办撤了，核心为老日志留着这个事件）也落在这里。
         _ => {}
     }
     out

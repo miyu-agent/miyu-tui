@@ -150,11 +150,6 @@
     "undo_restored_mark": "✓ ",
     "undo_left_mark": "✗ ",
     "queued_mark": "↳ ",
-    "todo_marks": {
-      "pending": "☐ ",
-      "active": "■ ",
-      "done": "☒ "
-    },
     "drawer_preview": {
       "divider": "│"
     },

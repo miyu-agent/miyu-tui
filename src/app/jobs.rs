@@ -1,5 +1,5 @@
-//! 后台命令、子代理、待办（蓝图 `tui.md`「后台命令、子代理和侧边栏」）：演示命令起假的、到点推一步、
-//! 结束的在正文里出通知；焦点往下走、后台面板、待办面板的按键和鼠标。
+//! 后台命令、子代理（蓝图 `tui.md`「后台命令、子代理和侧边栏」）：演示命令起假的、到点推一步、
+//! 结束的在正文里出通知；焦点往下走、后台面板的按键和鼠标。
 
 use std::time::{Duration, Instant};
 
@@ -308,13 +308,6 @@ impl App {
             }
             return true;
         }
-        // 待办那一块：点了展开全部，再点收起（第 4 条）。
-        if areas.todo.contains(at) {
-            if press {
-                self.talk.todo_full = !self.talk.todo_full;
-            }
-            return true;
-        }
         // 输入框右边的麦克风：点了开始听、再点停（设计 20 第七节，`voice.rs`）。
         if areas.mic.contains(at) {
             if press {
@@ -442,7 +435,6 @@ impl App {
             || over(self.screen.areas.usage_cell)
             || over(self.screen.areas.compact)
             || over(self.screen.areas.session_id)
-            || over(self.screen.areas.todo)
             || over(self.screen.areas.recent)
             || over(self.screen.areas.jumps)
             || over(self.screen.areas.files)
