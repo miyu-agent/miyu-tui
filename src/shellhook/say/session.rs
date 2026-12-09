@@ -164,7 +164,7 @@ impl Session {
                 usize::try_from(started.elapsed().as_millis() / u128::from(spinner)).unwrap_or(0);
             let view = self.view(turn, width, height, frame);
             // 不印运行状态行（词、用时）：shell 里只要转圈（2026-10-20 项目主人验收：不要文字进度条）。
-            let (mut lines, held) = view.lines_held(&turn.transcript, turn.scope(), true);
+            let (mut lines, held) = view.lines_held(&turn.transcript, turn.scope());
             // 排的时候记下要读的图（展示的图，`picture.rs`），发给核心；链接卡片 shell 里不画，不要。
             for blob in self.media.cards.borrow_mut().take().1 {
                 self.core.send(Command::FetchBlob(blob));
@@ -292,7 +292,7 @@ impl Session {
         // 定下来：整段照最后的样子印一遍（做完收起的照配置收起），留在滚动区。
         let (width, height) = size();
         let view = self.view(turn, width, height, 0);
-        let mut lines = view.lines(&turn.transcript, turn.scope(), turn.todos_changed);
+        let mut lines = view.lines(&turn.transcript, turn.scope());
         // 末尾信息行和下一个提示符之间空一行（2026-12-06 主人）：只在定稿这一遍加，活动区不加（擦写时会多一行）。
         if !lines.is_empty() {
             lines.push(Printed::default());
@@ -353,7 +353,7 @@ impl Session {
         let (width, height) = size();
         drop(
             self.view(turn, width, height, 0)
-                .lines(&turn.transcript, turn.scope(), false),
+                .lines(&turn.transcript, turn.scope()),
         );
         for blob in self.media.cards.borrow_mut().take().1 {
             self.core.send(Command::FetchBlob(blob));
@@ -405,7 +405,7 @@ impl Session {
     pub fn print(&mut self, turn: &Turn) -> io::Result<()> {
         let (width, height) = size();
         let view = self.view(turn, width, height, 0);
-        let lines = view.lines(&turn.transcript, Scope::All, false);
+        let lines = view.lines(&turn.transcript, Scope::All);
         let settled = self.painter.printed(width, &lines)?;
         self.painter.frame(&settled, &[])
     }

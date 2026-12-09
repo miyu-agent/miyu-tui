@@ -1,5 +1,5 @@
-//! 后台任务表和待办（蓝图 `tui.md`「后台命令、子代理和侧边栏」）：每个会话一份。后台任务照核心推来的事件记
-//! （`job.started`、`job.messaged`、`job.reported`、`child.reported`）；待办照核心推来的 `todos.changed` 记。
+//! 后台任务表（蓝图 `tui.md`「后台命令、子代理和侧边栏」）：每个会话一份，照核心推来的事件记（`job.started`、
+//! `job.messaged`、`job.reported`、`child.reported`）。
 
 mod announce;
 pub use announce::announce;
@@ -128,33 +128,11 @@ pub fn headline(text: &str) -> String {
     }
 }
 
-/// 待办的一项到哪一步了。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum TodoState {
-    /// 没做。
-    Pending,
-    /// 在做。
-    Active,
-    /// 做完了。
-    Done,
-}
-
-/// 待办的一项。
-#[derive(Debug, Clone)]
-pub struct Todo {
-    /// 这一项写什么。
-    pub text: String,
-    /// 到哪一步了。
-    pub state: TodoState,
-}
-
-/// 一个会话的后台任务表和待办。
+/// 一个会话的后台任务表。
 #[derive(Debug, Default)]
 pub struct Board {
     /// 后台任务，照开始的先后。
     pub jobs: Vec<Job>,
-    /// 待办，照模型写的先后。
-    pub todos: Vec<Todo>,
     next_id: u64,
 }
 
@@ -256,27 +234,6 @@ impl Board {
             .find(|j| j.session.as_deref() == Some(session))
     }
 
-    /// 核心推来的待办整份换上（`pending`、`in_progress`、`completed`，认不得的当没做）。
-    pub fn set_todos(&mut self, todos: &[crate::core::TodoItem]) {
-        self.todos = todos
-            .iter()
-            .map(|t| Todo {
-                text: t.content.clone(),
-                state: match t.status.as_str() {
-                    "in_progress" => TodoState::Active,
-                    "completed" => TodoState::Done,
-                    _ => TodoState::Pending,
-                },
-            })
-            .collect();
-    }
-
-    /// 待办露不露、做了几项：还有没做完的才露，全做完了当场收（2026-10-17 项目主人：「直接消失不就好了吗」；
-    /// 原来全打勾留 5 秒再收）。
-    pub fn todo_shown(&self) -> Option<(usize, usize)> {
-        self.todo_progress().filter(|(done, total)| done < total)
-    }
-
     /// 在跑的后台命令有几条。
     pub fn shells_running(&self) -> usize {
         self.jobs
@@ -332,16 +289,6 @@ impl Board {
             .iter()
             .filter(|j| j.kind == JobKind::Agent && (j.running() || viewed(j)))
             .collect()
-    }
-
-    /// 待办做完几项、一共几项；没有待办是 `None`。
-    pub fn todo_progress(&self) -> Option<(usize, usize)> {
-        let done = self
-            .todos
-            .iter()
-            .filter(|t| t.state == TodoState::Done)
-            .count();
-        (!self.todos.is_empty()).then_some((done, self.todos.len()))
     }
 }
 

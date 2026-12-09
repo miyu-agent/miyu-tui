@@ -205,7 +205,7 @@ impl Session {
                 turn.transcript.entries = last.into_iter().collect();
                 let (_, height) = size();
                 let view = self.view(turn, width, height, 0);
-                let lines = view.lines(&turn.transcript, super::view::Scope::All, false);
+                let lines = view.lines(&turn.transcript, super::view::Scope::All);
                 self.painter.printed(width, &lines)?
             }
             Picked::Done(None) | Picked::Stay => Vec::new(),

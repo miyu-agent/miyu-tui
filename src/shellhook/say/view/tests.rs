@@ -99,14 +99,14 @@ fn lines_from_an_unsettled_timeline_on_are_held_back_from_the_scrollback() {
             .collect::<Vec<_>>()
             .join("\n")
     };
-    let (lines, held) = view.lines_held(&transcript, Scope::Turns(vec![5]), false);
+    let (lines, held) = view.lines_held(&transcript, Scope::Turns(vec![5]));
     assert!(text(&lines[..held]).contains("前面那段"));
     assert!(!text(&lines[..held]).contains("后面那段"));
     assert!(text(&lines).contains("后面那段"));
     if let Some(segment) = &mut transcript.entries[1].segment {
         segment.finish_at(std::time::Instant::now());
     }
-    let (lines, held) = view.lines_held(&transcript, Scope::Turns(vec![5]), false);
+    let (lines, held) = view.lines_held(&transcript, Scope::Turns(vec![5]));
     assert_eq!(held, lines.len(), "收好了的都定下来了");
 }
 
@@ -135,7 +135,7 @@ fn lines_fit_the_terminal_width_with_the_slot_in_front() {
         "这一段话比终端宽很多很多，要照终端的宽折行，行尾一个字都不能被切掉才对。\n\n\
          | 项 | 甲 | 乙 |\n|---|---|---|\n| 平台 | 仅 Apple Silicon，作者说自己没测过 | Mac/Win/Linux，纯 Rust |",
     );
-    let lines = view.lines(&transcript, Scope::Turns(vec![5]), false);
+    let lines = view.lines(&transcript, Scope::Turns(vec![5]));
     for line in &lines {
         assert!(line.line.width() <= 40, "超出终端宽：{line:?}");
     }
@@ -188,11 +188,11 @@ fn settled_lines_never_end_with_the_spinner() {
             .filter(|l| !l.trim().is_empty())
             .collect::<Vec<_>>()
     };
-    let settled = text(view.lines(&transcript, Scope::All, false));
+    let settled = text(view.lines(&transcript, Scope::All));
     assert_eq!(settled.len(), 1, "只有回执那一句：{settled:?}");
     assert!(settled[0].contains("已开始循环"), "{settled:?}");
     // 活动区照旧转着（还在等的时候看得出在等）。
-    let (live, _) = view.lines_held(&transcript, Scope::All, false);
+    let (live, _) = view.lines_held(&transcript, Scope::All);
     assert_eq!(text(live).len(), 2, "活动区末尾转着");
 }
 
@@ -293,7 +293,7 @@ fn links_printed_in_the_shell_keep_their_address() {
         "只有地址的写一次：{text}"
     );
     // 印的时候链接那几格包 OSC 8（`paint.rs`）：标题一截、后面接的地址一截，尖括号不包。
-    let lines = with_view(|view| view.lines(&transcript, Scope::Turns(vec![5]), false));
+    let lines = with_view(|view| view.lines(&transcript, Scope::Turns(vec![5])));
     let line = lines
         .iter()
         .find(|p| !p.links.is_empty())

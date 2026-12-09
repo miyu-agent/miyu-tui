@@ -22,7 +22,7 @@ use notes::{Relation, announce, doing, tokens, untrusted};
 pub struct Parked {
     /// 正文。
     pub transcript: Transcript,
-    /// 任务表和待办。
+    /// 任务表。
     pub board: Board,
     /// 视口：切回来时照旧停在原处。
     pub view: BodyView,
@@ -93,7 +93,7 @@ impl App {
     }
 
     /// 任务的几种、别处来的话在会话 `session` 里办了，交回 `true`；别的交回 `false`（照常交给正文）。`live` 是假的：
-    /// 按页读更早的一页（`pages.rs`），只记进任务表、画进正文，不另订阅子代理的会话、不动待办、不退订。
+    /// 按页读更早的一页（`pages.rs`），只记进任务表、画进正文，不另订阅子代理的会话、不退订。
     pub(super) fn special(&mut self, session: &str, push: &Push, live: bool) -> bool {
         let now = Instant::now();
         let words = self.config.text.jobs.clone();
@@ -113,14 +113,6 @@ impl App {
             Push::JobMessaged(job) => {
                 if let Some((_, board)) = self.slot(session) {
                     board.messaged(job);
-                }
-            }
-            // 以前的待办不算：现在的照订阅的回应。
-            Push::Todos { .. } if !live => {}
-            // 待办换了（核心 D-3）：整份换上，空的是清空了。
-            Push::Todos { todos } => {
-                if let Some((_, board)) = self.slot(session) {
-                    board.set_todos(todos);
                 }
             }
             Push::JobEnded(end) => {

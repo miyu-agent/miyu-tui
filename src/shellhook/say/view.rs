@@ -61,7 +61,7 @@ pub struct View<'a> {
     pub config: &'a Config,
     pub human: &'a Human,
     pub media: &'a Media,
-    /// 后台任务、待办。
+    /// 后台任务。
     pub board: &'a crate::jobs::Board,
     /// 终端多宽。
     pub width: u16,
@@ -152,31 +152,19 @@ impl View<'_> {
     }
 
     /// 定下来要印进滚动历史的行：只要画出来的样子，前面空一行和提示符那一行隔开（2026-10-20 项目主人验收）。展示的卡片在
-    /// shell 里点不开：「点击打开」那一行换成文件的路径（同一天项目主人：点不开的不必印）。`todos` 时末尾接待办。末尾不转：
+    /// shell 里点不开：「点击打开」那一行换成文件的路径（同一天项目主人：点不开的不必印）。末尾不转：
     /// 收工时还有一轮在等第一个字（`/loop` 回执的同一刻开了第一次那一轮，不是这句话开的、不跟），转圈留在提示符上面擦不掉
     /// （2026-11-18 截图）。
-    pub fn lines(&self, transcript: &Transcript, scope: Scope, todos: bool) -> Vec<Printed> {
-        self.laid(transcript, scope, todos, false).0
+    pub fn lines(&self, transcript: &Transcript, scope: Scope) -> Vec<Printed> {
+        self.laid(transcript, scope, false).0
     }
 
-    /// 活动区里画的行：同 [`View::lines`]，还在等第一个字的末尾转着；另交回前几行定下来了（[`View::rows_held`]；末尾接的
-    /// 待办不算）。
-    pub fn lines_held(
-        &self,
-        transcript: &Transcript,
-        scope: Scope,
-        todos: bool,
-    ) -> (Vec<Printed>, usize) {
-        self.laid(transcript, scope, todos, true)
+    /// 活动区里画的行：同 [`View::lines`]，还在等第一个字的末尾转着；另交回前几行定下来了（[`View::rows_held`]）。
+    pub fn lines_held(&self, transcript: &Transcript, scope: Scope) -> (Vec<Printed>, usize) {
+        self.laid(transcript, scope, true)
     }
 
-    fn laid(
-        &self,
-        transcript: &Transcript,
-        scope: Scope,
-        todos: bool,
-        spinning: bool,
-    ) -> (Vec<Printed>, usize) {
+    fn laid(&self, transcript: &Transcript, scope: Scope, spinning: bool) -> (Vec<Printed>, usize) {
         let open = &self.config.text.shown.open;
         let mut lines: Vec<Printed> = Vec::new();
         let (rows, held_rows) = self.rows_held(transcript, scope, spinning);
@@ -222,18 +210,6 @@ impl View<'_> {
         {
             lines.remove(0);
             held = held.saturating_sub(1);
-        }
-        if todos {
-            let list =
-                crate::ui::todo_lines(self.board, self.config, self.width.saturating_sub(2), false);
-            if !list.is_empty() {
-                lines.push(Printed::default());
-                lines.extend(list.into_iter().map(|l| {
-                    let mut spans = vec![ratatui::text::Span::raw("  ")];
-                    spans.extend(l.spans);
-                    Line::from(spans).into()
-                }));
-            }
         }
         if !lines.is_empty() {
             lines.insert(0, Printed::default());

@@ -261,7 +261,7 @@ fn features_written_but_not_installed_follow_in_a_last_unnamed_part() {
     let tree = read(&json!({
         "features": [{"id": "voice", "name": "语音", "on": true, "installed": false}],
         "sections": [{"id": "tasks", "kind": "group", "name": "任务和定时", "items": [
-            {"id": "todo", "name": "待办清单", "on": true}]}]}));
+            {"id": "cron", "name": "定时任务", "on": true}]}]}));
     assert_eq!(tree.sections.len(), 2);
     assert_eq!(tree.features[1].name, "语音");
     assert!(!tree.features[1].installed);

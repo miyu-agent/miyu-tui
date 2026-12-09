@@ -17,7 +17,7 @@ pub struct Talk {
     pub tree_bill: Option<(String, Bill)>,
     /// 会话：正文、在不在跑、用量。
     pub transcript: Transcript,
-    /// 后台任务表和待办。
+    /// 后台任务表。
     pub board: Board,
     /// 停放着的会话：切进子会话时的主会话、子代理的会话、`/new` 以后还有任务在跑的旧会话（`sessions.rs`）。
     pub parked: sessions::Lot,
@@ -43,8 +43,6 @@ pub struct Talk {
     pub asks: crate::drawer::Asks,
     /// 确认和提问的抽屉：现在这一个和排着的（蓝图「确认和提问的抽屉」）。
     pub drawers: Drawers,
-    /// 待办点开了，列出全部（`tui.md`「后台命令、子代理和侧边栏」第 4 条）。
-    pub todo_full: bool,
     /// 这一次提前压已经弹过「已触发上下文压缩」（`updates.rs`）。
     pub compaction_announced: bool,
     /// 还没开会话时 `/workspace` 换的、验过的目录：新会话开在这里（`workspace.rs`）。

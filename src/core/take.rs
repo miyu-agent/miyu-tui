@@ -10,7 +10,7 @@ use super::link::Link;
 use super::rpc::Rpc;
 use super::sessions;
 use super::switch;
-use super::{JobOutput, Push, Report, Snapshot, Update, config};
+use super::{JobOutput, Report, Snapshot, Update, config};
 
 /// 处理一条读进来的：推送、回应。交回界面还在不在。
 pub(super) async fn take(
@@ -318,13 +318,6 @@ pub(super) async fn take(
                     session: session.clone(),
                     update,
                 }) {
-                    return false;
-                }
-            }
-            if let Some(todos) = super::todos::read(&message["result"]) {
-                let update = Box::new(Update::Push(Push::Todos { todos }));
-                let session = session.clone();
-                if !notify(Update::Elsewhere { session, update }) {
                     return false;
                 }
             }

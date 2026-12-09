@@ -52,7 +52,6 @@ pub use start_words::StartRefusal;
 mod streams;
 mod switch;
 mod take;
-mod todos;
 mod types;
 mod undo;
 mod unread;
@@ -95,7 +94,6 @@ pub use sessions::{
 };
 pub use snapshot::{Snapshot, Spent};
 pub use spawn::spawn;
-pub use todos::TodoItem;
 pub use types::{Head, OutputRead, Refusal, Start};
 pub use undo::{Report, Span, UndoFile};
 

@@ -1,5 +1,5 @@
 //! 一帧里各块排在哪（从 `mod.rs` 拆出来，2026-10-12：那个文件过了 500 行）：对话那一屏的输入框、列表、正文、运行状态行、
-//! 子代理状态行、待办各占哪几行，输入框和字有多宽。首页的照 `home.rs`。
+//! 子代理状态行、输入框上面那一块各占哪几行，输入框和字有多宽。首页的照 `home.rs`。
 
 use ratatui::layout::Rect;
 
@@ -7,7 +7,7 @@ use crate::config::Layout;
 
 pub(crate) mod slot;
 
-/// 正文每一行左边那两格槽（记号、盲文住在里面，`body.rs`）：紧凑版面里运行状态行、排队的消息、待办照它往右让，和正文的字
+/// 正文每一行左边那两格槽（记号、盲文住在里面，`body.rs`）：紧凑版面里运行状态行、排队的消息、输入框上面那一块照它往右让，和正文的字
 /// 对齐。
 const BODY_SLOT: u16 = 2;
 
@@ -43,8 +43,8 @@ pub struct Areas {
     pub compact: Rect,
     /// 输入框右边的麦克风（查到 `stt` 才画，点了开始、停；`input_box.rs`，设计 20）；没画的是空的。
     pub mic: Rect,
-    /// 输入框上面常驻的待办；没有时高是 0（第 4、4a 条）。
-    pub todo: Rect,
+    /// 输入框上面那一块（`above.rs`：连不上核心的原因、挂着的部件）；没有时高是 0。
+    pub above_block: Rect,
     /// 侧边栏「最近会话」一行一个会话的那几行（不含标题）；没有时高是 0（第 7 条）。哪一行是哪个会话在 `Screen::recent`。
     pub recent: Rect,
     /// 侧边栏「跳转消息」一行一句的那几行（不含标题）；没有时高是 0（排期第 15 条）。哪一行是哪一条在 `Screen::jumps`。
@@ -70,7 +70,7 @@ pub struct Areas {
 /// 算出各块的位置。输入框的高度跟着文字的行数走，所以要先定宽度再定高度：`rows` 照框里的字多宽交回占几行
 /// （抽屉开着时是抽屉的行数）。`menu_rows` 是列表要露出几行。
 /// `running` 在回答，`queued` 排着几条消息，`agent_rows` 是子代理状态行占几行（连上面的空行），
-/// `todo_rows` 是窄屏常驻的待办占几行（不连下面的空行）。`drawer` 是确认、提问的抽屉开着：框下面那一行、运行状态行和
+/// `above_rows` 是输入框上面那一块占几行（不连下面的空行）。`drawer` 是确认、提问的抽屉开着：框下面那一行、运行状态行和
 /// 排队的消息让给抽屉（照 Claude Code，发版前 check 44，2026-11-12 项目主人），框往下挪一行，那一块只留一行空的。
 #[allow(clippy::too_many_arguments)]
 pub fn areas(
@@ -81,7 +81,7 @@ pub fn areas(
     running: bool,
     queued: u16,
     agent_rows: u16,
-    todo_rows: u16,
+    above_rows: u16,
     drawer: bool,
 ) -> Areas {
     let running = running && !drawer;
@@ -98,7 +98,7 @@ pub fn areas(
     let frame = Rect::new(x, footer_y.saturating_sub(height), width, height).intersection(area);
     let inner_x = frame.x + 1 + pad_left;
     let text = Rect::new(inner_x, frame.y + 1, text_width, rows).intersection(frame);
-    // 框外面的几行（底栏、运行状态行、排队的、目标、子代理、待办）从第几列起、多宽：同框里的字；紧凑版面照框的左右边，
+    // 框外面的几行（底栏、运行状态行、排队的、目标、子代理、输入框上面那一块）从第几列起、多宽：同框里的字；紧凑版面照框的左右边，
     // 记号在框左边那一列（「输入框」第 10 条，2026-10-27 项目主人：「字也贴边，左侧留一列给标记和盲文」，又定两边各留一列）。
     let (side_x, side_width) = if m.compact {
         (x, width)
@@ -106,7 +106,7 @@ pub fn areas(
         (inner_x, text_width)
     };
     let footer = Rect::new(side_x, footer_y, side_width, footer_rows).intersection(area);
-    // 运行状态行、排队的消息、待办：紧凑版面里从正文的字那一列起，不贴着框的左边线（2026-11-03 项目主人：「文字进度和 todo
+    // 运行状态行、排队的消息、输入框上面那一块：紧凑版面里从正文的字那一列起，不贴着框的左边线（2026-11-03 项目主人：「文字进度和 todo
     // 列表还是要有左侧间距才行……和正文输出内容对齐，不然太丑了」）；底栏的记号照旧在左边那一列。
     let (block_x, block_width) = if m.compact {
         (side_x + BODY_SLOT, side_width.saturating_sub(BODY_SLOT))
@@ -120,13 +120,13 @@ pub fn areas(
     let menu = Rect::new(frame.x, menu.0, frame.width, menu.1);
     // 正文和下面那一块之间：在回答时是 空一行 · 运行状态行 · 排队的消息 · 空一行，再接输入框；没在回答时只空一行
     // （`tui.md`「运行状态行和排队的消息」）。
-    // 窄屏的待办常驻在列表（没开时是输入框）上面，下面空一行（`tui.md`「后台命令、子代理和侧边栏」第 4 条）。
-    let (todo_y, todo_rows) = above(frame.y.saturating_sub(1), area.y, todo_rows);
-    let todo_y = if todo_rows > 0 { todo_y } else { frame.y };
+    // 输入框上面那一块在列表（没开时是输入框）上面，下面空一行（`above.rs`）。
+    let (above_y, above_rows) = above(frame.y.saturating_sub(1), area.y, above_rows);
+    let above_y = if above_rows > 0 { above_y } else { frame.y };
     let block = if running { 3 + queued } else { 1 };
-    let block_y = todo_y.saturating_sub(block).max(area.y);
+    let block_y = above_y.saturating_sub(block).max(area.y);
     // 运行状态行那一块放不下的不画，不盖到下面去。
-    let free = Rect::new(block_x, area.y, block_width, todo_y.saturating_sub(area.y));
+    let free = Rect::new(block_x, area.y, block_width, above_y.saturating_sub(area.y));
     let pulse_y = if running { block_y + 1 } else { block_y };
     // 抽屉开着时那一行只是空着，不画运行状态行、不写提示。
     let pulse = Rect::new(block_x, pulse_y, block_width, footer_rows).intersection(free);
@@ -158,7 +158,7 @@ pub fn areas(
             layout,
         )
         .intersection(area),
-        todo: Rect::new(block_x, todo_y, block_width, todo_rows).intersection(area),
+        above_block: Rect::new(block_x, above_y, block_width, above_rows).intersection(area),
         ..Areas::default()
     }
 }

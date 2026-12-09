@@ -370,7 +370,7 @@ pub fn good() -> Style {
     fg(|p| p.good)
 }
 
-/// 强调色：后台面板的横线和标题、在做的待办。
+/// 强调色：后台面板的横线和标题。
 pub fn accent() -> Style {
     fg(|p| p.accent)
 }

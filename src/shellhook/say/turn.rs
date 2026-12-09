@@ -28,7 +28,7 @@ pub struct Turn {
     pub human: Human,
     /// 配色（`look.rs`）。
     pub look: super::look::Look,
-    /// 后台任务、待办（同全屏的任务表）。
+    /// 后台任务（同全屏的任务表）。
     pub board: crate::jobs::Board,
     /// 主题包（`pack.rs`）：读 `tui.look`、换上。
     pack: super::pack::Pack,
@@ -42,8 +42,6 @@ pub struct Turn {
     interject: interject::Interject,
     /// 打的 `/dream` 正在整理（`dreaming.rs`）。
     pub(super) dream: Option<crate::dream::Dream>,
-    /// 这一轮待办变过：收尾时把最后的样子印出来。
-    pub todos_changed: bool,
     /// 这一轮派出去的后台任务（不算前台跑的子代理）：收工时还没结束的交给盯后台的进程（`follow.rs`）。
     pub jobs: Vec<crate::core::JobStart>,
     /// 其中结束了的任务编号。
@@ -156,7 +154,6 @@ impl Turn {
             rng: crate::rng::Rng::from_clock(),
             interject: interject::Interject::default(),
             dream: None,
-            todos_changed: false,
             jobs: Vec::new(),
             ended_jobs: Vec::new(),
             pending: (!text.is_empty()).then(|| text.clone()),
@@ -320,11 +317,6 @@ impl Turn {
                         self.ended_jobs.push(end.job);
                     }
                 }
-            }
-            // 待办换了：发出去以后推来的才算（补发的那一页里的是以前的）。
-            Update::Push(Push::Todos { todos }) if self.sent => {
-                self.board.set_todos(&todos);
-                self.todos_changed = true;
             }
             Update::Human(human) => self.human = human,
             update @ (Update::NoCoreBin
