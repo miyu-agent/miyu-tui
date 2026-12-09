@@ -46,6 +46,9 @@ pub struct Layout {
     /// 底栏两段挂哪几件、什么先后（`tui.footer`，「挂载位」第 4 条 SL-2）；没配的照出厂。
     #[cfg_attr(test, serde(default))]
     pub footer: Vec<super::slots::Slot>,
+    /// 输入框上面那一块挂哪几件、什么先后、最多几行（`tui.above`，「挂载位」第 4 条 SL-2）；没配的照出厂。
+    #[cfg_attr(test, serde(default))]
+    pub above: Vec<super::slots::Slot>,
     /// 正文顶上挂哪几件（`tui.top`，排期第 16 条）；没配的照出厂。
     #[cfg_attr(test, serde(default))]
     pub top: Vec<super::slots::Slot>,
@@ -181,7 +184,7 @@ crate::from_json::record! {
     Layout {
         width_percent, settings, ime, narrow_below, home_max_width, sidebar_from, sidebar_width,
         mascot_home, bar, compaction, dream, mascot_sidebar, sidebar_sessions, sidebar_jumps,
-        sidebar_files, side(default), footer(default), top(default), vim, auto_pick,
+        sidebar_files, side(default), footer(default), above(default), top(default), vim, auto_pick,
         agent_rows, output, widgets, side_gap, top_gap, pad_left, pad_right,
         compact_below, compact_pad_left, compact_pad_right, compact_side_gap, paste_fold_lines,
         paste_fold_chars, max_rows, double_click_ms, esc_window_ms, drawer_keep_rows, currencies,
