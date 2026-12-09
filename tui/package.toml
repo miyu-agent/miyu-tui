@@ -339,7 +339,7 @@ name = { en = "Background fill", zh = "背景填充", ja = "背景の塗りつ�
 description = { en = "Paint the whole screen in the theme's background.", zh = "整个界面铺主题的底色。", ja = "画面全体をテーマの背景色で塗る。" }
 
 # 运行状态行自己加的词（终端蓝图 `docs/blueprint/tui.md`「运行状态行和排队的消息」第 1b 条，2026-12-10 主人定：高级配置项，
-# 配置页排在「高级」页最后一组）：接在出厂词后面一起轮换，不分语言、不分档；改了当场照新的挑。
+# 配置页留在「软件包」页「终端界面」那一页）：接在出厂词后面一起轮换，不分语言、不分档；改了当场照新的挑。
 [settings.status_words]
 type = "list"
 element = "text"
