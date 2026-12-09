@@ -116,7 +116,7 @@ fn same_looking_blocks_keep_their_own_text() {
     let blocks: Vec<(&str, &str)> = draft
         .blocks
         .iter()
-        .map(|b| (&draft.text[b.start..b.end], b.text.as_str()))
+        .map(|b| (&draft.text[b.start..b.end], &*b.text))
         .collect();
     assert_eq!(
         blocks,

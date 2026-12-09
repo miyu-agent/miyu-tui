@@ -78,7 +78,7 @@ impl Transcript {
                 entry.text.push_str(&label);
             }
             entry.pasted.push(Chip {
-                full: one.path.clone().unwrap_or_else(|| label.clone()),
+                full: one.path.as_deref().unwrap_or(&label).into(),
                 label,
                 kind: Some(kind.to_string()),
                 file: one.path.as_ref().map(PathBuf::from),

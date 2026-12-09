@@ -87,7 +87,8 @@ pub(super) fn paste_into(editor: &mut Editor, rule: &PasteRule, text: &str) {
     let clean = editor::clean(text);
     if rule.folds(&clean) {
         let label = rule.label(&clean);
-        editor.insert_block(label, clean);
+        // 收进刚好大小的一份，输入历史、正文里的块、退回的草稿都共用它。
+        editor.insert_block(label, clean.into());
     } else {
         editor.insert(&clean);
     }

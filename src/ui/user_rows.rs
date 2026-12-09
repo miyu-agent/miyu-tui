@@ -12,7 +12,7 @@ use super::rows::{CopyBlock, Ctx, Row, Target};
 use crate::input::wrap_words;
 use crate::theme;
 use crate::transcript::{Chip, Entry};
-use std::rc::Rc;
+use std::sync::Arc;
 
 /// 排成的行。`i` 是它在正文里是第几条。
 pub fn rows(i: usize, entry: &Entry, ctx: &Ctx) -> Vec<Row> {
@@ -122,7 +122,7 @@ pub(super) struct Piece {
     pub(super) to: usize,
     pub(super) style: Style,
     file: Option<String>,
-    replacement: Option<(usize, Rc<str>)>,
+    replacement: Option<(usize, Arc<str>)>,
 }
 
 /// 排成的字，和每一块。收着的块写块上的字，悬停时亮一档；点开了粘贴块原地换成全文，悬停时粘的那几段铺上块的
@@ -165,7 +165,7 @@ pub(super) fn shaped(
                 to: out.len(),
                 style,
                 file,
-                replacement: (!c.attachment()).then(|| (index, Rc::from(c.full.as_str()))),
+                replacement: (!c.attachment()).then(|| (index, c.full.clone())),
             });
             // 只给了路径的附件：块后面空一格、暗色写「仅路径」（核心 AT-1）；不是块的一部分，点不开文件。
             if let Some(note) = &c.note {

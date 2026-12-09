@@ -4,6 +4,7 @@
 //! 「一个字」走，不会把 emoji 或带组合符号的字切成两半。
 
 use std::collections::HashMap;
+use std::sync::Arc;
 
 use unicode_segmentation::UnicodeSegmentation;
 
@@ -68,7 +69,7 @@ impl Editor {
     }
 
     /// 在光标处放一块粘贴：输入框里写 `label`，原文记着，发出去时换回来（蓝图「输入框」第 11 条）。
-    pub fn insert_block(&mut self, label: String, text: String) {
+    pub fn insert_block(&mut self, label: String, text: Arc<str>) {
         self.put_block(label, text, None, None);
     }
 
@@ -76,20 +77,22 @@ impl Editor {
     /// 后面跟一个空格接着打字（`tui.md`「`$` 点名技能」第 3 条，2026-11-12 项目主人：「回车后需要做成类占位符」）。
     pub fn insert_skill(&mut self, name: &str) {
         let label = format!("${name}");
-        self.put_block(label.clone(), label, None, None);
+        let text = Arc::from(label.as_str());
+        self.put_block(label, text, None, None);
         self.put(" ");
     }
 
     /// 在光标处放一个文件块：输入框里写 `label`（文件名），发出去换成 `text`（路径），点了打开 `path`（蓝图「输入框」
     /// 第 12 条）。
     pub fn insert_file(&mut self, label: String, text: String, path: std::path::PathBuf) {
-        self.put_block(label, text, None, Some(path));
+        self.put_block(label, text.into(), None, Some(path));
     }
 
     /// 在光标处放一个附件：输入框里写 `label`，记着文件，发出去时先传给核心（蓝图「输入框」第 12 条）。编号随后由
     /// [`Self::renumber`] 照先后定。
     pub fn insert_attachment(&mut self, label: String, attachment: Attachment) {
-        self.put_block(label.clone(), label, Some(attachment), None);
+        let text = Arc::from(label.as_str());
+        self.put_block(label, text, Some(attachment), None);
     }
 
     /// 附件的块照先后重新编号：`label(种类, 这一种在输入框里的第几个)` 是块上该写的字。字变了长短的，后面的块、
@@ -120,7 +123,7 @@ impl Editor {
                 }
             };
             self.blocks[i].end = new_end;
-            self.blocks[i].text = new;
+            self.blocks[i].text = new.into();
             for b in &mut self.blocks[i + 1..] {
                 b.start = shift(b.start);
                 b.end = shift(b.end);
@@ -133,7 +136,7 @@ impl Editor {
     fn put_block(
         &mut self,
         label: String,
-        text: String,
+        text: Arc<str>,
         attachment: Option<Attachment>,
         path: Option<std::path::PathBuf>,
     ) {
@@ -438,17 +441,22 @@ fn kind(cell: &str) -> Kind {
 }
 
 /// 粘贴、打进来的字：`\r\n`、单独的 `\r` 变 `\n`（kitty 这类终端粘贴时把换行送成 `\r`），制表符变四个空格，
-/// 别的控制字符丢掉。
+/// 别的控制字符丢掉。走一遍、照原文的长短先要好地方（蓝图「量尺」大段粘贴：原来换两遍、每个字另分配一次，攒的那一份
+/// 容量一路翻倍，600 kB 的粘贴留下一块 1 MB 的）。
 pub fn clean(input: &str) -> String {
-    input
-        .replace("\r\n", "\n")
-        .replace('\r', "\n")
-        .chars()
-        .filter_map(|c| match c {
-            '\t' => Some("    ".to_string()),
-            '\n' => Some("\n".to_string()),
-            c if c.is_control() => None,
-            c => Some(c.to_string()),
-        })
-        .collect()
+    let mut out = String::with_capacity(input.len());
+    let mut chars = input.chars().peekable();
+    while let Some(c) = chars.next() {
+        match c {
+            '\r' => {
+                chars.next_if_eq(&'\n');
+                out.push('\n');
+            }
+            '\t' => out.push_str("    "),
+            '\n' => out.push('\n'),
+            c if c.is_control() => {}
+            c => out.push(c),
+        }
+    }
+    out
 }

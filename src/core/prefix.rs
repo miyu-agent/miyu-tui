@@ -20,6 +20,18 @@ pub struct Opened {
     pub params: Value,
     /// 等回应的种类：再发一次照它办。
     pub kind: Awaiting,
+    /// 这一条请求的编号（发出去以后才有）：回应到了、不是「前缀要变」的，记着的这一份放掉（[`settled`]）。
+    pub id: String,
+}
+
+impl Opened {
+    /// 发出去了，编号是 `id`。
+    pub(super) fn sent_as(self, id: &str) -> Self {
+        Self {
+            id: id.to_string(),
+            ..self
+        }
+    }
 }
 
 /// 这种请求开不开轮、要不要记着。
@@ -40,7 +52,20 @@ pub(super) fn record(
         method,
         params: params.clone(),
         kind: k.clone(),
+        id: String::new(),
     })
+}
+
+/// 记着的那一条有了回应、不是「前缀要变」：再发一次用不上了，放掉（拼好的参数里有整段话：原来一直留到下一条开轮的请求，
+/// 粘贴 600 kB 发出去以后多留一份，蓝图「量尺」大段粘贴）。
+pub(super) fn settled(link: &mut Link, message: &Value) {
+    let answered = link
+        .opened
+        .as_ref()
+        .is_some_and(|o| message["id"].as_str() == Some(o.id.as_str()));
+    if answered && message["error"]["data"]["reason"] != "prefix_changing" {
+        link.opened = None;
+    }
 }
 
 /// 回应是 `prefix_changing` 的：交界面的那一份（改了的文件、剩下几个；开轮命令的原话，取消时放回框里）。别的是 `None`。

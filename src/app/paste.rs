@@ -43,7 +43,7 @@ pub(super) fn chips(draft: &Draft) -> Vec<Chip> {
 }
 
 /// 被退回的一句拼回输入框用的粘贴块：附件不跟着回来，块上的字照字留着（「输入框」第 12 条）。
-pub(super) fn pasted(chips: Vec<Chip>) -> Vec<(String, String)> {
+pub(super) fn pasted(chips: Vec<Chip>) -> Vec<(String, std::sync::Arc<str>)> {
     chips
         .into_iter()
         .filter(|c| !c.attachment())

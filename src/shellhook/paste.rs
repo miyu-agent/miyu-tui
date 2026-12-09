@@ -114,7 +114,7 @@ pub(crate) fn remember(shell: u32, draft: &Draft) -> io::Result<()> {
     let mut stored = load(shell);
     stored.extend(draft.blocks.iter().map(|b| Stored {
         label: draft.text[b.start..b.end].to_string(),
-        text: b.text.clone(),
+        text: b.text.to_string(),
         file: b.attachment.as_ref().map(|a| a.file.clone()),
         kind: b.attachment.as_ref().map(|a| a.kind.clone()),
         path: b.path.clone(),
@@ -225,7 +225,7 @@ fn found(text: &str, stored: &[Stored]) -> Draft {
         blocks.push(Block {
             start: at,
             end,
-            text: s.text.clone(),
+            text: s.text.as_str().into(),
             attachment: s
                 .file
                 .clone()

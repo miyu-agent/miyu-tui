@@ -133,7 +133,7 @@ impl Line {
             .map(|b| SavedBlock {
                 start: b.start,
                 end: b.end,
-                text: b.text.clone(),
+                text: b.text.to_string(),
                 path: b.path.clone(),
                 file: b.attachment.as_ref().map(|a| a.file.clone()),
                 kind: b.attachment.as_ref().map(|a| a.kind.clone()),
@@ -163,7 +163,7 @@ impl Line {
                 .map(|b| Block {
                     start: b.start,
                     end: b.end,
-                    text: b.text,
+                    text: b.text.into(),
                     attachment: b.file.map(|file| Attachment {
                         file,
                         kind: b.kind.unwrap_or_default(),
@@ -243,7 +243,7 @@ mod tests {
             "读不懂的行不管"
         );
         assert_eq!(back[1].draft.blocks.len(), 1, "粘贴块原样回来");
-        assert_eq!(back[1].draft.blocks[0].text, "a\nb\nc");
+        assert_eq!(&*back[1].draft.blocks[0].text, "a\nb\nc");
         assert!(back[2].draft.blocks.is_empty());
         #[cfg(unix)]
         {
