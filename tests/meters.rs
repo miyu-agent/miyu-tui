@@ -6,6 +6,11 @@
 
 mod support;
 
+#[path = "meters/big.rs"]
+mod big;
+#[path = "meters/scan.rs"]
+mod scan;
+
 use std::time::Duration;
 
 use miyu_session::testkit::{Play, Script};
