@@ -93,7 +93,7 @@ fn a_sidebar_block_has_a_title_then_indented_content_and_clickable_rows() {
 }
 
 #[test]
-fn a_crowded_list_folds_like_the_todo_list() {
+fn a_crowded_list_folds_finished_items_to_the_bottom() {
     let got = with_look(Mode::Home, 40, |look| {
         content(&segments(builds()), look, Some(4))
     });
@@ -105,7 +105,7 @@ fn a_crowded_list_folds_like_the_todo_list() {
             "… 还有 2 项",
             "☒ 已完成 2 项"
         ],
-        "做完的收成最底下一行（2026-10-18 项目主人：同待办），放不下的收成它上面一行；按钮整段放不下不画"
+        "做完的收成最底下一行（2026-10-18 项目主人），放不下的收成它上面一行；按钮整段放不下不画"
     );
     assert!(got.cut);
     assert_eq!(got.hits.len(), 1, "收起来的那几行不能点");

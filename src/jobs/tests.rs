@@ -1,4 +1,4 @@
-//! 后台任务表照核心的事件记、待办的假数据源（蓝图 `tui.md`「后台命令、子代理和侧边栏」）。
+//! 后台任务表照核心的事件记（蓝图 `tui.md`「后台命令、子代理和侧边栏」）。
 
 use std::time::{Duration, Instant};
 
@@ -114,21 +114,4 @@ fn an_agent_reports_back_and_runs_again_after_a_message() {
     board.messaged("j2.1");
     assert_eq!(board.agents().len(), 1, "留了言又在跑");
     assert!(board.busy());
-}
-
-#[test]
-fn a_finished_list_goes_away_at_once() {
-    // 2026-10-17 项目主人：全部完成之后不要全打勾留一会再消失，直接消失（原来 10-07 定的留 5 秒）。
-    use crate::core::TodoItem;
-    let item = |s: &str, status: &str| TodoItem {
-        content: s.into(),
-        status: status.into(),
-    };
-    let mut board = Board::default();
-    board.set_todos(&[item("读代码", "completed"), item("跑测试", "in_progress")]);
-    assert_eq!(board.todo_shown(), Some((1, 2)), "还有没做完的：露着");
-    board.set_todos(&[item("读代码", "completed"), item("跑测试", "completed")]);
-    assert_eq!(board.todo_shown(), None, "全做完了：当场收");
-    board.set_todos(&[]);
-    assert_eq!(board.todo_shown(), None, "清空了：收");
 }

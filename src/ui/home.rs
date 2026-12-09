@@ -10,7 +10,7 @@ use super::Areas;
 use crate::app::{MascotState, Screen, Seen};
 use crate::config::Layout;
 
-/// 首页输入框里放字的宽度：框收窄到 `home_max_width`（「空会话的首页」第 2 条）。待办照它排，和框里的字一样宽。
+/// 首页输入框里放字的宽度：框收窄到 `home_max_width`（「空会话的首页」第 2 条）。输入框上面那一块照它排，和框里的字一样宽。
 pub fn text_width(area_width: u16, layout: &Layout) -> u16 {
     let width = super::box_width(area_width, layout).min(layout.home_max_width);
     let m = super::margins::margins(layout, area_width);
@@ -27,7 +27,7 @@ pub fn areas(
     mascot: (u16, u16),
     menu_rows: u16,
     agent_rows: u16,
-    todo_rows: u16,
+    above_rows: u16,
     widget_rows: u16,
 ) -> Areas {
     // 首页的输入框收窄，和吉祥物成一组（「空会话的首页」第 2 条）。
@@ -36,10 +36,10 @@ pub fn areas(
     let m = super::margins::margins(layout, area.width);
     let text_width = text_width(area.width, layout);
     let rows = rows(text_width);
-    // 输入框（上下两条边和字）和框下面那一行一直在；待办、吉祥物各连下面的空行。
-    let todo_h = if todo_rows > 0 { todo_rows + 1 } else { 0 };
+    // 输入框（上下两条边和字）和框下面那一行一直在；输入框上面那一块（`above.rs`）、吉祥物各连下面的空行。
+    let above_h = if above_rows > 0 { above_rows + 1 } else { 0 };
     // 框下面那一行下面：空一行、工作目录（第 2 条）。
-    let base = rows + 2 + 1 + 2 + agent_rows + todo_h;
+    let base = rows + 2 + 1 + 2 + agent_rows + above_h;
     let (cols, tall) = mascot;
     let mascot_h = tall + 1;
     let show_mascot = cols <= area.width && base + mascot_h <= area.height;
@@ -66,7 +66,7 @@ pub fn areas(
     } else {
         Rect::new(area.x, y, 0, 0)
     };
-    let frame = Rect::new(x, y + todo_h, width, rows + 2).intersection(area);
+    let frame = Rect::new(x, y + above_h, width, rows + 2).intersection(area);
     let inner_x = frame.x + 1 + m.pad_left;
     let text = Rect::new(inner_x, frame.y + 1, text_width, rows).intersection(frame);
     let footer = Rect::new(inner_x, frame.bottom(), text_width, 1).intersection(area);
@@ -74,12 +74,12 @@ pub fn areas(
     // 列表只用输入框上面剩下的行（「窗口小的时候」第 1 条）。
     let (menu_y, menu_rows) = super::above(frame.y, area.y, menu_rows);
     let menu = Rect::new(frame.x, menu_y, frame.width, menu_rows);
-    // 待办在列表（没开时是输入框）上面，下面空一行（「后台命令、子代理和侧边栏」第 4 条）。
-    let (todo_y, todo_rows) = super::above(menu_y.saturating_sub(1), area.y, todo_rows);
-    let todo_y = if todo_rows > 0 { todo_y } else { menu_y };
-    let todo = Rect::new(inner_x, todo_y, text_width, todo_rows);
+    // 输入框上面那一块在列表（没开时是输入框）上面，下面空一行。
+    let (above_y, above_rows) = super::above(menu_y.saturating_sub(1), area.y, above_rows);
+    let above_y = if above_rows > 0 { above_y } else { menu_y };
+    let above_block = Rect::new(inner_x, above_y, text_width, above_rows);
     // 没有正文：高是 0，底边在输入框（开着列表时是列表）上面一行，提示照它浮着（「提示」）。
-    let body = Rect::new(frame.x, todo_y.saturating_sub(1), frame.width, 0);
+    let body = Rect::new(frame.x, above_y.saturating_sub(1), frame.width, 0);
     let agents = super::agents_area(inner_x, text_width, cwd.bottom(), agent_rows, layout)
         .intersection(area);
     let below = cwd.bottom().max(agents.bottom()) + 1;
@@ -95,7 +95,7 @@ pub fn areas(
         mascot,
         cwd,
         agents,
-        todo,
+        above_block,
         widgets,
         ..Areas::default()
     }
@@ -119,9 +119,9 @@ pub fn draw(
     }
     let look = &seen.config.mascot;
     // 开着列表：被顶到列表上面（中间空一行），关了停一会儿再走回来（第 4 条）。
-    // 开着列表时待办也被顶到列表上面，吉祥物再被待办顶上去。
-    let top = if areas.todo.height > 0 {
-        areas.todo.y
+    // 开着列表时输入框上面那一块也被顶到列表上面，吉祥物再被它顶上去。
+    let top = if areas.above_block.height > 0 {
+        areas.above_block.y
     } else {
         areas.menu.y
     };
@@ -243,12 +243,12 @@ mod tests {
     }
 
     #[test]
-    fn the_home_todo_is_laid_out_as_wide_as_the_home_box() {
-        // 首页的输入框收窄了，待办原来照正文的宽度排，长的一项被框的宽度裁掉、没有「…」（2026-09-30 查到）。
+    fn the_home_above_block_is_laid_out_as_wide_as_the_home_box() {
+        // 首页的输入框收窄了，输入框上面那一块照首页框里的字宽排，不照正文的宽度（照正文排的长句会被框的宽度裁掉）。
         let layout = Config::builtin().unwrap().layout;
         let area = Rect::new(0, 0, 140, 40);
         let a = areas(area, &|w| input().rows(w), &layout, (36, 15), 0, 0, 6, 0);
-        assert_eq!(a.todo.width, super::text_width(area.width, &layout));
+        assert_eq!(a.above_block.width, super::text_width(area.width, &layout));
         assert!(
             super::text_width(area.width, &layout) < super::super::text_width(area.width, &layout),
             "宽窗口下首页比正文窄"
@@ -256,7 +256,7 @@ mod tests {
     }
 
     #[test]
-    fn the_todo_list_sits_between_the_mascot_and_the_box() {
+    fn the_above_block_sits_between_the_mascot_and_the_box() {
         let layout = Config::builtin().unwrap().layout;
         let a = areas(
             Rect::new(0, 0, 100, 40),
@@ -268,12 +268,15 @@ mod tests {
             6,
             0,
         );
-        // 吉祥物 15 · 空 · 待办 6 · 空 · 输入框 3 · 框下面 1 · 空 · 工作目录：共 29 行。
+        // 吉祥物 15 · 空 · 那一块 6 · 空 · 输入框 3 · 框下面 1 · 空 · 工作目录：共 29 行。
         assert_eq!(a.mascot.y, (40 - 29) / 2);
-        assert_eq!(a.todo.y, a.mascot.bottom() + 1);
-        assert_eq!((a.todo.height, a.todo.bottom() + 1), (6, a.frame.y));
-        assert_eq!(a.todo.x, a.text.x, "和框里的字左对齐");
-        // 开着列表：待办在列表上面，输入框不挪。
+        assert_eq!(a.above_block.y, a.mascot.bottom() + 1);
+        assert_eq!(
+            (a.above_block.height, a.above_block.bottom() + 1),
+            (6, a.frame.y)
+        );
+        assert_eq!(a.above_block.x, a.text.x, "和框里的字左对齐");
+        // 开着列表：那一块在列表上面，输入框不挪。
         let b = areas(
             Rect::new(0, 0, 100, 40),
             &|w| input().rows(w),
@@ -285,7 +288,7 @@ mod tests {
             0,
         );
         assert_eq!(b.frame, a.frame);
-        assert_eq!(b.todo.bottom() + 1, b.menu.y);
+        assert_eq!(b.above_block.bottom() + 1, b.menu.y);
     }
 
     #[test]

@@ -14,7 +14,7 @@ mod done_row;
 mod drawer;
 mod dream_rows;
 mod dreamt_rows;
-// shellhook 照同一套画抽屉、等第一个字的转圈、待办（图纸 `shellhook.md`）。
+// shellhook 照同一套画抽屉、等第一个字的转圈（图纸 `shellhook.md`）。
 pub use drawer::{PreviewLook, draw as draw_drawer, rows as drawer_rows};
 pub mod effort_list;
 pub mod export_box;
@@ -76,11 +76,10 @@ mod start_pick;
 mod status;
 pub mod status_box;
 mod timeline;
-mod todos;
 pub mod tool_list;
 mod undo_rows;
+pub use dream_rows::rows as dream_rows;
 pub use timeline::{release_on_fold, tail_rows};
-pub use {dream_rows::rows as dream_rows, todos::todo_lines};
 mod shell_rows;
 mod usage_cell;
 mod user_rows;
@@ -169,13 +168,13 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
     let count = u16::try_from(queued.len()).unwrap_or(u16::MAX);
     let agent_rows = agents::height(app.talk.listed_agents().len(), app.config.layout.agent_rows);
     // 输入框上面那一块（`above.rs`）：首页的框收窄了，照首页框里的字宽排。
-    let todo_width = if home {
+    let above_width = if home {
         home::text_width(main.width, &app.config.layout)
     } else {
         text_width(main.width, &app.config.layout)
     };
-    let todo_lines = above::lines(app, todo_width);
-    let todo_rows = u16::try_from(todo_lines.len()).unwrap_or(u16::MAX);
+    let upper = above::lines(app, above_width);
+    let above_rows = u16::try_from(upper.len()).unwrap_or(u16::MAX);
     // 首页的界面块照首页框里的字宽排好，要几行交给 `place` 定位（蓝图「界面块」第 4 条）。
     let home_blocks = if home {
         widget::home(
@@ -264,7 +263,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
                 mascot,
                 menu_rows,
                 agent_rows,
-                todo_rows,
+                above_rows,
                 widget_rows,
             )
         } else {
@@ -276,7 +275,7 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
                 running,
                 count,
                 agent_rows,
-                todo_rows,
+                above_rows,
                 gives,
             )
         }
@@ -410,8 +409,8 @@ pub fn draw(frame: &mut Frame, app: &mut App) {
             );
         });
     }
-    // 待办、运行状态行、排队的消息先画：输入框上面的框是覆盖层，开着时盖在它们上面（「斜杠命令列表」第 1 条）。
-    frame.render_widget(ratatui::widgets::Paragraph::new(todo_lines), areas.todo);
+    // 输入框上面那一块、运行状态行、排队的消息先画：输入框上面的框是覆盖层，开着时盖在它们上面（「斜杠命令列表」第 1 条）。
+    frame.render_widget(ratatui::widgets::Paragraph::new(upper), areas.above_block);
     section("status", || {
         let (seen, _, mascot) = app.parts();
         status::draw(frame, areas.pulse, &seen, mascot);

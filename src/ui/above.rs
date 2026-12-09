@@ -1,6 +1,6 @@
-//! 输入框上面那一块（蓝图「挂载位」第 4 条 SL-2、「连核心」第 8 条）：连不上核心时整句原因红字折行写全（2026-11-03 项目
-//! 主人：旧版数据根那句在左下角被截掉了后半句，选「首页中间红字折行写全」；底栏只写前面那一截），下面空一行接挂着的几件
-//! （出厂只有待办，第 4a 条）。核心是人停的（核心 CS-5）：「核心已停止」下面一行「Enter 启动」（「连核心」第 9 条）。
+//! 输入框上面那一块（蓝图「连核心」第 8 条）：连不上核心时整句原因红字折行写全（2026-11-03 项目主人：旧版数据根那句在
+//! 左下角被截掉了后半句，选「首页中间红字折行写全」；底栏只写前面那一截）。核心是人停的（核心 CS-5）：「核心已停止」下面
+//! 一行「Enter 启动」（「连核心」第 9 条）。连着的时候是空的。
 
 use ratatui::text::{Line, Span};
 
@@ -10,11 +10,9 @@ use crate::transcript::Link;
 
 /// 这一块的几行，照 `width` 列排（首页照首页框里的字宽）。
 pub(crate) fn lines(app: &App, width: u16) -> Vec<Line<'static>> {
-    let todo = super::todos::todo_lines(&app.talk.board, &app.config, width, app.talk.todo_full);
-    let parts = super::layout::slot::column(vec![("todo", todo)], (&app.config.layout.above, 1));
     let link = &app.talk.transcript.link;
     let Some(reason) = link.reason() else {
-        return parts;
+        return Vec::new();
     };
     let mut out: Vec<Line<'static>> = crate::input::pieces(reason, width.max(1))
         .into_iter()
@@ -27,10 +25,6 @@ pub(crate) fn lines(app: &App, width: u16) -> Vec<Line<'static>> {
             Span::styled(key.clone(), theme::accent()),
             Span::styled(format!(" {does}"), theme::dim()),
         ]));
-    }
-    if !parts.is_empty() {
-        out.push(Line::default());
-        out.extend(parts);
     }
     out
 }

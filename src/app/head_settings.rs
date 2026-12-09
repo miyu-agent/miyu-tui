@@ -32,8 +32,6 @@ const SIDEBAR_SESSIONS_TAG: u64 = TAG_BASE - 23;
 const SIDE_TAG: u64 = TAG_BASE - 24;
 /// 读底栏挂哪几件的请求编号（「挂载位」第 4 条 SL-2）。
 const FOOTER_TAG: u64 = TAG_BASE - 25;
-/// 读输入框上面那一块挂哪几件的请求编号（SL-2）。
-const ABOVE_TAG: u64 = TAG_BASE - 26;
 /// 读正文顶上挂哪几件的请求编号（排期第 16 条）。
 const TOP_TAG: u64 = TAG_BASE - 27;
 /// 读输入历史列表两项的请求编号（发版前 check 第 52 条）：单问，同按键模式（`TAG_BASE - 28` 到 `- 30` 是 `export.rs` 估算的三条，
@@ -59,7 +57,6 @@ impl App {
                 );
                 self.ask_config(SIDE_TAG, &[crate::config::slots::SIDE_KEY]);
                 self.ask_config(FOOTER_TAG, &[crate::config::slots::FOOTER_KEY]);
-                self.ask_config(ABOVE_TAG, &[crate::config::slots::ABOVE_KEY]);
                 self.ask_config(TOP_TAG, &[crate::config::slots::TOP_KEY]);
                 self.ask_config(HISTORY_TAG, &Layout::HISTORY_KEYS);
                 let mut keys = crate::theme::choice::Choice::KEYS.to_vec();
@@ -104,9 +101,7 @@ impl App {
                 }
                 true
             }
-            Update::Answer { tag, result }
-                if [SIDE_TAG, FOOTER_TAG, ABOVE_TAG, TOP_TAG].contains(tag) =>
-            {
+            Update::Answer { tag, result } if [SIDE_TAG, FOOTER_TAG, TOP_TAG].contains(tag) => {
                 if let Ok(got) = result {
                     self.take_slot(*tag, got);
                 }
@@ -172,16 +167,15 @@ impl App {
         }
     }
 
-    /// 侧边栏、底栏、输入框上面那一块挂哪几件（「挂载位」第 2 条，照请求编号认是哪一处）：读到的盖上，配置里有不认识的部件
+    /// 侧边栏、底栏、正文顶上挂哪几件（「挂载位」第 2 条，照请求编号认是哪一处）：读到的盖上，配置里有不认识的部件
     /// 提示一次。
     fn take_slot(&mut self, tag: u64, got: &Value) {
-        use crate::config::slots::{ABOVE_KEY, ABOVE_PARTS, FOOTER_KEY, FOOTER_LEFT, FOOTER_RIGHT};
+        use crate::config::slots::{FOOTER_KEY, FOOTER_LEFT, FOOTER_RIGHT};
         use crate::config::slots::{SIDE_KEY, SIDE_PARTS, TOP_KEY, TOP_PARTS};
         let (key, known): (&str, Vec<&str>) = match tag {
             SIDE_TAG => (SIDE_KEY, SIDE_PARTS.to_vec()),
             FOOTER_TAG => (FOOTER_KEY, [&FOOTER_LEFT[..], &FOOTER_RIGHT[..]].concat()),
-            TOP_TAG => (TOP_KEY, TOP_PARTS.to_vec()),
-            _ => (ABOVE_KEY, ABOVE_PARTS.to_vec()),
+            _ => (TOP_KEY, TOP_PARTS.to_vec()),
         };
         let slots = crate::config::slots::read(got, key);
         let (_, unknown) = crate::config::slots::arrange(&known, &slots);
@@ -189,8 +183,7 @@ impl App {
         *match tag {
             SIDE_TAG => &mut layout.side,
             FOOTER_TAG => &mut layout.footer,
-            TOP_TAG => &mut layout.top,
-            _ => &mut layout.above,
+            _ => &mut layout.top,
         } = slots;
         if !unknown.is_empty() {
             let note = self

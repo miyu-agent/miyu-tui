@@ -87,7 +87,6 @@ impl App {
                 takeback: None,
                 asks: Default::default(),
                 drawers: Drawers::default(),
-                todo_full: false,
                 compaction_announced: false,
                 workspace_pending: None,
                 persona: super::new_session::Pick::from_env("MIYU_TUI_PERSONA"),

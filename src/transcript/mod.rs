@@ -436,8 +436,6 @@ impl Transcript {
             Push::Recapped(text) => self.recap(&text, texts),
             // 确认、提问归抽屉（`app/asking.rs`），正文里的结果由那边写；这里只记等人的那几段（`waited.rs`）。
             Push::Asking(asking) => self.waited.asking(&asking, self.clock.now()),
-            // 待办归待办表（`app/sessions.rs`）。
-            Push::Todos { .. } => {}
             Push::Compactable(on) => self.cache.compactable = Some(on),
             Push::Speed { output, ms } => self.sped(output, ms),
             Push::CallFailed(error) => self.call_failed(error),

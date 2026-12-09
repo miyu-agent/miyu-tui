@@ -43,7 +43,7 @@ pub use feature_tree::FeatureTreeTexts;
 pub use figures::{FigureLook, Room};
 pub use files::FilesTexts;
 pub use icons::{ASCII as ASCII_ICONS, Icons};
-pub use layout::{Bar, Dots, Layout, Shimmer, TodoMarks};
+pub use layout::{Bar, Dots, Layout, Shimmer};
 pub use loops::LoopTexts;
 pub use mention::{MentionLook, MentionTexts, SkillWordTexts};
 pub use motion::CompactionMotion;
@@ -101,7 +101,7 @@ pub struct Texts {
     pub side_breaks: String,
     /// 花了多少，`{amounts}`（`$0.42 + ¥1.30`，核心 8-15）；一笔都算不出的不写。
     pub side_cost: String,
-    /// 后台命令、子代理、待办的字。
+    /// 后台命令、子代理的字。
     pub jobs: JobTexts,
     /// 人用 `!` 跑命令的字。
     pub shell: ShellTexts,

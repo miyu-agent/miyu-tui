@@ -55,7 +55,7 @@ crate::from_json::record! {
     }
 }
 
-/// 后台命令、子代理、待办的字（蓝图「后台命令、子代理和侧边栏」）。
+/// 后台命令、子代理的字（蓝图「后台命令、子代理和侧边栏」）。
 #[derive(Debug, Clone)]
 #[cfg_attr(test, derive(serde::Deserialize, PartialEq))]
 #[cfg_attr(test, serde(deny_unknown_fields))]
@@ -184,10 +184,6 @@ pub struct JobTexts {
     pub child_tag: String,
     /// 子代理报完了、还在看它时，状态行里写的「完成」（用时写在右边，不重复）。
     pub finished: String,
-    /// 待办的进度，`{done}` `{total}`。
-    pub todo: String,
-    /// 待办收着时最底下那一行，`{n}` 是没露出来的没做完的几项（前面接主题的 `…`）。
-    pub todo_more: String,
 }
 
 crate::from_json::record! {
@@ -199,7 +195,7 @@ crate::from_json::record! {
         why_too_large, why_too_chatty, doing_thinking, doing_replying, from_person, from_person_at,
         heads, external, external_speaker, external_manager, poke, from_main, from_session,
         from_session_untitled, peer_who, peer_who_untitled, peer_idle, peer_expired, peer_gone,
-        peer_other, from_agent, from_agent_nth, from_harness, received, child_tag, finished, todo, todo_more,
+        peer_other, from_agent, from_agent_nth, from_harness, received, child_tag, finished,
     }
 }
 
