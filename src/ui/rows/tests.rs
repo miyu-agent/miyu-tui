@@ -1,6 +1,6 @@
 //! 正文排成的行（`ui/rows.rs`）。
 
-use super::cache_key;
+use super::reply::cache_key;
 use crate::theme;
 
 #[test]

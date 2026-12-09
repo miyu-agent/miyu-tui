@@ -5,20 +5,25 @@
 
 use super::{Folded, MdLine};
 
-/// 两截分开排的行接起来：中间空一行，同整篇排时块与块之间的那一行（`layout.rs` 的 `gap`）。
+/// 两截分开排的行接起来：中间空一行（[`gap`]）。
 pub fn join(mut head: Vec<MdLine>, tail: Vec<MdLine>) -> Vec<MdLine> {
     if !head.is_empty() && !tail.is_empty() {
-        head.push(MdLine {
-            lead: Vec::new(),
-            folded: Folded::default(),
-            copy: true,
-            figure: None,
-            details: None,
-            card: None,
-        });
+        head.push(gap());
     }
     head.extend(tail);
     head
+}
+
+/// 两截中间的那一行空行，同整篇排时块与块之间的那一行（`layout.rs` 的 `gap`）。
+pub fn gap() -> MdLine {
+    MdLine {
+        lead: Vec::new(),
+        folded: Folded::default(),
+        copy: true,
+        figure: None,
+        details: None,
+        card: None,
+    }
 }
 
 /// 能切的地方（字节位置，从小到大），每帧切在最后一个、后半截最短：在每一个切口切开，两截分开排、中间空一行接上，都和整篇排的一样。切口在一个空行

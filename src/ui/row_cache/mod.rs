@@ -10,6 +10,7 @@ use std::mem::discriminant;
 use std::rc::Rc;
 use std::time::{Duration, Instant};
 
+use self::parts::{Key, Splits, Unit};
 use super::rows::{self, Ctx, Row, Target};
 use crate::theme;
 use crate::transcript::{Entry, Step, StepKind, ToolState};
@@ -77,18 +78,20 @@ enum Piece {
     Len(usize),
 }
 
-/// 记着的行：条目的编号到记着的那一条。
+/// 记着的行：条目的编号（一截截排的长回答连同第几截，`parts.rs`）到记着的那一块。
 #[derive(Debug, Default)]
 pub struct RowCache {
-    entries: HashMap<u64, Kept>,
+    entries: HashMap<Key, Kept>,
     /// 上一帧重排了几条（测试、量尺看）。
     pub rebuilt: usize,
     /// 上一帧没轮到、先用旧行（或者旧的行数）的有几条：还有的话下一帧接着排（`App::deadline`）。
     pub stale: usize,
-    /// 上一帧先用旧行的是哪几条（编号）：补行（[`fill`]）现排了的不再算。
-    stale_ids: HashSet<u64>,
-    /// 上一帧重排的是哪几条（编号）。
-    fresh: HashSet<u64>,
+    /// 上一帧先用旧行的是哪几块：补行（[`fill`]）现排了的不再算。
+    stale_ids: HashSet<Key>,
+    /// 上一帧重排的是哪几块。
+    fresh: HashSet<Key>,
+    /// 长回答切成的几截，照字记着。
+    splits: Splits,
     /// 放掉了、还没报给归还堆那一处的行数（[`shed_far`] 攒着，[`RowCache::take_shed`] 取走）：放掉行不改正文一共几行，
     /// 归还堆照行数少没少判断时看不到这一笔。
     shed: usize,
@@ -103,7 +106,7 @@ impl RowCache {
     /// 编号 `id` 的那一条上一帧重排过。
     #[cfg(test)]
     pub fn fresh(&self, id: u64) -> bool {
-        self.fresh.contains(&id)
+        self.fresh.iter().any(|(fresh, _)| *fresh == id)
     }
 
     /// 记着的每一条还留着的行（量尺、测试数留着多少）。
@@ -118,15 +121,23 @@ impl RowCache {
         self.entries.len()
     }
 
-    /// 排第 `i` 条（编号 `entry.id`）并记下来，交回排好的行。`figures` 是这一帧开始时图做好了几张。
-    fn lay(&mut self, i: usize, entry: &Entry, ctx: &Ctx, figures: u64) -> Rc<[Row]> {
+    /// 排一块（第 `unit.i` 条，一截截排的是其中一截）并记下来，交回排好的行；`keep` 是假的、能记的只记行数（排好的行
+    /// 当场放掉，交回 [`Piece::Len`]）。`figures` 是这一帧开始时图做好了几张。
+    fn lay(
+        &mut self,
+        unit: &Unit,
+        entry: &Entry,
+        ctx: &Ctx,
+        (figures, keep): (u64, bool),
+    ) -> Piece {
+        let i = unit.i;
         self.rebuilt += 1;
-        self.fresh.insert(entry.id);
+        self.fresh.insert(unit.key(entry));
         let before = asked(ctx);
         // 账变过几次在排以前记：排的时候问到的答案可能半路回来（`probe` 问的时候顺手收下后台问回来的），版本跟着加了，排出来的
         // 却还照「不知道」；排完再记的话指纹里是新的版本，以后答案不再变就一直用这份旧行（2026-12-01：路径偶尔一直不能点）
         let books_before = books(ctx);
-        let rows: Rc<[Row]> = rows::entry_rows(i, entry, ctx).into();
+        let rows: Rc<[Row]> = unit.rows(entry, ctx).into();
         let uses_books = asked(ctx) != before;
         let has_figures = rows
             .iter()
@@ -135,17 +146,24 @@ impl RowCache {
             figures: has_figures.then_some(figures),
             books: uses_books.then_some(books_before),
         };
-        if let Some(key) = fingerprint(i, entry, ctx, with, layout_key(ctx)) {
-            let kept = Kept {
-                key,
-                rows: Some(rows.clone()),
-                len: rows.len(),
-                figures: has_figures,
-                books: uses_books,
-            };
-            self.entries.insert(entry.id, kept);
+        let me = (i, entry, unit.text(entry));
+        let Some(key) = unit.mix(fingerprint(me, ctx, with, layout_key(ctx))) else {
+            return Piece::Rows(rows);
+        };
+        let kept = Kept {
+            key,
+            rows: keep.then(|| rows.clone()),
+            len: rows.len(),
+            figures: has_figures,
+            books: uses_books,
+        };
+        self.entries.insert(unit.key(entry), kept);
+        if keep {
+            return Piece::Rows(rows);
         }
-        rows
+        // 排了没留：攒进放掉的行数，归还堆那一处照它还。
+        self.shed += rows.len();
+        Piece::Len(rows.len())
     }
 }
 
@@ -162,22 +180,29 @@ pub fn build(entries: &[Entry], ctx: &Ctx, cache: &RefCell<RowCache>, plan: Plan
     cache.stale_ids.clear();
     cache.fresh.clear();
     let blank: Rc<[Row]> = Rc::from(vec![ctx.row(ctx.blank_slot(), Vec::new())]);
-    let shown: Vec<usize> = (0..entries.len())
+    // 一条一个单位，长回答一截一个（`parts.rs`）。
+    let units: Vec<Unit> = (0..entries.len())
         .filter(|&i| rows::shown(&entries[i]))
+        .flat_map(|i| cache.splits.units(i, &entries[i]))
         .collect();
-    // 先看哪几条能直接用记着的，别的记下来要排。
-    let mut chunks: Vec<Option<Piece>> = (0..shown.len()).map(|_| None).collect();
+    // 先看哪几块能直接用记着的，别的记下来要排。
+    let mut chunks: Vec<Option<Piece>> = (0..units.len()).map(|_| None).collect();
     let mut todo = Vec::new();
-    for (k, &i) in shown.iter().enumerate() {
-        let entry = &entries[i];
+    for (k, unit) in units.iter().enumerate() {
+        let entry = &entries[unit.i];
         // 图做好了几张只算上次排出来带图的条目，两本账变过几次只算上次排的时候问过账的（没记着的照样算上，反正要排）。
-        let kept = cache.entries.get(&entry.id);
+        let kept = cache.entries.get(&unit.key(entry));
         let with = With {
             figures: kept.is_none_or(|kept| kept.figures).then_some(figures),
             books: kept.is_none_or(|kept| kept.books).then(|| books(ctx)),
         };
-        let key = fingerprint(i, entry, ctx, with, layout);
-        match (key, cache.entries.get(&entry.id)) {
+        let key = unit.mix(fingerprint(
+            (unit.i, entry, unit.text(entry)),
+            ctx,
+            with,
+            layout,
+        ));
+        match (key, kept) {
             (Some(key), Some(kept)) if kept.key == key => chunks[k] = Some(kept.piece()),
             _ => todo.push(k),
         }
@@ -185,41 +210,45 @@ pub fn build(entries: &[Entry], ctx: &Ctx, cache: &RefCell<RowCache>, plan: Plan
     // 从视口附近往两边排：跟着最新的从最底下往上。
     let near = plan
         .anchor
-        .and_then(|a| shown.iter().position(|&i| i >= a))
-        .unwrap_or(shown.len().saturating_sub(1));
+        .and_then(|a| units.iter().position(|u| u.i >= a))
+        .unwrap_or(units.len().saturating_sub(1));
     todo.sort_by_key(|&k| k.abs_diff(near));
     let start = Instant::now();
     for k in todo {
-        let i = shown[k];
-        let entry = &entries[i];
+        let unit = &units[k];
+        let entry = &entries[unit.i];
         let over = cache.rebuilt > 0 && plan.budget.is_some_and(|b| start.elapsed() >= b);
         // 预算用完了：记着旧行（或者旧的行数）、不是在进行的，这一帧先用旧的。
         let stale = over
-            .then(|| cache.entries.get(&entry.id).map(Kept::piece))
+            .then(|| cache.entries.get(&unit.key(entry)).map(Kept::piece))
             .flatten()
-            .filter(|_| fingerprint(i, entry, ctx, With::default(), layout).is_some());
+            .filter(|_| {
+                let me = (unit.i, entry, unit.text(entry));
+                fingerprint(me, ctx, With::default(), layout).is_some()
+            });
         if let Some(piece) = stale {
             cache.stale += 1;
-            cache.stale_ids.insert(entry.id);
+            cache.stale_ids.insert(unit.key(entry));
             chunks[k] = Some(piece);
             continue;
         }
-        chunks[k] = Some(Piece::Rows(cache.lay(i, entry, ctx, figures)));
+        chunks[k] = Some(cache.lay(unit, entry, ctx, (figures, unit.keeps())));
     }
     let mut out = Rows::default();
-    for (chunk, &i) in chunks.into_iter().zip(&shown) {
-        if !out.is_empty() {
+    for (chunk, unit) in chunks.into_iter().zip(&units) {
+        if !out.is_empty() && unit.first() {
             out.push(blank.clone());
         }
         match chunk {
-            Some(Piece::Rows(rows)) => out.push_owned(rows, Some(i)),
-            Some(Piece::Len(len)) => out.push_len(len, i),
+            Some(Piece::Rows(rows)) => out.push_part(rows, unit.i, unit.part),
+            Some(Piece::Len(len)) => out.push_len(len, unit.i, unit.part),
             None => {}
         }
     }
-    // 不在了的（撤销后又被删掉、排队退回的）不留着。
-    let seen: HashSet<u64> = shown.iter().map(|&i| entries[i].id).collect();
-    cache.entries.retain(|id, _| seen.contains(id));
+    // 不在了的（撤销后又被删掉、排队退回的）、不再有那一截的不留着。
+    let seen: HashSet<Key> = units.iter().map(|u| u.key(&entries[u.i])).collect();
+    cache.entries.retain(|key, _| seen.contains(key));
+    cache.splits.retain(&seen);
     out
 }
 
@@ -251,7 +280,12 @@ fn layout_key(ctx: &Ctx) -> u64 {
 
 /// 这一条和排版条件（`layout`，[`layout_key`]）的指纹：变了就重排。在进行的那一段（还有步骤在转圈、在走表）、正在
 /// 压缩的那一行（行首在转圈）是 `None`，每帧重排。
-fn fingerprint(i: usize, entry: &Entry, ctx: &Ctx, with: With, layout: u64) -> Option<u64> {
+fn fingerprint(
+    (i, entry, text): (usize, &Entry, &str),
+    ctx: &Ctx,
+    with: With,
+    layout: u64,
+) -> Option<u64> {
     let figures = with.figures;
     if let Some(segment) = &entry.segment
         && (!segment.finished || segment.steps.iter().any(Step::busy))
@@ -279,9 +313,9 @@ fn fingerprint(i: usize, entry: &Entry, ctx: &Ctx, with: With, layout: u64) -> O
     )
         .hash(&mut h);
     ctx.hover.filter(|t| owner(*t) == i).hash(&mut h);
-    // 这一条自己：字只看长短和末尾（流式的字只往后接），别的看状态。
+    // 这一块自己：字只看长短和末尾（流式的字只往后接；一截截排的只看这一截的字，后面接的字不碰前面那几截），别的看状态。
     discriminant(&entry.kind).hash(&mut h);
-    let text = entry.text.as_bytes();
+    let text = text.as_bytes();
     (text.len(), &text[text.len().saturating_sub(64)..]).hash(&mut h);
     (entry.hidden, entry.queued, entry.open, entry.level).hash(&mut h);
     entry.shell.hash(&mut h);
@@ -363,6 +397,7 @@ pub(crate) fn owner(target: Target) -> usize {
 
 mod chunks;
 mod keep;
+mod parts;
 
 pub use chunks::Rows;
 pub use keep::{fill, shed_far};

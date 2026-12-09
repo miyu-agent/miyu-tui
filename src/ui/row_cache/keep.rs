@@ -6,7 +6,7 @@ use std::cell::RefCell;
 use std::ops::Range;
 use std::rc::Rc;
 
-use super::{RowCache, Rows};
+use super::{Piece, RowCache, Rows};
 use crate::transcript::Entry;
 use crate::ui::rows::Ctx;
 
@@ -50,8 +50,20 @@ pub fn fill(
             continue;
         };
         let entry = &entries[i];
-        let laid = cache.lay(i, entry, ctx, figures);
-        if cache.stale_ids.remove(&entry.id) {
+        // 一截截排的长回答只排这一截（`parts.rs`）。
+        let part = rows.part(k);
+        let Some(unit) = cache
+            .splits
+            .units(i, entry)
+            .into_iter()
+            .find(|u| u.part == part)
+        else {
+            continue;
+        };
+        let Piece::Rows(laid) = cache.lay(&unit, entry, ctx, (figures, true)) else {
+            continue;
+        };
+        if cache.stale_ids.remove(&unit.key(entry)) {
             cache.stale -= 1;
         }
         out.laid += 1;
@@ -87,7 +99,7 @@ pub fn shed_far(
         let Some(entry) = entries.get(i) else {
             continue;
         };
-        let Some(kept) = cache.entries.get_mut(&entry.id) else {
+        let Some(kept) = cache.entries.get_mut(&(entry.id, rows.part(k))) else {
             continue;
         };
         if kept.rows.as_ref().is_some_and(|r| Rc::ptr_eq(r, chunk)) {

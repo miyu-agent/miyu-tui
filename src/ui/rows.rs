@@ -7,14 +7,14 @@ use ratatui::style::Style;
 use ratatui::text::{Line, Span};
 use unicode_width::UnicodeWidthStr;
 
-use super::{done_row, figure_rows, job_rows, timeline};
+use super::{done_row, job_rows, timeline};
 use std::cell::RefCell;
-use std::hash::{DefaultHasher, Hash, Hasher};
+use std::hash::Hash;
 
 use crate::config::Config;
 use crate::figures::Figures;
 use crate::input::pieces;
-use crate::markdown::{self, MdLine};
+use crate::markdown::MdLine;
 use crate::theme;
 use crate::transcript::{Entry, Kind};
 
@@ -247,7 +247,7 @@ pub fn entry_rows(i: usize, entry: &Entry, ctx: &Ctx) -> Vec<Row> {
         (None, Kind::Undo) => super::undo_rows::rows(i, entry, ctx),
         (None, Kind::Job) => job_rows::rows(i, entry, ctx),
         (None, Kind::Dreamt) => super::dreamt_rows::rows(i, entry, ctx),
-        (None, Kind::Reply) => reply_rows(i, entry, ctx),
+        (None, Kind::Reply) => reply::reply_rows(i, entry, ctx),
         (None, Kind::Media) => super::media_rows::rows(entry, ctx),
         (None, Kind::Shown) => super::shown_rows::rows(entry, ctx),
         (None, Kind::Voice) => super::voice_rows::rows(entry, ctx),
@@ -309,121 +309,7 @@ pub fn marked(
     out
 }
 
-/// 缓存认的键：字、点过的 `<details>`、换过几次主题的哈希（颜色烤在排好的行里，换了主题要重排）。
-fn cache_key(text: &str, details: &[usize], language: &str) -> u64 {
-    let mut hasher = DefaultHasher::new();
-    (text, details, language).hash(&mut hasher);
-    theme::generation().hash(&mut hasher);
-    hasher.finish()
-}
-
 pub use super::md_cache::MdCache;
-
-/// 排 Markdown 用的几样：语言、公式、界面的字、制表符多宽。
-fn kit<'a>(ctx: &'a Ctx) -> markdown::Kit<'a> {
-    markdown::Kit {
-        languages: &ctx.config.languages,
-        math: &ctx.config.math,
-        labels: &ctx.config.text.markdown,
-        tab: ctx.config.layout.output.tab,
-        addresses: ctx.shell,
-    }
-}
-
-/// 她的回答：按 Markdown 排（蓝图 `tui.md`「她的回答：Markdown」），查缓存。
-fn reply_rows(index: usize, entry: &Entry, ctx: &Ctx) -> Vec<Row> {
-    let text = entry.text.trim_matches('\n');
-    let language = ctx.config.language.code();
-    let render = |part: &str| markdown::render(part, ctx.width, &kit(ctx), &entry.details);
-    // 正在收的：切口前面那一截排好记着，每帧只排后面那一截（W-1317，`markdown/stream.rs`）；整篇的缓存每帧都对不上，
-    // 不查它。写完了照整篇排、记进整篇的缓存，和两截接起来的一模一样（`stream_tests.rs` 守着）。
-    let streaming = ctx.writing == Some(entry.id);
-    // 前半截超过整篇缓存的上限（`md_cache::KEEP_UP_TO`）的照整篇现排，不多记一份。
-    let cuts = if streaming {
-        markdown::stream::cuts(text)
-    } else {
-        Vec::new()
-    };
-    let lines = match cuts.last().filter(|at| **at <= super::md_cache::KEEP_UP_TO) {
-        Some(&at) => {
-            let head = ctx.md.borrow_mut().head(
-                index,
-                (text, &cuts),
-                ctx.width,
-                |part| cache_key(part, &entry.details, language),
-                render,
-            );
-            markdown::stream::join(head, render(&text[at..]))
-        }
-        None => {
-            let hash = cache_key(text, &entry.details, language);
-            ctx.md
-                .borrow_mut()
-                .lines(index, (hash, text.len()), ctx.width, || render(text))
-        }
-    };
-    // 写完了的回答里独占一行的链接：核心交回了卡片的换成卡片（蓝图「链接卡片」第 1 条）。
-    let cards = ctx.writing != Some(entry.id);
-    let mut out: Vec<Row> = Vec::new();
-    let mut last_card: Option<String> = None;
-    // 卡片前后各空一行，已经有空行的不再补（同一天项目主人报：上下没有空行）。
-    let mut gap_after = false;
-    for line in lines {
-        let card = line
-            .card
-            .clone()
-            .filter(|_| cards)
-            .and_then(|url| ctx.cards.borrow_mut().card(&url).cloned().map(|c| (url, c)));
-        match card {
-            // 一个链接折成好几行的：卡片只画一次，别的行不要。
-            Some((url, _)) if last_card.as_deref() == Some(url.as_str()) => {}
-            Some((url, card)) => {
-                if out.last().is_some_and(|r| !super::link_card::blank(r)) {
-                    out.push(ctx.row(ctx.blank_slot(), Vec::new()));
-                }
-                gap_after = true;
-                out.extend(super::link_card::rows(
-                    &ctx.blank_slot(),
-                    &line.lead,
-                    &url,
-                    &card,
-                    ctx,
-                ));
-                last_card = Some(url);
-            }
-            None => {
-                last_card = None;
-                let rows = match &line.figure {
-                    Some(figure) => figure_rows::rows(line.lead.clone(), figure, ctx),
-                    None => vec![details_row(index, line, ctx)],
-                };
-                if std::mem::take(&mut gap_after)
-                    && rows.first().is_some_and(|r| !super::link_card::blank(r))
-                {
-                    out.push(ctx.row(ctx.blank_slot(), Vec::new()));
-                }
-                out.extend(rows);
-            }
-        }
-    }
-    out
-}
-
-/// 一行 Markdown；是 `<details>` 标题的，整行能点，悬停变亮（蓝图「她的回答：Markdown」第 15 条）。
-fn details_row(index: usize, line: MdLine, ctx: &Ctx) -> Row {
-    let Some(k) = line.details else {
-        return md_row(line, ctx);
-    };
-    let target = Target::Details(index, k);
-    let mut row = md_row(line, ctx);
-    row.target = Some(target);
-    if ctx.hover == Some(target) {
-        for span in &mut row.line.spans {
-            span.style = span.style.patch(theme::hover());
-        }
-    }
-    row
-}
 
 /// 排好的一行 Markdown 放进正文。
 pub(super) fn md_row(line: MdLine, ctx: &Ctx) -> Row {
@@ -488,5 +374,6 @@ fn text_rows(entry: &Entry, ctx: &Ctx) -> Vec<Row> {
         .collect()
 }
 
+pub(super) mod reply;
 #[cfg(test)]
 mod tests;

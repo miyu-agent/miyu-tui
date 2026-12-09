@@ -17,6 +17,8 @@ pub struct Rows {
     ends: Vec<usize>,
     /// 每一块是第几条的（条目间的空行、等她第一个字的那几行不是哪一条的）。
     owners: Vec<Option<usize>>,
+    /// 每一块是那一条的第几截（一截截排的长回答，`parts.rs`；别的都是 0）。
+    parts: Vec<u32>,
 }
 
 impl Rows {
@@ -62,15 +64,26 @@ impl Rows {
 
     pub(super) fn push_owned(&mut self, chunk: Rc<[Row]>, owner: Option<usize>) {
         let len = chunk.len();
-        self.push_chunk(Some(chunk), len, owner);
+        self.push_chunk(Some(chunk), len, (owner, 0));
     }
 
-    /// 接上第 `owner` 条的一块，只有长度、没有行（记着的只剩行数的，施工 LW-22）。
-    pub(super) fn push_len(&mut self, len: usize, owner: usize) {
-        self.push_chunk(None, len, Some(owner));
+    /// 接上第 `owner` 条第 `part` 截的一块。
+    pub(super) fn push_part(&mut self, chunk: Rc<[Row]>, owner: usize, part: u32) {
+        let len = chunk.len();
+        self.push_chunk(Some(chunk), len, (Some(owner), part));
     }
 
-    fn push_chunk(&mut self, chunk: Option<Rc<[Row]>>, len: usize, owner: Option<usize>) {
+    /// 接上第 `owner` 条第 `part` 截的一块，只有长度、没有行（记着的只剩行数的，施工 LW-22）。
+    pub(super) fn push_len(&mut self, len: usize, owner: usize, part: u32) {
+        self.push_chunk(None, len, (Some(owner), part));
+    }
+
+    fn push_chunk(
+        &mut self,
+        chunk: Option<Rc<[Row]>>,
+        len: usize,
+        (owner, part): (Option<usize>, u32),
+    ) {
         if len == 0 {
             return;
         }
@@ -78,6 +91,7 @@ impl Rows {
         self.chunks.push(chunk);
         self.ends.push(end);
         self.owners.push(owner);
+        self.parts.push(part);
     }
 
     /// 属于条目的有几行：末尾不属于哪一条的（等第一个字时转着的那几行）不算；一行都不属于条目的照全部算。
@@ -140,6 +154,11 @@ impl Rows {
         self.ends.partition_point(|&end| end <= row)
     }
 
+    /// 第 `k` 块是那一条的第几截。
+    pub(super) fn part(&self, k: usize) -> u32 {
+        self.parts.get(k).copied().unwrap_or(0)
+    }
+
     /// 块的个数。
     pub(super) fn chunk_count(&self) -> usize {
         self.chunks.len()
@@ -180,6 +199,7 @@ impl Rows {
             self.chunks.remove(k);
             self.ends.remove(k);
             self.owners.remove(k);
+            self.parts.remove(k);
         } else {
             self.chunks[k] = Some(rows);
         }
