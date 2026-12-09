@@ -14,6 +14,15 @@ use super::support::{Home, Tui};
 /// 回答里、粘贴里各放一次的记号：数它在内存里出现几次，就是那段字留了几份。
 const MARK: &str = "QZXMARKQZX";
 
+/// 长回答收完，匿名常驻比首页多的最多是回答的几倍（2026-12-09 主人定）：改前 1 MiB 28 倍、4 MiB 15 倍，改后 2.3、1.3～1.8 倍。
+const KEPT_TIMES: u64 = 5;
+/// 长回答收完，峰值比首页的常驻多的最多是回答的几倍：改后 1 MiB 4.4～4.7 倍、4 MiB 4.1～4.4 倍（假模型把整篇当一个增量一口气
+/// 推来，收那一下读协议、拆 JSON、接进正文各有一份，和回答一样大），留一倍多的余量给别的机器；改前 35、21 倍都拦得住。
+const PEAK_TIMES: u64 = 10;
+/// 大段粘贴发出去以后，原文在界面内存里最多几份：改后 2 份（共用的那一份、crossterm 解析按键的缓冲），改前 6 份。照份数拦不照
+/// 常驻：600 kB 的大块都单独向系统要，数到的就是活着的，份数每次一样；常驻差的 1.2～1.3 MiB 里有别的零碎，跟着机器抖。
+const PASTE_COPIES: usize = 3;
+
 /// 一段像真回答的 Markdown：标题、段落、列表、代码块、引用，一节一节攒到至少 `bytes` 字节；正中那一节的段落里带一次
 /// [`MARK`]。不带链接和路径（链接卡片、问文件在不在会另起事）。
 fn answer(bytes: usize) -> &'static str {
@@ -69,14 +78,14 @@ fn log(bytes: usize) -> String {
     text
 }
 
-/// 停一停、让界面画完、过了还堆的那 2 秒（`layout.json` 的 `trim_after_ms`），量一下。
-fn settle(tui: &mut Tui, what: &str) -> Mem {
+/// 停一停、让界面画完、过了还堆的那 2 秒（`layout.json` 的 `trim_after_ms`），量一下：交回内存和记号有几份。
+fn settle(tui: &mut Tui, what: &str) -> (Mem, usize) {
     tui.pump(Duration::from_secs(4));
     let pid = tui.pid().expect("有进程号");
     let mem = Mem::of(pid);
     let found = copies(pid, MARK);
     println!("  {what}：{mem}，记号 {} 份 {found:?}", found.len());
-    mem
+    (mem, found.len())
 }
 
 /// 首页问一句，她答 `bytes` 字节的长回答：收完、开新会话回到首页，各量一次。
@@ -86,16 +95,20 @@ fn long_answer(bytes: usize) {
     let mut tui = home.tui("zh_CN.UTF-8");
     tui.wait_for("Tab 切换权限级别");
     println!("长回答 {:.2} MiB：", super::mib(text.len() as u64));
-    let start = settle(&mut tui, "首页");
+    let (start, _) = settle(&mut tui, "首页");
     tui.say("写一篇长的");
     tui.wait_at_bottom_for_done();
-    let done = settle(&mut tui, "收完");
+    let (done, _) = settle(&mut tui, "收完");
     tui.say("/new");
     tui.wait_until("回到首页", |lines| {
         !super::support::has(lines, "节到这里结束")
     });
-    let back = settle(&mut tui, "开新会话");
+    let (back, _) = settle(&mut tui, "开新会话");
     let size = text.len() as u64;
+    let (peak, kept) = (
+        done.peak.saturating_sub(start.rss),
+        done.anon.saturating_sub(start.anon),
+    );
     println!(
         "  峰值比首页多 {:.1} MiB（回答的 {:.1} 倍），收完匿名多 {:.1} MiB（{:.1} 倍），回到首页匿名多 {:.1} MiB",
         super::mib(done.peak.saturating_sub(start.rss)),
@@ -103,6 +116,16 @@ fn long_answer(bytes: usize) {
         super::mib(done.anon.saturating_sub(start.anon)),
         done.anon.saturating_sub(start.anon) as f64 / size as f64,
         super::mib(back.anon.saturating_sub(start.anon)),
+    );
+    assert!(
+        kept <= KEPT_TIMES * size,
+        "收完匿名多 {:.1} MiB，超过回答的 {KEPT_TIMES} 倍",
+        super::mib(kept)
+    );
+    assert!(
+        peak <= PEAK_TIMES * size,
+        "峰值多 {:.1} MiB，超过回答的 {PEAK_TIMES} 倍",
+        super::mib(peak)
     );
 }
 
@@ -126,13 +149,13 @@ fn a_big_paste() {
     let mut tui = home.tui("zh_CN.UTF-8");
     tui.wait_for("Tab 切换权限级别");
     println!("粘贴 {:.0} kB：", paste.len() as f64 / 1000.0);
-    let start = settle(&mut tui, "粘贴前");
+    let (start, _) = settle(&mut tui, "粘贴前");
     tui.send(format!("\x1b[200~{paste}\x1b[201~").as_bytes());
     tui.wait_for("[已粘贴 ");
-    let pasted = settle(&mut tui, "粘贴后");
+    let (pasted, _) = settle(&mut tui, "粘贴后");
     tui.send(b"\r");
     tui.wait_for("收到。");
-    let sent = settle(&mut tui, "发出去以后");
+    let (sent, found) = settle(&mut tui, "发出去以后");
     let size = paste.len() as u64;
     println!(
         "  匿名比粘贴前多：粘贴后 {:.2} MiB（{:.1} 份），发出去以后 {:.2} MiB（{:.1} 份）",
@@ -140,5 +163,9 @@ fn a_big_paste() {
         pasted.anon.saturating_sub(start.anon) as f64 / size as f64,
         super::mib(sent.anon.saturating_sub(start.anon)),
         sent.anon.saturating_sub(start.anon) as f64 / size as f64,
+    );
+    assert!(
+        found <= PASTE_COPIES,
+        "发出去以后原文留了 {found} 份，最多 {PASTE_COPIES} 份"
     );
 }
