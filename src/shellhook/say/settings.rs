@@ -24,10 +24,13 @@ pub(super) fn language(code: &str, config: &mut Config, core: &Core) {
     }
 }
 
-/// 盖在 `layout`、`timeline` 上要读的几项：时间线的、按键模式（同全屏 `apply_layout_settings`；吉祥物 shell 里不画）。
+/// 盖在 `layout`、`timeline` 上要读的几项：时间线的、按键模式（同全屏 `apply_layout_settings`；吉祥物 shell 里不画），
+/// 和运行状态行自己加的词。
 pub(super) fn layout_keys() -> Vec<&'static str> {
     let mut keys = crate::config::Timeline::KEYS.to_vec();
     keys.push(crate::config::Layout::KEYS_KEY);
+    // 运行状态行自己加的词（同全屏 `head_settings.rs`）。
+    keys.extend(crate::pulse::Own::KEYS);
     keys
 }
 

@@ -46,7 +46,7 @@ pub fn pulse_line(
 ) -> Line<'static> {
     let now = Instant::now();
     let picked = pulse
-        .word_after(start, ran, beat, now, &config.pulse)
+        .word_after(start, ran, beat, now, (&config.pulse, &config.status_words))
         .to_string();
     let word = fixed.map_or(picked, str::to_string);
     let layout = &config.layout;

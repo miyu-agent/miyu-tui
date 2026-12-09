@@ -1,9 +1,12 @@
 //! 运行状态行的词（蓝图 `tui.md`「运行状态行和排队的消息」第 1 条）：中性的词，按这一轮跑了多久分档。
 //! 事件（新的一步、想完、工具结果、开始写回答）来得很快，一串算一阵，安静下来这一阵才算完，完了换一个词；
 //! 一个词至少停一会儿（随机），没停够等停够；没有事件时待久了也换（随机）。不连着重复刚才那个，
-//! 新的一轮从头挑。词库在 `resources/pulse.json`。
+//! 新的一轮从头挑。词库在 `resources/pulse.json`，人自己加的词接在后面（[`Own`]）。
 
 use std::time::{Duration, Instant};
+
+mod own;
+pub use own::Own;
 
 /// 一档：这一轮跑了 `after` 秒以后用这些词。
 #[derive(Debug, Clone)]
@@ -36,7 +39,7 @@ pub struct Words {
 crate::from_json::record! { Words, deny { dwell_ms, quiet_ms, idle_ms, tiers } }
 
 impl Words {
-    /// 这一轮跑了 `ran` 该用哪一档的词：`after` 不超过它的最后一档；都超过的用第一档。
+    /// 这一轮跑了 `ran` 该用哪一档的出厂词：`after` 不超过它的最后一档；都超过的用第一档。
     fn pool(&self, ran: Duration) -> &[String] {
         let secs = ran.as_secs();
         self.tiers
@@ -85,14 +88,14 @@ impl Pulse {
     }
 
     /// 这一刻写哪个词。`turn` 是这一轮开始的时刻（只用来认是不是新的一轮），`ran` 是这一轮跑了多久（等人确认、答题的
-    /// 不算，照它分档），`beat` 是这一轮到现在出过几件事（只增不减）。
+    /// 不算，照它分档），`beat` 是这一轮到现在出过几件事（只增不减）；`own` 是人自己加的词。
     pub fn word_after(
         &mut self,
         turn: Instant,
         ran: Duration,
         beat: usize,
         now: Instant,
-        words: &Words,
+        (words, own): (&Words, &Own),
     ) -> &str {
         if self.turn != Some(turn) {
             self.turn = Some(turn);
@@ -114,16 +117,16 @@ impl Pulse {
             self.last_event = None;
             self.due = true;
         }
-        let pool = words.pool(ran);
+        let pool = own.pool(words.pool(ran));
         let held = self
             .shown
             .map_or(Duration::MAX, |s| now.saturating_duration_since(s));
         let settled = held >= self.dwell;
         let change = self.word.is_empty()
-            || (settled && (self.due || !pool.contains(&self.word)))
+            || (settled && (self.due || !pool.contains(&&self.word)))
             || held >= self.idle;
         if change {
-            self.pick(pool);
+            self.pick(&pool);
             self.shown = Some(now);
             self.due = false;
             self.dwell = self.between(words.dwell_ms);
@@ -138,10 +141,10 @@ impl Pulse {
     }
 
     /// 在 `pool` 里随机挑一个，不挑刚才那个（只有一个词的除外）。
-    fn pick(&mut self, pool: &[String]) {
-        let others: Vec<&String> = pool.iter().filter(|w| **w != self.word).collect();
+    fn pick(&mut self, pool: &[&String]) {
+        let others: Vec<&String> = pool.iter().copied().filter(|w| **w != self.word).collect();
         let choices = if others.is_empty() {
-            pool.iter().collect()
+            pool.to_vec()
         } else {
             others
         };

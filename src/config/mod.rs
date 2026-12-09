@@ -356,6 +356,8 @@ pub struct Config {
     pub mention: MentionLook,
     /// 运行状态行的词库。
     pub pulse: Words,
+    /// 运行状态行人自己加的词（`tui.status_words*`，跟着配置流换；换语言、换主题重读词库时不动）。
+    pub status_words: crate::pulse::Own,
     /// 首页的吉祥物。
     pub mascot: Look,
     /// 第一次打开的引导的数值（`resources/oobe.json`）。
@@ -453,6 +455,7 @@ impl Config {
                 language,
                 &table,
             )?,
+            status_words: crate::pulse::Own::default(),
             mascot: parse("mascot.json", include_str!("../../resources/mascot.json"))?,
             oobe: parse("oobe.json", include_str!("../../resources/oobe.json"))?,
             themes: crate::theme::builtin()?,
