@@ -99,6 +99,7 @@ fn the_terminals_look_items_move_to_an_appearance_page_after_general() {
             mascot: "吉祥物".into(),
             icons: "图标".into(),
             keys: "交互".into(),
+            status: "运行状态行".into(),
         },
         "外观",
     );
@@ -133,6 +134,44 @@ fn the_terminals_look_items_move_to_an_appearance_page_after_general() {
 }
 
 #[test]
+fn the_status_words_go_last_on_the_cores_advanced_page() {
+    // 2026-12-10 主人：运行状态行自己加的词是高级配置项；排在核心「高级」页的几组后面，旧核心没有这一页的留在通用。
+    let item = |key: &str, page: &str, group: &str| json!({"key": key, "control": "toggle", "layers": ["system"], "name": key, "page": page, "group": group});
+    let names = super::OwnGroups {
+        look: "主题".into(),
+        theme: "配色方案".into(),
+        timeline: "时间线".into(),
+        mascot: "吉祥物".into(),
+        icons: "图标".into(),
+        keys: "交互".into(),
+        status: "运行状态行".into(),
+    };
+    let read = |pages: serde_json::Value| {
+        Schema::read(&json!({
+            "pages": pages,
+            "groups": [{"id": "log", "name": "日志", "page": "advanced"},
+                       {"id": "tui", "name": "终端界面", "page": "packages"}],
+            "items": [
+                item("log.level", "advanced", "log"),
+                item("tui.keys", "packages", "tui"),
+                item("tui.status_words", "packages", "tui"),
+                item("tui.status_words_only", "packages", "tui")
+            ]
+        }))
+    };
+    let mut s = read(
+        json!([{"id": "general", "name": "通用"}, {"id": "advanced", "name": "高级"}, {"id": "packages", "name": "软件包"}]),
+    );
+    s.split_own(&names, "外观");
+    assert_eq!(s.group_names("advanced"), ["日志", "运行状态行"]);
+    assert_eq!(s.group_names("general"), ["交互"]);
+    let mut old =
+        read(json!([{"id": "general", "name": "通用"}, {"id": "packages", "name": "软件包"}]));
+    old.split_own(&names, "外观");
+    assert_eq!(old.group_names("general"), ["交互", "运行状态行"]);
+}
+
+#[test]
 fn auto_pick_joins_the_cores_new_session_group_when_there_is_one() {
     // 2026-10-23 项目主人：默认人格、默认预设、不问人格预设、开局只读做成「新会话」一组；核心的组是 `new_session`。
     let item = |key: &str, page: &str, group: &str| json!({"key": key, "control": "toggle", "layers": ["system"], "name": key, "page": page, "group": group});
@@ -154,6 +193,7 @@ fn auto_pick_joins_the_cores_new_session_group_when_there_is_one() {
             mascot: "吉祥物".into(),
             icons: "图标".into(),
             keys: "交互".into(),
+            status: "运行状态行".into(),
         },
         "外观",
     );

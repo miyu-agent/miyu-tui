@@ -279,6 +279,7 @@ impl Turn {
                 if let Ok(got) = result {
                     config.timeline.apply(&got);
                     config.layout.apply_keys(&got);
+                    config.status_words.apply(&got);
                 }
             }
             Update::Answer { tag, result } if tag == THEME_TAG => {

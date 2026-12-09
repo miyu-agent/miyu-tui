@@ -337,3 +337,20 @@ default = true
 applies = "now"
 name = { en = "Background fill", zh = "背景填充", ja = "背景の塗りつぶし" }
 description = { en = "Paint the whole screen in the theme's background.", zh = "整个界面铺主题的底色。", ja = "画面全体をテーマの背景色で塗る。" }
+
+# 运行状态行自己加的词（终端蓝图 `docs/blueprint/tui.md`「运行状态行和排队的消息」第 1b 条，2026-12-10 主人定：高级配置项，
+# 配置页排在「高级」页最后一组）：接在出厂词后面一起轮换，不分语言、不分档；改了当场照新的挑。
+[settings.status_words]
+type = "list"
+element = "text"
+max = 40
+applies = "now"
+name = { en = "Custom words", zh = "自定义词", ja = "カスタムの言葉" }
+description = { en = "Words the line above the input box cycles through while replying, after the built-in ones. Up to 40 characters each.", zh = "回答时输入框上面那一行轮换的词，接在内置的词后面。每个最多 40 字。", ja = "回答中に入力欄の上の行で順に表示する言葉。内蔵の言葉の後に加わる。1つ40文字まで。" }
+
+[settings.status_words_only]
+type = "bool"
+default = false
+applies = "now"
+name = { en = "Only custom words", zh = "只用自定义词", ja = "カスタムの言葉だけ使う" }
+description = { en = "Use only the custom words. With none written, the built-in ones are used.", zh = "打开后只用自定义词；没有写自定义词时仍用内置的词。", ja = "カスタムの言葉だけを使う。何も書いていなければ内蔵の言葉を使う。" }

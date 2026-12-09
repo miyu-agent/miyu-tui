@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use super::{Pulse, Tier, Words};
+use super::{Own, Pulse, Tier, Words};
 
 /// 范围的两头一样：测试里停多久是定的。
 fn words() -> Words {
@@ -35,7 +35,9 @@ trait Word {
 
 impl Word for Pulse {
     fn word(&mut self, turn: Instant, beat: usize, now: Instant, words: &Words) -> &str {
-        self.word_after(turn, now.saturating_duration_since(turn), beat, now, words)
+        let own = Own::default();
+        let ran = now.saturating_duration_since(turn);
+        self.word_after(turn, ran, beat, now, (words, &own))
     }
 }
 
@@ -96,11 +98,88 @@ fn the_tier_counts_only_the_time_not_spent_waiting_on_a_person() {
     let w = words();
     let mut p = Pulse::new(7);
     let t0 = Instant::now();
-    p.word_after(t0, Duration::ZERO, 0, t0, &w);
+    p.word_after(t0, Duration::ZERO, 0, t0, (&w, &Own::default()));
     let ran = Duration::from_secs(20);
-    let word = p.word_after(t0, ran, 0, at(t0, 61_000), &w).to_string();
+    let word = p
+        .word_after(t0, ran, 0, at(t0, 61_000), (&w, &Own::default()))
+        .to_string();
     assert!(
         ["甲", "乙", "丙"].contains(&word.as_str()),
         "墙上过了 61 秒，等人等了 41 秒：还在第一档"
     );
+}
+
+/// 跑很多轮，每轮第一个词都记下：挑得到的都在里面。
+fn picks(own: &Own, ran: Duration) -> std::collections::BTreeSet<String> {
+    let w = words();
+    let mut p = Pulse::new(11);
+    let t0 = Instant::now();
+    (0..200u64)
+        .map(|i| {
+            let turn = at(t0, i);
+            p.word_after(turn, ran, 0, turn, (&w, own)).to_string()
+        })
+        .collect()
+}
+
+fn set(words: &[&str]) -> std::collections::BTreeSet<String> {
+    words.iter().map(|w| (*w).to_string()).collect()
+}
+
+#[test]
+fn own_words_join_the_shipped_ones_in_every_tier() {
+    // 2026-12-10 主人：自己加的词接在出厂词后面一起轮换，不分档。
+    let own = Own {
+        words: vec!["自加".into()],
+        only: false,
+    };
+    assert_eq!(
+        picks(&own, Duration::ZERO),
+        set(&["甲", "乙", "丙", "自加"])
+    );
+    assert_eq!(
+        picks(&own, Duration::from_secs(90)),
+        set(&["久一", "久二", "自加"])
+    );
+}
+
+#[test]
+fn only_own_words_replaces_the_shipped_ones_unless_there_are_none() {
+    // 「只用自己的」开着：只挑自己的；一个都没写的照旧用出厂词。
+    let own = Own {
+        words: vec!["自一".into(), "自二".into()],
+        only: true,
+    };
+    assert_eq!(picks(&own, Duration::ZERO), set(&["自一", "自二"]));
+    assert_eq!(picks(&own, Duration::from_secs(90)), set(&["自一", "自二"]));
+    let empty = Own {
+        words: Vec::new(),
+        only: true,
+    };
+    assert_eq!(picks(&empty, Duration::ZERO), set(&["甲", "乙", "丙"]));
+}
+
+#[test]
+fn the_two_settings_follow_what_the_core_hands_back() {
+    use serde_json::json;
+    let mut own = Own::default();
+    own.apply(&json!({"items": {}}));
+    assert_eq!(own, Own::default(), "旧核心没这两项：照原样");
+    own.apply(&json!({"items": {
+        "tui.status_words": {"value": ["  自一 ", "", "   ", "自二"]},
+        "tui.status_words_only": {"value": true},
+    }}));
+    assert_eq!(
+        own,
+        Own {
+            words: vec!["自一".into(), "自二".into()],
+            only: true
+        },
+        "空的、全是空白的不算，两头的空白去掉"
+    );
+    own.apply(&json!({"items": {
+        "tui.status_words": {"value": null},
+        "tui.status_words_only": {"value": false},
+    }}));
+    assert_eq!(own, Own::default(), "删掉了的回到一个都没加");
 }
