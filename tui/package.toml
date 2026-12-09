@@ -179,6 +179,35 @@ max = 200
 default = 0
 name = { en = "Max rows (0 for no limit)", zh = "最大行数（0 为不限）", ja = "最大行数（0 は無制限）" }
 
+# 输入框上面那一块挂哪几件、什么先后、最多几行（终端蓝图 `docs/blueprint/tui.md`「挂载位」第 4 条 SL-2）：出厂不挂（原来的待办
+# 2026-12-09 撤了），留着等包的块。
+# 配置页不画。
+[settings.above]
+type = "list"
+element = "record"
+title = "part"
+hidden = true
+applies = "now"
+name = { en = "Parts above the input box", zh = "输入框上面的部件", ja = "入力欄の上の部品" }
+description = { en = "Which parts show above the input box, in which order, and at most how many rows each.", zh = "输入框上面挂哪几件、什么先后、每件最多几行。", ja = "入力欄の上に並べる部品、その順番、それぞれの最大行数。" }
+
+[settings.above.fields.part]
+type = "text"
+max = 100
+name = { en = "Part", zh = "部件", ja = "部品" }
+
+[settings.above.fields.shown]
+type = "bool"
+default = true
+name = { en = "Shown", zh = "显示", ja = "表示" }
+
+[settings.above.fields.rows]
+type = "int"
+min = 0
+max = 200
+default = 0
+name = { en = "Max rows (0 for no limit)", zh = "最大行数（0 为不限）", ja = "最大行数（0 は無制限）" }
+
 # 侧边栏「跳转消息」列几条（终端蓝图 `docs/blueprint/tui.md`「后台命令、子代理和侧边栏」第 7 条，排期第 15 条，2026-11-02 项目主人：
 # 出厂 8 条、可配）：这个会话里你说的话，新的在下（发版前 check 第 18 条），点一条跳过去。0 是不显示。自己填数（发版前 check
 # 第 23 条，同上）。
