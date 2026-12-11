@@ -18,6 +18,7 @@ impl App {
     /// 软件包回来了：记下每个包的图标，排好的行里有旧的图标，扔掉重排；照 `miyu-tui` 的状态目录放输入历史（只放一次），没有的
     /// （旧核心、没装清单）照旧放老位置。
     pub(super) fn packages_arrived(&mut self, packages: &[PackageEntry]) {
+        self.note_listed_groups(packages);
         let icons = packages
             .iter()
             .filter_map(|p| Some((p.id.clone(), p.icon.clone()?)))

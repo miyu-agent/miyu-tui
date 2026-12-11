@@ -116,11 +116,13 @@ impl App {
             }
             (RECORD_TAG, Err(refusal)) => {
                 self.link.voice.mic = Mic::Idle;
-                Some(said(refusal, texts))
+                Some(said(refusal, "stt", texts))
             }
             (PLAY_TAG, got) => {
                 self.link.voice.speaking = false;
-                got.as_ref().err().map(|refusal| said(refusal, texts))
+                got.as_ref()
+                    .err()
+                    .map(|refusal| said(refusal, "tts", texts))
             }
             (STOP_TAG, _) => None,
             _ => return false,

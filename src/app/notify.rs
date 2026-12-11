@@ -28,7 +28,8 @@ impl App {
                     .state(herdr_state(self.talk.drawers.open(), true));
             }
             Update::Push(Push::TurnEnded(reason)) => {
-                if seen && !manual {
+                // 看着的是列进来的场所会话（核心 VL-1）：人在这边答不了，语音那边每说一轮都弹太吵，不弹。
+                if seen && !manual && !self.talk.viewing_listed() {
                     match reason {
                         EndReason::Completed => self.notifier.tell(Event::Replied),
                         EndReason::Error => self.notifier.tell(Event::Failed),
@@ -60,7 +61,10 @@ impl App {
         } else {
             Event::Approving
         };
-        self.notifier.tell(event);
+        // 列进来的场所会话（核心 VL-1）问的：人在这边答不了，不弹。
+        if !self.talk.viewing_listed() {
+            self.notifier.tell(event);
+        }
         self.notifier.state(State::Blocked);
     }
 

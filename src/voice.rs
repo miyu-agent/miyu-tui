@@ -17,6 +17,12 @@ pub mod clips;
 pub struct Texts {
     /// 出错码（`error.data.code`，核心 `docs/zh/reference/bus.md`）对应的一句；表里没有的照 `failed`。
     pub codes: HashMap<String, String>,
+    /// 说话转字（`stt`）、朗读（`tts`）各自的几句（核心 VL-1：`engine_failed`、`quota`），先照它查、再查 `codes`。
+    pub stt_codes: HashMap<String, String>,
+    /// 同上，朗读的。
+    pub tts_codes: HashMap<String, String>,
+    /// `engine_failed` 带了包自己写的原因时：`{line}` 是那一句，`{why}` 是原因。
+    pub reason: String,
     /// 别的错：`{why}` 是核心的原话。
     pub failed: String,
     /// 没听清（`clear` 是假的）：不往输入框里放空字。
@@ -39,8 +45,8 @@ pub struct Texts {
 
 crate::from_json::record! {
     Texts, deny {
-        codes, failed, unclear, no_speech, nothing_to_read, auto, auto_tag, clip_marks,
-        clip_unknown, unplayable,
+        codes, stt_codes, tts_codes, reason, failed, unclear, no_speech, nothing_to_read, auto,
+        auto_tag, clip_marks, clip_unknown, unplayable,
     }
 }
 
@@ -120,23 +126,30 @@ pub fn unheard(result: &Value, texts: &Texts) -> String {
     }
 }
 
-/// 出错时说的一句：照 `data.code` 挑表里的；表里没有的照 `failed` 写原话：包自己写的原因（`data.message`）在前，没写的照
-/// 核心顶上的 `message`（总线的「方法执行失败」，ACC-1121-#4）。
-pub fn said(refusal: &Refusal, texts: &Texts) -> String {
+/// 调 `name`（`stt`、`tts`）出错时说的一句：照 `data.code` 先挑这个名字自己的（引擎出错、余额不足分开说，核心 VL-1），再挑
+/// 共用的；`engine_failed` 带了包自己写的原因的接在后面。表里没有的照 `failed` 写原话：包自己写的原因（`data.message`）在前，
+/// 没写的照核心顶上的 `message`（总线的「方法执行失败」，ACC-1121-#4）。
+pub fn said(refusal: &Refusal, name: &str, texts: &Texts) -> String {
     // 包自己的错在 `data.code`；没有包提供（`no_provider`）这类总线的错是原因码本身。
     let code = refusal.data["code"]
         .as_str()
         .or(refusal.reason.as_deref())
         .unwrap_or_default();
-    match texts.codes.get(code) {
-        Some(line) => line.clone(),
-        None => {
-            let why = refusal.data["message"].as_str();
-            let why = why.filter(|w| !w.trim().is_empty());
-            texts
-                .failed
-                .replace("{why}", why.unwrap_or(&refusal.message))
-        }
+    let why = refusal.data["message"].as_str();
+    let why = why.filter(|w| !w.trim().is_empty());
+    let own = match name {
+        "stt" => texts.stt_codes.get(code),
+        "tts" => texts.tts_codes.get(code),
+        _ => None,
+    };
+    match own.or_else(|| texts.codes.get(code)) {
+        Some(line) => match why.filter(|_| code == "engine_failed") {
+            Some(why) => texts.reason.replace("{line}", line).replace("{why}", why),
+            None => line.clone(),
+        },
+        None => texts
+            .failed
+            .replace("{why}", why.unwrap_or(&refusal.message)),
     }
 }
 
@@ -181,11 +194,11 @@ mod tests {
             message: "engine said no".into(),
             data: json!({"code": code}),
         };
-        assert_eq!(said(&refusal("mic_busy"), &texts), "麦克风正被占用");
+        assert_eq!(said(&refusal("mic_busy"), "stt", &texts), "麦克风正被占用");
         // 语音包 VO-26：整段数字静音（2026-11-13 主人 1113 收听不到麦克风，查出是系统默认输入静音）
-        assert!(said(&refusal("silent_audio"), &texts).starts_with("录到的全是静音"));
+        assert!(said(&refusal("silent_audio"), "stt", &texts).starts_with("录到的全是静音"));
         assert_eq!(
-            said(&refusal("whatever"), &texts),
+            said(&refusal("whatever"), "stt", &texts),
             texts.failed.replace("{why}", "engine said no")
         );
         let no_provider = Refusal {
@@ -193,7 +206,7 @@ mod tests {
             message: "no provider".into(),
             data: json!({"name": "stt"}),
         };
-        assert_eq!(said(&no_provider, &texts), "没有装语音软件包");
+        assert_eq!(said(&no_provider, "stt", &texts), "没有装语音软件包");
     }
 
     /// 2026-11-20 主人本机验收：包的真原因在 `data.message`，顶上的 `message` 只是总线的「方法执行失败」。
@@ -205,16 +218,35 @@ mod tests {
             message: "方法执行失败".into(),
             data,
         };
-        let engine = refusal(json!({"code": "engine_failed", "message": "模型文件读不了"}));
+        let engine = refusal(json!({"code": "whatever", "message": "模型文件读不了"}));
         assert_eq!(
-            said(&engine, &texts),
+            said(&engine, "stt", &texts),
             texts.failed.replace("{why}", "模型文件读不了")
         );
         // 包没写原因的：照旧写总线的原话。
-        let bare = refusal(json!({"code": "engine_failed"}));
+        let bare = refusal(json!({"code": "whatever"}));
         assert_eq!(
-            said(&bare, &texts),
+            said(&bare, "stt", &texts),
             texts.failed.replace("{why}", "方法执行失败")
         );
+    }
+
+    /// 核心 VL-1：引擎出错、余额不足照用的是识别还是朗读分开说；引擎出错带着包的原因的接在后面（上一条看得到为什么照旧）。
+    #[test]
+    fn engine_failures_and_quota_say_which_side_failed() {
+        let texts = Config::builtin().unwrap().text.voice;
+        let refusal = |data| Refusal {
+            reason: Some("method_failed".into()),
+            message: "方法执行失败".into(),
+            data,
+        };
+        let quota = refusal(json!({"code": "quota", "message": "402"}));
+        assert_eq!(said(&quota, "stt", &texts), "识别的余额不足");
+        assert_eq!(said(&quota, "tts", &texts), "朗读的余额不足");
+        let bare = refusal(json!({"code": "engine_failed"}));
+        assert_eq!(said(&bare, "stt", &texts), "识别引擎出错了");
+        assert_eq!(said(&bare, "tts", &texts), "朗读引擎出错了");
+        let why = refusal(json!({"code": "engine_failed", "message": "模型文件读不了"}));
+        assert_eq!(said(&why, "stt", &texts), "识别引擎出错了：模型文件读不了");
     }
 }

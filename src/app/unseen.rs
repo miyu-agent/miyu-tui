@@ -11,8 +11,10 @@ impl App {
             return;
         };
         // 别的头开着它的：由开着的那个通知，这边不弹、不标（核心 HV-1，2026-11-02 项目主人：两个终端弹了两条）。
+        // 列进来的场所会话（核心 VL-1）：人在这边只能看，语音那边每说一轮都弹太吵，不标、不弹。
         if info.busy
             || info.viewed
+            || info.listed_by.is_some()
             || self.talk.transcript.session.as_deref() == Some(info.session.as_str())
         {
             return;

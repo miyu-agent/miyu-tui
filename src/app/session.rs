@@ -77,6 +77,10 @@ impl App {
         let Some(session) = self.talk.main_session() else {
             return;
         };
+        // 列进来的场所会话只能看（核心 VL-1）：不回首页、不发。
+        if self.refuse_view_only(Some(session.clone())) {
+            return;
+        }
         if self.talk.transcript.running.is_some() {
             let note = self.config.text.sessions.delete_running.clone();
             self.hint(note, false);
@@ -218,6 +222,10 @@ impl App {
     /// `/rename`：去掉前后空白交给核心改名，太长的当场提示不发；空的让模型照最近的对话重起一个（核心 TT-1，2026-11-11
     /// 项目主人：原来是去掉标题；蓝图「改名」第 1、2 条）；只写一个 `-` 的去掉标题（2026-11-12 项目主人：去掉标题另留一个入口）。
     pub(super) fn rename(&mut self, words: Option<&str>) {
+        // 列进来的场所会话只能看（核心 VL-1）：改名、重起都不发。
+        if self.refuse_view_only(self.talk.transcript.session.clone()) {
+            return;
+        }
         let Some(title) = words.map(str::trim).filter(|w| !w.is_empty()) else {
             self.link.core.send(Command::Retitle);
             return;

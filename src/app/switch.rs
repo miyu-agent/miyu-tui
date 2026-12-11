@@ -23,6 +23,7 @@ impl App {
         // 这次启动里开过的：先照上次交回的画，交回新的再换（第 2 条：核心每列一次都把日志整份读一遍，会话多了慢）。
         let mut list = SessionList {
             current: self.talk.transcript.session.clone(),
+            groups: self.talk.listed_groups.clone(),
             ..SessionList::default()
         };
         if let Some(seen) = self.talk.sessions_seen.clone() {
@@ -198,10 +199,18 @@ impl App {
 
     /// 置顶、取消选中的那个：框里当场换，再向核心要一份新的。
     fn toggle_pin(&mut self) {
-        let Some(list) = self.boxes.session_list.as_mut() else {
+        let list = self.boxes.session_list.as_ref();
+        let Some(session) = list
+            .and_then(SessionList::picked)
+            .map(|s| s.session.clone())
+        else {
             return;
         };
-        let Some(session) = list.picked().map(|s| s.session.clone()) else {
+        // 列进来的场所会话只能看（核心 VL-1）：不发。
+        if self.refuse_view_only(Some(session.clone())) {
+            return;
+        }
+        let Some(list) = self.boxes.session_list.as_mut() else {
             return;
         };
         let mut all = std::mem::take(&mut list.all);
@@ -245,7 +254,12 @@ impl App {
                 .unwrap_or(untitled.clone())
         };
         let note = match doomed.as_slice() {
-            [] => return,
+            // 选中的是列进来的场所会话（核心 VL-1，`doomed` 不带它）：说一声只能看。
+            [] => {
+                let picked = list.picked().map(|s| s.session.clone());
+                self.refuse_view_only(picked);
+                return;
+            }
             [one] => title(list, one),
             many => many.len().to_string(),
         };

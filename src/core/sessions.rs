@@ -42,6 +42,12 @@ pub struct SessionInfo {
     pub viewed: bool,
     /// 导进来的只读存档（核心 SE-1 下的 `archived`）：会话列表排在最后单独一段，打开了输入框空着时写「这是存档」（排期第 38 条）。
     pub archived: bool,
+    /// 列进来的场所会话（核心 VL-1 的 `listed_by`）：声明列出它的软件包的编号。会话列表照它写组名，替人挑会话的地方不挑它、
+    /// 不替它弹通知；不带 [`SessionInfo::operable`] 的只能看。本机会话是 `None`。
+    pub listed_by: Option<String>,
+    /// 列进来的场所会话里人能直接操作的那个（核心 VL-1 补的 `operable`：清单声明了这个平台上的主人，会话没关起来，现在只有
+    /// 语音助手的那一个）：说话、命令、改名、置顶、删除照本机会话办，不当只读。别的是假的。
+    pub operable: bool,
 }
 
 impl SessionInfo {
@@ -50,6 +56,11 @@ impl SessionInfo {
     /// 「#261b9f69」，两处各写各的；名字只在这里定。
     pub fn name(&self) -> Option<&str> {
         self.title.as_deref().or(self.preview.as_deref())
+    }
+
+    /// 只读：列进来、又不是人能直接操作的那个（核心 VL-1）。改名、删除、置顶不发，输入框写只能看。
+    pub fn view_only(&self) -> bool {
+        self.listed_by.is_some() && !self.operable
     }
 }
 
@@ -95,13 +106,20 @@ fn entry(s: &Value) -> Option<SessionInfo> {
         waiting: s["waiting"] == true,
         viewed: s["viewed"] == true,
         archived: s["archived"] == true,
+        listed_by: s["listed_by"]
+            .as_str()
+            .filter(|p| !p.is_empty())
+            .map(str::to_string),
+        operable: s["operable"] == true,
     })
 }
 
 /// 最近的那个会话：最近一次动静最晚的，一样晚（都没有）的取排在前面的（核心交回的新的在前）。新会话的人格、预设框照
-/// 它停在上一次选的（蓝图「新会话：人格、工作区」第 1、3 条，2026-10-09 项目主人定）。
+/// 它停在上一次选的（蓝图「新会话：人格、工作区」第 1、3 条，2026-10-09 项目主人定），启动时进最近的也照它。列进来的场所
+/// 会话（核心 VL-1）只能看，不挑。
 pub fn latest(list: &[SessionInfo]) -> Option<&SessionInfo> {
-    list.iter().reduce(|best, s| {
+    let local = list.iter().filter(|s| s.listed_by.is_none());
+    local.reduce(|best, s| {
         if s.last_active > best.last_active {
             s
         } else {
@@ -319,6 +337,33 @@ mod tests {
             super::change(&change),
             Some(Change::Removed("d1d2d3d4".into()))
         );
+    }
+
+    /// 核心 VL-1：软件包声明了的场所会话也列进来，带 `listed_by`；本机会话没有这一格。最近的那个（新会话的人格、预设框照
+    /// 它停）只照本机会话挑：语音那边每说一轮都是最新的，不能把人格框拽过去。
+    #[test]
+    fn listed_venue_sessions_are_read_and_never_picked_as_the_latest() {
+        let list = read(&json!({"sessions": [
+            {"session": "voice:private:owner", "listed_by": "voice-assistant",
+             "last_active": "2026-12-11T09:00:00Z", "persona": "voice"},
+            {"session": "a1b2c3d4", "last_active": "2026-12-10T09:00:00Z", "persona": "miyu"},
+        ]}));
+        assert_eq!(list[0].listed_by.as_deref(), Some("voice-assistant"));
+        assert_eq!(list[1].listed_by, None);
+        let latest = super::latest(&list).map(|s| s.session.as_str());
+        assert_eq!(latest, Some("a1b2c3d4"));
+        assert!(super::latest(&list[..1]).is_none(), "只有场所会话的当没有");
+    }
+
+    /// 核心 VL-1 补：人能直接操作的那个带 `operable: true`，别的（只读列出的、本机会话）没有这一格。
+    #[test]
+    fn an_operable_venue_session_is_read_as_such() {
+        let list = read(&json!({"sessions": [
+            {"session": "voice:private:owner", "listed_by": "voice-assistant", "operable": true},
+            {"session": "qq:group:1", "listed_by": "qq"},
+        ]}));
+        let operable: Vec<bool> = list.iter().map(|s| s.operable).collect();
+        assert_eq!(operable, [true, false]);
     }
 
     #[test]

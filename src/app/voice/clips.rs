@@ -73,7 +73,7 @@ impl App {
         }
         self.link.voice.clip_answered();
         if let Err(refusal) = result {
-            let note = crate::voice::said(refusal, &self.config.text.voice);
+            let note = crate::voice::said(refusal, "tts", &self.config.text.voice);
             self.hint(note, false);
         }
         true

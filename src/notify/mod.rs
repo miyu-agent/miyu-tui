@@ -241,6 +241,14 @@ impl Notifier {
         self.tell_as(about, body, (session, false));
     }
 
+    /// 扩展发来的通知（核心 VL-1，第 8 条子条）：标题是包的名字（空的写程序名），正文是那一句；不带图标，点了不切。
+    pub fn tell_package(&mut self, title: &str, body: &str) {
+        let title = Some(title.trim())
+            .filter(|t| !t.is_empty())
+            .map_or_else(|| self.texts.title.clone(), str::to_string);
+        self.send((&title, body), None, (None, false));
+    }
+
     /// 后台的会话做完了（[`plan_elsewhere`]）：同 [`Notifier::tell_notice`]，在前台也弹。
     pub fn tell_finished(
         &mut self,

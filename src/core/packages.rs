@@ -23,6 +23,8 @@ pub struct PackageEntry {
     /// 它在的组（核心 BS-1下上，出厂的十八个在「基础系统」里）：编号、名字（照连接的语言，回应顶上的 `groups` 查）；不在组里的、
     /// 旧核心的是 `None`。在几个组里的取第一个。
     pub group: Option<(String, String)>,
+    /// 它列进会话列表的场所会话的组名（核心 VL-1 的 `connection.sessions`，照连接的语言）；没声明的是 `None`。
+    pub sessions: Option<String>,
 }
 
 /// `package.list` 的一项被上面一层盖住时的那一格 `{by, version, over, newer}`（核心 SD-1）；认的那份是 `None`。核心
@@ -72,6 +74,11 @@ pub(super) fn listed(result: &Value) -> Vec<PackageEntry> {
                     let name = names.get(g).copied().unwrap_or(g);
                     (g.to_string(), name.to_string())
                 }),
+                // 组名是包写的：图格字、控制字符这种外来的读进来时就去掉（同会话标题，T5-3）。
+                sessions: p["connection"]["sessions"]
+                    .as_str()
+                    .filter(|n| !n.trim().is_empty())
+                    .map(|n| crate::tabs::printable(n).into_owned()),
             })
         })
         .collect()
@@ -212,6 +219,7 @@ mod tests {
                     icon: None,
                     name: None,
                     group: None,
+                    sessions: None,
                 },
                 PackageEntry {
                     id: "memes".into(),
@@ -219,6 +227,7 @@ mod tests {
                     icon: Some("face-slightly-smiling".into()),
                     name: None,
                     group: None,
+                    sessions: None,
                 },
                 PackageEntry {
                     id: "odd".into(),
@@ -226,9 +235,22 @@ mod tests {
                     icon: None,
                     name: None,
                     group: None,
+                    sessions: None,
                 },
             ]
         );
+    }
+
+    /// 核心 VL-1：声明了 `[connection] sessions` 的包带组名（照连接的语言挑好的），会话列表照它写；没声明的、空的没有。
+    #[test]
+    fn a_package_that_lists_its_venue_sessions_carries_the_group_name() {
+        let got = json!({"packages": [
+            {"package": "voice-assistant", "connection": {"platform": "voice", "sessions": "语音助手"}},
+            {"package": "chat", "connection": {"platform": "chat"}},
+            {"package": "odd", "connection": {"platform": "odd", "sessions": ""}},
+        ]});
+        let names: Vec<_> = listed(&got).into_iter().map(|p| p.sessions).collect();
+        assert_eq!(names, [Some("语音助手".into()), None, None]);
     }
 
     #[test]

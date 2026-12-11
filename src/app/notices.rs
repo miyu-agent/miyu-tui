@@ -34,6 +34,9 @@ impl App {
                 self.notifier.tell_notice((None, None), &body, None);
             }
             Notice::SchedulesReset => {}
+            // 扩展发来的（核心 VL-1）：标题写包的名字、正文写那一句；托盘认领了的交给托盘，同上。
+            Notice::Package { .. } if self.link.notices_claimed => {}
+            Notice::Package { title, text, .. } => self.notifier.tell_package(title, text),
             Notice::Claimed(claimed) => self.link.notices_claimed = *claimed,
         }
     }

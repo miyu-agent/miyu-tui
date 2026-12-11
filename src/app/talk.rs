@@ -29,6 +29,8 @@ pub struct Talk {
     pub opening: Option<(String, bool)>,
     /// 上次交回的会话列表：再开框先照它画（`switch.rs`）。
     pub sessions_seen: Option<Vec<crate::core::SessionInfo>>,
+    /// 列进来的场所会话的组名（核心 VL-1）：包编号 → `package.list` 的 `connection.sessions`（`packages.rs` 记，会话列表照它写）。
+    pub listed_groups: std::collections::HashMap<String, String>,
     /// 在后台做完了、还没切过去看的会话（`unseen.rs`）：侧边栏「最近会话」画圆点。
     pub unseen: std::collections::HashSet<String>,
     /// 发了删除、核心还没推来「删掉了」的会话：这之间推来的它们的变化不要（会把删了的又加回列表，「会话列表」第 2 条）。
@@ -123,6 +125,37 @@ impl Talk {
     /// 正在看的会话是导进来的只读存档（照会话列表里那一项的 `archived`，排期第 38 条）。
     pub fn archived(&self) -> bool {
         self.viewing_info().is_some_and(|s| s.archived)
+    }
+
+    /// `session` 是列进来的场所会话（核心 VL-1 的 `listed_by`，能操作的也算）：不替它弹通知。
+    pub fn listed(&self, session: &str) -> bool {
+        self.listed_info(session).is_some()
+    }
+
+    /// `session` 只能看：列进来、又不是人能直接操作的那个（[`crate::core::SessionInfo::view_only`]）。
+    pub fn view_only_session(&self, session: &str) -> bool {
+        self.listed_info(session)
+            .is_some_and(crate::core::SessionInfo::view_only)
+    }
+
+    /// 会话列表里 `session` 那一项，是列进来的场所会话才有。
+    fn listed_info(&self, session: &str) -> Option<&crate::core::SessionInfo> {
+        self.sessions_seen
+            .iter()
+            .flatten()
+            .find(|s| s.session == session && s.listed_by.is_some())
+    }
+
+    /// 正在看的是列进来的场所会话（能操作的也算）：一轮结束、在问不弹通知。
+    pub fn viewing_listed(&self) -> bool {
+        let session = self.transcript.session.as_deref();
+        session.is_some_and(|s| self.listed(s))
+    }
+
+    /// 正在看的只能看：输入框空着写「这个会话只能看」。
+    pub fn view_only(&self) -> bool {
+        let session = self.transcript.session.as_deref();
+        session.is_some_and(|s| self.view_only_session(s))
     }
 
     /// 会话列表里正在看的那一项。

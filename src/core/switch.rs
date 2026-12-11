@@ -72,14 +72,11 @@ fn startup_is_recent(got: &Value) -> bool {
     got["items"]["ui.startup"]["value"] == "recent"
 }
 
-/// 最近动静的那个主会话：有 `last_active` 的照它，没有的照核心交回的先后（新的在前）。一个都没有是 `None`。
+/// 最近动静的那个主会话：有 `last_active` 的照它，没有的照核心交回的先后（新的在前）；列进来的场所会话（核心 VL-1）只能看，
+/// 不进（[`sessions::latest`]）。一个都没有是 `None`。
 pub(super) fn recent(list: &Value) -> Option<String> {
     let all = sessions::read(list);
-    let best = all
-        .iter()
-        .enumerate()
-        .max_by_key(|(i, s)| (s.last_active, std::cmp::Reverse(*i)))?;
-    Some(best.1.session.clone())
+    sessions::latest(&all).map(|s| s.session.clone())
 }
 
 /// 带 `after` 的订阅回应到了：补完了，还记着的读出来、钟回到现在，再交模型、人格、预设、累计用量、限额和工作区
@@ -154,5 +151,14 @@ mod tests {
             {"session":"old","parent":null,"last_active":"2026-10-01T09:00:00Z"}]});
         assert_eq!(recent(&c3).as_deref(), Some("old"));
         assert_eq!(recent(&json!({"sessions":[]})), None);
+    }
+
+    /// 核心 VL-1：启动时进最近的，不进列进来的场所会话（只能看，进去了说不了话）。
+    #[test]
+    fn startup_never_enters_a_listed_venue_session() {
+        let list = json!({"sessions":[
+            {"session":"voice:private:owner","listed_by":"voice-assistant","last_active":"2026-12-11T09:00:00Z"},
+            {"session":"mine","last_active":"2026-12-10T09:00:00Z"}]});
+        assert_eq!(recent(&list).as_deref(), Some("mine"));
     }
 }

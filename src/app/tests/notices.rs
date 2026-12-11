@@ -208,3 +208,29 @@ fn a_claimed_tray_takes_over_notices_for_sessions_nobody_has_open() {
     app.notice(&Notice::SchedulesReset);
     assert!(!app.notifier.outbox().is_empty());
 }
+
+/// 扩展发来的通知（核心 VL-1）：标题写包的名字、正文写那一句，不接会话标题；托盘认领了的交给托盘，同定时任务的两种。
+#[test]
+fn a_package_notice_is_told_under_the_package_name_unless_the_tray_claimed_it() {
+    let (mut app, _sent) = crate::app::test_support::app();
+    let config = app.config.clone();
+    app.notifier = Notifier::new(
+        config.notify.clone(),
+        config.text.notify.clone(),
+        |name| (name == "TERM").then(|| "xterm-kitty".to_string()),
+        None,
+    );
+    let notice = Notice::Package {
+        package: "voice-assistant".into(),
+        title: "语音助手".into(),
+        text: "识别的余额不足".into(),
+    };
+    app.notice(&Notice::Claimed(true));
+    app.notice(&notice);
+    assert!(app.notifier.outbox().is_empty(), "交给托盘");
+    app.notice(&Notice::Claimed(false));
+    app.notice(&notice);
+    let out = app.notifier.outbox().concat();
+    assert!(out.contains(&b("语音助手")), "{out}");
+    assert!(out.contains(&b("识别的余额不足")), "{out}");
+}

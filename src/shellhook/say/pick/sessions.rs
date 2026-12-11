@@ -42,7 +42,7 @@ impl Picker for SessionsPick {
 
     fn core(&mut self, update: &Update, _turn: &Turn) {
         if let Update::Sessions(all) = update {
-            self.list.replace(all.clone());
+            self.list.replace(pickable(all));
         }
     }
 
@@ -121,6 +121,12 @@ impl Picker for SessionsPick {
         );
         (chrome.hint(hint), lines)
     }
+}
+
+/// 能选来当终端会话的：列进来的场所会话（核心 VL-1）只能看、往里说不了话，不列。
+fn pickable(all: &[SessionInfo]) -> Vec<SessionInfo> {
+    let local = all.iter().filter(|s| s.listed_by.is_none());
+    local.cloned().collect()
 }
 
 /// 切过去的提示里写的名字：同列表那一行（`SessionInfo::name`，没标题的是第一句话开头），都没有的才写短编号

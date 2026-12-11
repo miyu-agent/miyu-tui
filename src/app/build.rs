@@ -80,6 +80,7 @@ impl App {
                 left: Vec::new(),
                 opening: None,
                 sessions_seen: None,
+                listed_groups: Default::default(),
                 unseen: Default::default(),
                 deleting: Default::default(),
                 unsent: None,

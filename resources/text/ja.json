@@ -213,8 +213,10 @@
     "unknown_turn": "取り消す対象のやり取りが見つかりません",
     "restoring": "前回の取り消し・復元がまだ終わっていません、少々お待ちください",
     "shell_unavailable": "このセッションではコマンドを実行できません",
+    "shell_not_allowed": "このセッションではコマンドを実行できません",
     "session_unavailable": "会話を一時的に読み込めません。しばらくしてからもう一度お試しください",
     "session_read_only": "この会話は閲覧のみで続けられません：/new で新しい会話を始めます",
+    "venue_session": "この会話は閲覧のみで続けられません：/new で新しい会話を始めます",
     "line_too_long": "1 MiB を超えるメッセージは受け付けられません。大きな内容は添付で送ってください",
     "id_reused": "同じリクエスト番号で別のパラメータが送られたため受け付けませんでした。新しい番号を使ってください"
   },
@@ -768,7 +770,7 @@
     "title": "配色",
     "hint": "↑/↓ 選択 · Enter 決定 · Esc キャンセル"
   },
-  "voice": {"codes": {"mic_busy": "マイクは使用中です", "no_microphone": "マイクが見つかりません", "bad_audio": "この音声は認識できません", "too_long": "長すぎて認識できません", "not_configured": "音声がまだ設定されていません", "no_speaker": "スピーカーが見つかりません", "empty_text": "読み上げる文字がありません", "no_provider": "音声パッケージが入っていません", "silent_audio": "録音が無音でした。マイクがミュートか未接続、またはシステムの既定の入力に音がありません"}, "failed": "音声エラー：{why}", "no_speech": ["声が聞こえませんでした。マイクの選択を確認してください。使用中：{device}", "声が聞こえませんでした。マイクの選択を確認してください"], "unclear": "聞き取れませんでした。もう一度どうぞ", "nothing_to_read": "読み上げる返答がまだありません", "auto": ["自動読み上げをオンにしました", "自動読み上げをオフにしました"], "auto_tag": "自動読み上げ", "clip_marks": ["►", "■"], "clip_unknown": "--:--", "unplayable": "再生できません"},
+  "voice": {"codes": {"mic_busy": "マイクは使用中です", "no_microphone": "マイクが見つかりません", "bad_audio": "この音声は認識できません", "too_long": "長すぎて認識できません", "not_configured": "音声がまだ設定されていません", "no_speaker": "スピーカーが見つかりません", "empty_text": "読み上げる文字がありません", "no_provider": "音声パッケージが入っていません", "silent_audio": "録音が無音でした。マイクがミュートか未接続、またはシステムの既定の入力に音がありません"}, "stt_codes": {"engine_failed": "音声認識エンジンでエラーが起きました", "quota": "音声認識の残高が不足しています"}, "tts_codes": {"engine_failed": "読み上げエンジンでエラーが起きました", "quota": "読み上げの残高が不足しています"}, "reason": "{line}：{why}", "failed": "音声エラー：{why}", "no_speech": ["声が聞こえませんでした。マイクの選択を確認してください。使用中：{device}", "声が聞こえませんでした。マイクの選択を確認してください"], "unclear": "聞き取れませんでした。もう一度どうぞ", "nothing_to_read": "読み上げる返答がまだありません", "auto": ["自動読み上げをオンにしました", "自動読み上げをオフにしました"], "auto_tag": "自動読み上げ", "clip_marks": ["►", "■"], "clip_unknown": "--:--", "unplayable": "再生できません"},
   "export": {"title": "書き出し", "step_title": "書き出し · {use}", "hints": ["↑/↓ 選択 · Enter 次へ · Esc 閉じる", "↑/↓ 選択 · Enter 決定 · Esc 戻る"], "uses": ["完全なアーカイブ", "別の agent で続ける用", "Web チャット用", "会話だけを Markdown で書き出す"], "bundle_note": "ZIP · ファイルのみ", "estimate": "{size} · 約 {tokens} tokens", "estimating": "見積もり中…", "too_big": "512 KiB 超 · ファイルのみ", "actions": ["クリップボードにコピー", "ファイルに保存"], "copied": "コピーしました · 約 {tokens} tokens", "saved": "{path} に書き出しました（{size}）", "no_session": "書き出せるセッションはまだありません"},
   "languages": {
     "title": "表示言語",
@@ -778,6 +780,7 @@
   },
   "sessions": {
     "terminal": "シェル連携",
+    "view_only": "この会話は閲覧のみです",
     "title": "セッション",
     "count": "  {count} 件",
     "query": " · 検索：",

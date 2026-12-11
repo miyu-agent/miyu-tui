@@ -24,6 +24,8 @@ pub struct SessionList {
     pub pinned: Option<usize>,
     /// 正在用的会话：永远排在最上面（2026-10-18 项目主人：都在跑的时候看不出哪个是当前的）。
     pub current: Option<String>,
+    /// 列进来的场所会话的组名（核心 VL-1）：包编号 → `package.list` 里它的 `connection.sessions`，标题后面那一格写它。
+    pub groups: std::collections::HashMap<String, String>,
 }
 
 impl SessionList {
@@ -57,6 +59,11 @@ impl SessionList {
         self.matches().get(self.selected).copied()
     }
 
+    /// 选中的那一个能勾、能删：只读列进来的场所会话（核心 VL-1，不带 `operable`）不能。
+    fn picked_local(&self) -> Option<&SessionInfo> {
+        self.picked().filter(|s| !s.view_only())
+    }
+
     /// 核心交回了新的一份：选中的照旧停在同一个会话上（置顶、删了以后重读）。
     pub fn replace(&mut self, all: Vec<SessionInfo>) {
         let was = self.picked().map(|s| s.session.clone());
@@ -81,9 +88,9 @@ impl SessionList {
         self.pinned = None;
     }
 
-    /// 空格：勾上选中的那个，勾过的取消（正在用的也能勾，2026-11-02 项目主人）。
+    /// 空格：勾上选中的那个，勾过的取消（正在用的也能勾，2026-11-02 项目主人；只读列进来的场所会话勾不上）。
     pub fn tick(&mut self) {
-        let Some(id) = self.picked().map(|s| s.session.clone()) else {
+        let Some(id) = self.picked_local().map(|s| s.session.clone()) else {
             return;
         };
         self.armed = None;
@@ -95,9 +102,11 @@ impl SessionList {
         }
     }
 
-    /// `Ctrl+A`：勾上对得上的全部（连正在用的）；全都勾着时全部取消。
+    /// `Ctrl+A`：勾上对得上的全部（连正在用的，不连只读列进来的场所会话）；全都勾着时全部取消。
     pub fn tick_all(&mut self) {
-        let all: Vec<String> = self.matches().iter().map(|s| s.session.clone()).collect();
+        let found = self.matches().into_iter();
+        let local = found.filter(|s| !s.view_only());
+        let all: Vec<String> = local.map(|s| s.session.clone()).collect();
         self.armed = None;
         if all.iter().all(|s| self.ticked.contains(s)) {
             self.ticked.retain(|s| !all.contains(s));
@@ -110,9 +119,9 @@ impl SessionList {
         }
     }
 
-    /// `Ctrl+D` 要删的：勾了的全部（照列表的先后），没勾的是选中的那一个。
+    /// `Ctrl+D` 要删的：勾了的全部（照列表的先后），没勾的是选中的那一个；只读列进来的场所会话不删（核心拒）。
     pub fn doomed(&self) -> Vec<String> {
-        let picked = self.picked().map(|s| s.session.clone());
+        let picked = self.picked_local().map(|s| s.session.clone());
         let ids: Vec<String> = if self.ticked.is_empty() {
             picked.into_iter().collect()
         } else {
@@ -125,11 +134,12 @@ impl SessionList {
         ids
     }
 
-    /// 删了正在用的以后切到哪个：剩下的里最近有动静的（没有动静时刻的排后面）；一个都不剩的是 `None`。
+    /// 删了正在用的以后切到哪个：剩下的里最近有动静的（没有动静时刻的排后面），不切到列进来的场所会话（只能看）；一个都
+    /// 不剩的是 `None`。
     pub fn next_after(&self, gone: &[String]) -> Option<String> {
         self.all
             .iter()
-            .filter(|s| !gone.contains(&s.session))
+            .filter(|s| !gone.contains(&s.session) && s.listed_by.is_none())
             .max_by_key(|s| s.last_active)
             .map(|s| s.session.clone())
     }
@@ -186,6 +196,8 @@ mod tests {
             viewed: false,
             archived: false,
             last_spoken: None,
+            listed_by: None,
+            operable: false,
         }
     }
 
@@ -416,5 +428,58 @@ mod tests {
             list.next_after(&gone(&["0000-aaaaaaaa", "0000-bbbbbbbb", "0000-cccccccc"])),
             None
         );
+    }
+
+    /// 核心 VL-1：列进来的场所会话只能看（核心拒删除）：删了正在用的不切到它，勾不上它，`Ctrl+D` 不带它。
+    #[test]
+    fn listed_venue_sessions_are_neither_picked_nor_ticked_nor_deleted() {
+        let mut list = SessionList::default();
+        let voice = SessionInfo {
+            listed_by: Some("voice-assistant".into()),
+            ..info(
+                "voice:private:owner",
+                None,
+                false,
+                Some("2026-12-11T09:00:00Z"),
+            )
+        };
+        list.replace(vec![
+            voice,
+            info("0000-aaaaaaaa", None, false, Some("2026-12-10T09:00:00Z")),
+            info("0000-bbbbbbbb", None, false, Some("2026-12-09T09:00:00Z")),
+        ]);
+        let gone = ["0000-aaaaaaaa".to_string()];
+        assert_eq!(list.next_after(&gone).as_deref(), Some("0000-bbbbbbbb"));
+        assert_eq!(list.picked().unwrap().session, "voice:private:owner");
+        list.tick();
+        assert!(list.ticked.is_empty(), "勾不上");
+        assert!(list.doomed().is_empty(), "选中它按 Ctrl+D 不删");
+        list.tick_all();
+        assert_eq!(list.ticked, ["0000-aaaaaaaa", "0000-bbbbbbbb"]);
+        assert_eq!(list.doomed(), ["0000-aaaaaaaa", "0000-bbbbbbbb"]);
+    }
+
+    /// 核心 VL-1 补：能操作的那个（`operable`）照本机会话勾、删；删了正在用的照旧不切到它。
+    #[test]
+    fn an_operable_venue_session_can_be_ticked_and_deleted_but_is_not_picked() {
+        let mut list = SessionList::default();
+        let voice = SessionInfo {
+            listed_by: Some("voice-assistant".into()),
+            operable: true,
+            ..info(
+                "voice:private:owner",
+                None,
+                false,
+                Some("2026-12-11T09:00:00Z"),
+            )
+        };
+        list.replace(vec![
+            voice,
+            info("0000-aaaaaaaa", None, false, Some("2026-12-10T09:00:00Z")),
+        ]);
+        assert_eq!(list.doomed(), ["voice:private:owner"]);
+        list.tick();
+        assert_eq!(list.ticked, ["voice:private:owner"]);
+        assert_eq!(list.next_after(&[]).as_deref(), Some("0000-aaaaaaaa"));
     }
 }

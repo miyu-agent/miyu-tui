@@ -1,6 +1,6 @@
 //! `/sessions` 切过去的提示写的名字（`sessions.rs`）。
 
-use super::switched_name;
+use super::{pickable, switched_name};
 use crate::core::SessionInfo;
 
 fn session(title: Option<&str>, preview: Option<&str>) -> SessionInfo {
@@ -27,4 +27,19 @@ fn the_switched_notice_names_the_session_as_the_list_does() {
         "#261b9f69",
         "都没有的才写短编号"
     );
+}
+
+/// 核心 VL-1：列进来的场所会话只能看，往里说不了话，不能选来当终端会话。
+#[test]
+fn listed_venue_sessions_cannot_be_picked_as_the_terminal_session() {
+    let voice = SessionInfo {
+        listed_by: Some("voice-assistant".into()),
+        ..session(Some("语音"), None)
+    };
+    let mine = session(Some("查缓存"), None);
+    let ids: Vec<_> = pickable(&[voice, mine])
+        .into_iter()
+        .map(|s| s.title)
+        .collect();
+    assert_eq!(ids, [Some("查缓存".to_string())]);
 }

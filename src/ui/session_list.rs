@@ -9,6 +9,7 @@ use ratatui::text::{Line, Span};
 use super::panel::{self, Chrome, Row};
 
 mod groups;
+mod tag;
 use crate::config::Config;
 use crate::core::SessionInfo;
 use crate::list_search;
@@ -27,8 +28,10 @@ pub struct Texts {
     pub count: String,
     /// 打了字时接在后面的。
     pub query: String,
-    /// 终端集成开的会话标题后面那一格（2026-10-21）。
+    /// 终端集成开的会话标题后面那一格（2026-10-21）；列进来的场所会话那一格写组名（`tag.rs`）。
     pub terminal: String,
+    /// 列进来的场所会话（核心 VL-1）按了置顶、删除、改名：只能看。
+    pub view_only: String,
     /// 下边框的按键提示。
     pub hint: String,
     /// 按键模式是 Vim 时的（`/ 搜索 · j/k`，蓝图「按键」表「按键模式」那一行）。
@@ -73,8 +76,8 @@ pub struct Texts {
 
 crate::from_json::record! {
     Texts, deny {
-        title, count, query, terminal, hint, hint_vim, searching, loading, empty, now, minutes,
-        hours, days, ticked, delete_again, delete_many, deleted_many, deleted, asking,
+        title, count, query, terminal, view_only, hint, hint_vim, searching, loading, empty, now,
+        minutes, hours, days, ticked, delete_again, delete_many, deleted_many, deleted, asking,
         delete_running, pinned, unpinned, groups, tokens,
     }
 }
@@ -200,11 +203,15 @@ pub fn lines(
     };
     let fixed = 2 + widest_right + 1 + tick_width + 3 + 8 + 2 + tokens_width + context_room;
     // 终端集成开的会话在标题后面写一格「终端集成」（2026-10-21 项目主人：「终端集成会话在会话列表里可以有个区分……宽度
-    // 不够的话就不显示了」）：对得上的里有这种会话、标题照它的宽度放得下才写，放不下的先省这一格。
-    let terminal_room = 2 + texts.terminal.width();
-    let terminal =
-        found.iter().any(|s| s.terminal) && fixed + terminal_room + column <= usize::from(width);
-    let fixed = fixed + if terminal { terminal_room } else { 0 };
+    // 不够的话就不显示了」），列进来的场所会话写组名（核心 VL-1，`tag.rs`）：对得上的里有这种会话、标题照最宽的那一格放得
+    // 下才写，放不下的先省这一格。
+    let tag_width = found
+        .iter()
+        .filter_map(|s| tag::of(s, &texts.terminal, &list.groups))
+        .map(str::width)
+        .max();
+    let tag_width = tag_width.filter(|w| fixed + 2 + w + column <= usize::from(width));
+    let fixed = fixed + tag_width.map_or(0, |w| 2 + w);
     let column = column.min(
         usize::from(width)
             .saturating_sub(fixed)
@@ -236,13 +243,10 @@ pub fn lines(
                 content.push(Span::styled(mark, theme::picked()));
             }
             content.extend(head(info, config, column));
-            if terminal {
-                let cell = if info.terminal {
-                    texts.terminal.clone()
-                } else {
-                    " ".repeat(texts.terminal.width())
-                };
-                content.push(Span::styled(format!("  {cell}"), theme::faint()));
+            if let Some(room) = tag_width {
+                let cell = tag::of(info, &texts.terminal, &list.groups).unwrap_or_default();
+                let pad = " ".repeat(room.saturating_sub(cell.width()));
+                content.push(Span::styled(format!("  {cell}{pad}"), theme::faint()));
             }
             content.push(Span::styled(
                 format!("  #{}", short(&info.session)),

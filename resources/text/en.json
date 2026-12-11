@@ -213,8 +213,10 @@
     "unknown_turn": "Can't find the turn to undo",
     "restoring": "The last undo or restore is still in progress, one moment",
     "shell_unavailable": "Shell commands aren't available in this session",
+    "shell_not_allowed": "Shell commands aren't available in this session",
     "session_unavailable": "The session can't be read right now. Please try again later",
     "session_read_only": "This session is view-only and can't continue: type /new to start a new one",
+    "venue_session": "This session is view-only and can't continue: type /new to start a new one",
     "line_too_long": "Message over 1 MiB, not accepted. Send large content as an attachment",
     "id_reused": "This request id was already used with different parameters. Use a new id"
   },
@@ -768,7 +770,7 @@
     "title": "Colors",
     "hint": "↑/↓ select · Enter confirm · Esc cancel"
   },
-  "voice": {"codes": {"mic_busy": "The microphone is in use", "no_microphone": "No microphone found", "bad_audio": "Couldn't recognize that audio", "too_long": "Too long to recognize", "not_configured": "Voice isn't set up yet", "no_speaker": "No speaker found", "empty_text": "Nothing to read aloud", "no_provider": "No voice package installed", "silent_audio": "The recording was silent. The microphone may be muted or unplugged, or the system default input has no sound"}, "failed": "Voice error: {why}", "no_speech": ["No speech heard. Check the microphone, now using {device}", "No speech heard. Check the microphone"], "unclear": "Didn't catch that, try again", "nothing_to_read": "No reply to read aloud yet", "auto": ["Auto read-aloud on", "Auto read-aloud off"], "auto_tag": "Auto read", "clip_marks": ["►", "■"], "clip_unknown": "--:--", "unplayable": "Can't play"},
+  "voice": {"codes": {"mic_busy": "The microphone is in use", "no_microphone": "No microphone found", "bad_audio": "Couldn't recognize that audio", "too_long": "Too long to recognize", "not_configured": "Voice isn't set up yet", "no_speaker": "No speaker found", "empty_text": "Nothing to read aloud", "no_provider": "No voice package installed", "silent_audio": "The recording was silent. The microphone may be muted or unplugged, or the system default input has no sound"}, "stt_codes": {"engine_failed": "The speech recognition engine failed", "quota": "Speech recognition is out of credit"}, "tts_codes": {"engine_failed": "The read-aloud engine failed", "quota": "Read-aloud is out of credit"}, "reason": "{line}: {why}", "failed": "Voice error: {why}", "no_speech": ["No speech heard. Check the microphone, now using {device}", "No speech heard. Check the microphone"], "unclear": "Didn't catch that, try again", "nothing_to_read": "No reply to read aloud yet", "auto": ["Auto read-aloud on", "Auto read-aloud off"], "auto_tag": "Auto read", "clip_marks": ["►", "■"], "clip_unknown": "--:--", "unplayable": "Can't play"},
   "export": {"title": "Export", "step_title": "Export · {use}", "hints": ["↑/↓ select · Enter next · Esc close", "↑/↓ select · Enter confirm · Esc back"], "uses": ["Full archive", "For another agent to continue", "For a web chat", "Conversation only, as Markdown"], "bundle_note": "ZIP · file only", "estimate": "{size} · ~{tokens} tokens", "estimating": "Estimating…", "too_big": "Over 512 KiB · file only", "actions": ["Copy to clipboard", "Save as a file"], "copied": "Copied · ~{tokens} tokens", "saved": "Exported to {path} ({size})", "no_session": "No session to export yet"},
   "languages": {
     "title": "Interface language",
@@ -778,6 +780,7 @@
   },
   "sessions": {
     "terminal": "Shell",
+    "view_only": "This session is view-only",
     "title": "Sessions",
     "count": "  {count}",
     "query": " · Search: ",

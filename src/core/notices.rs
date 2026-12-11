@@ -1,5 +1,5 @@
 //! 给人的通知（核心 J-3 中，`notices` 流；蓝图 `tui.md`「系统通知」第 8 条）：每次新开会话的定时跑完了、唤醒表坏了换了
-//! 一份空的。连上就订（老核心不认的不说），掉了队重新订；不补以前的。
+//! 一份空的、扩展发来的（核心 VL-1）。连上就订（老核心不认的不说），掉了队重新订；不补以前的。
 
 use serde_json::{Value, json};
 
@@ -10,6 +10,12 @@ pub enum Notice {
     ScheduleRan { session: String, ok: bool },
     /// 唤醒表坏了，改名留着、换了一份空的：原来的定时都没了。
     SchedulesReset,
+    /// 扩展经 `notice.post` 发来的（核心 VL-1）：哪个包、包的名字、那一句，后两样核心照连接的语言换好了。
+    Package {
+        package: String,
+        title: String,
+        text: String,
+    },
     /// 有没有人认领了后台通知（核心 TR-1：订阅回应的 `claimed`、推来的 `notices.claimed`）。
     Claimed(bool),
 }
@@ -39,6 +45,14 @@ pub fn read(message: &Value) -> Option<Notice> {
             ok: params["ok"].as_bool().unwrap_or(false),
         }),
         "schedules.reset" => Some(Notice::SchedulesReset),
+        "package" => Some(Notice::Package {
+            package: params["package"].as_str()?.to_string(),
+            title: params["title"].as_str().unwrap_or_default().to_string(),
+            text: params["text"]
+                .as_str()
+                .filter(|t| !t.trim().is_empty())?
+                .to_string(),
+        }),
         _ => None,
     }
 }
@@ -89,6 +103,26 @@ mod tests {
         assert!(!lost(
             &json!({"method": "resync", "params": {"stream": "sessions"}})
         ));
+    }
+
+    /// 核心 VL-1：扩展发来的通知带包的编号、名字和那一句；那一句是空的不弹。
+    #[test]
+    fn a_package_notice_carries_its_title_and_text() {
+        let push = |params| json!({"jsonrpc": "2.0", "method": "notice", "params": params});
+        let got = read(&push(
+            json!({"kind": "package", "package": "voice-assistant",
+            "title": "语音助手", "text": "识别的余额不足", "at": "2026-12-11T08:00:00.000Z"}),
+        ));
+        assert_eq!(
+            got,
+            Some(Notice::Package {
+                package: "voice-assistant".into(),
+                title: "语音助手".into(),
+                text: "识别的余额不足".into(),
+            })
+        );
+        let blank = json!({"kind": "package", "package": "p", "title": "P", "text": " "});
+        assert_eq!(read(&push(blank)), None);
     }
 
     /// 核心 TR-1：订阅回应的 `claimed`、推来的 `notices.claimed`。

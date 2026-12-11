@@ -38,6 +38,8 @@ fn info(session: &str, title: Option<&str>, cwd: &str) -> SessionInfo {
         viewed: false,
         archived: false,
         last_spoken: None,
+        listed_by: None,
+        operable: false,
     }
 }
 
@@ -487,3 +489,4 @@ fn marks_follow_the_recent_list_and_titles_come_before_directories() {
 }
 
 mod archived;
+mod listed;
