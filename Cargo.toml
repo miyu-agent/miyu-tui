@@ -61,8 +61,9 @@ ratex-render = { version = "0.1.14", features = ["embed-fonts"] }
 # RaTeX 第一次找中文字体时往 stderr 打字，全屏会被搅乱：那一下把 stderr 临时指到空设备（蓝图「图片、公式和 mermaid 图」第 7 条）；
 # Ctrl+Z 挂起时给自己发 SIGTSTP（蓝图「按键」）；启动时问终端 16 色，轮询标准输入等回话（蓝图「主题」第 10 条）。
 # 用它的安全接口，演示程序不写 unsafe。crossterm 已经带着它。Linux 上另等终端挂断（`reader/hangup.rs`）。
+# shellhook 读完管道交来的话，照标准输出连着的终端的真实设备接回标准输入（`shellhook/tty.rs`，issue #532）。
 [target.'cfg(unix)'.dependencies]
-rustix = { version = "1", features = ["stdio", "process", "event"] }
+rustix = { version = "1", features = ["stdio", "process", "event", "fs", "termios"] }
 # 被 `kill`、`pkill`、`timeout` 结束（SIGTERM、SIGINT、SIGHUP、SIGQUIT）时先还原终端再照信号结束（`quit_signals.rs`，2026-11-28
 # 审计第 4 条，照 LiteMiyu 的做法）。crossterm 已经带着它；用它的安全接口。
 signal-hook = { version = "0.3", default-features = false, features = ["iterator"] }
@@ -105,6 +106,10 @@ miyu-kernel = { git = "https://github.com/miyu-agent/miyu", rev = "d3ad1adbcfe15
 miyu-store = { git = "https://github.com/miyu-agent/miyu", rev = "d3ad1adbcfe1547536837c6e6e577fcf2449a5ac" }
 portable-pty = "0.9"
 vt100 = "0.16"
+
+# 开一对伪终端，测 shellhook 接回的是终端的真实设备（`shellhook/tty.rs`，issue #532）。
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { version = "1", features = ["pty"] }
 
 # 伪终端测试关窗以前把终端的 VEOF 关掉（`tests/support/hangup.rs`）：portable-pty 放下写的那一头时照它往里写回车加 Ctrl+D。
 [target.'cfg(target_os = "linux")'.dev-dependencies]

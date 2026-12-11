@@ -68,7 +68,7 @@ impl Session {
         let look = Look::new(terminal_colors());
         // kitty 键盘协议（同全屏 `main.rs`）：认得 Ctrl+回车（打断、插的话马上发，`turn/interject.rs`）。在开始读按键以前问，
         // 回话不让读按键读走；不认的终端不开。收工、出错时关（`RawMode`）。
-        if ratatui::crossterm::terminal::supports_keyboard_enhancement().unwrap_or(false) {
+        if crate::modes::keyboard()? {
             ratatui::crossterm::execute!(
                 io::stdout(),
                 PushKeyboardEnhancementFlags(KeyboardEnhancementFlags::DISAMBIGUATE_ESCAPE_CODES)

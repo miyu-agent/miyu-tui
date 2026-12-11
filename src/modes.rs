@@ -2,9 +2,10 @@
 //! 要结束的信号（`quit_signals.rs`）时照样关上。
 
 use std::io::{self, Write, stdout};
+use std::time::Duration;
 
 use ratatui::crossterm::event::{
-    DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste,
+    self, DisableBracketedPaste, DisableFocusChange, DisableMouseCapture, EnableBracketedPaste,
     EnableFocusChange, EnableMouseCapture, KeyboardEnhancementFlags, PopKeyboardEnhancementFlags,
     PushKeyboardEnhancementFlags,
 };
@@ -15,9 +16,16 @@ use crate::{pixel_mouse, pointer};
 /// 打开鼠标、括号粘贴；终端认得 kitty 键盘协议就打开，Shift+Enter 才分得出来。
 /// 返回有没有打开键盘协议，退出时照着关。光标的样子不碰，跟终端自己的设置（`tui.md`「输入框」第 4 条）。
 pub fn enter() -> io::Result<bool> {
-    let keyboard = terminal::supports_keyboard_enhancement().unwrap_or(false);
+    let keyboard = keyboard()?;
     on(keyboard)?;
     Ok(keyboard)
+}
+
+/// 终端认不认 kitty 键盘协议。crossterm 读不了这个终端的按键时报错：它问协议的循环遇到读不了只会空转、再也不返回
+/// （issue #532：macOS 上标准输入接的是 `/dev/tty`，kqueue 认不得）。
+pub fn keyboard() -> io::Result<bool> {
+    event::poll(Duration::ZERO)?;
+    Ok(terminal::supports_keyboard_enhancement().unwrap_or(false))
 }
 
 /// 打开鼠标、括号粘贴，`keyboard` 为真时再打开 kitty 键盘协议。
