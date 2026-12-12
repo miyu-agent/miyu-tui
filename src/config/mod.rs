@@ -354,10 +354,8 @@ pub struct Config {
     pub attachments: AttachLook,
     /// `@` 文件列表的数值（`resources/mention.json`）。
     pub mention: MentionLook,
-    /// 运行状态行的词库。
+    /// 运行状态行的词库：核心给的（`status.words`），读编进来的资源时是空的，连上核心以后换上；换语言、换主题重读别的时不动。
     pub pulse: Words,
-    /// 运行状态行人自己加的词（`tui.status_words*`，跟着配置流换；换语言、换主题重读词库时不动）。
-    pub status_words: crate::pulse::Own,
     /// 首页的吉祥物。
     pub mascot: Look,
     /// 第一次打开的引导的数值（`resources/oobe.json`）。
@@ -388,7 +386,7 @@ impl Config {
         Self::load(&table.find("zh").ok_or("languages.json 里没有中文")?, true).map(|c| *c)
     }
 
-    /// 读编译时带进来的那一份，照 `language` 挑界面上的字、命令的说明、运行状态行的词（蓝图「界面语言」）。
+    /// 读编译时带进来的那一份，照 `language` 挑界面上的字、命令的说明（蓝图「界面语言」）。
     ///
     /// 另起一个线程读，读好的装在堆上交回来（蓝图「量尺」的栈）：界面上的字那几份结构很大，serde 拆它们一层层的栈帧加起来
     /// 近 300 KB；在主线程上拆，摸过的栈页一直算在终端头上，线程完了它的栈当场还掉。读好的这一份二十几 KB，照值经几层传，每层
@@ -449,13 +447,7 @@ impl Config {
                 "attachments.json",
                 include_str!("../../resources/attachments.json"),
             )?,
-            pulse: localized(
-                "pulse.json",
-                &localize::shown(include_str!("../../resources/pulse.json")),
-                language,
-                &table,
-            )?,
-            status_words: crate::pulse::Own::default(),
+            pulse: Words::default(),
             mascot: parse("mascot.json", include_str!("../../resources/mascot.json"))?,
             oobe: parse("oobe.json", include_str!("../../resources/oobe.json"))?,
             themes: crate::theme::builtin()?,

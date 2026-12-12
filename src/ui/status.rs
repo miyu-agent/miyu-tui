@@ -36,7 +36,7 @@ pub fn draw(frame: &mut Frame, area: Rect, seen: &Seen, mascot: &mut MascotState
 
 /// 运行状态行的那一行（shellhook 也照它画，图纸 `shellhook.md`）：这一轮从 `start` 起跑、跑了 `ran`（等人确认、答题的
 /// 不算，发版前 check 2026-11-12 项目主人，`transcript/waited.rs`）、出过 `beat` 件事，在重试的带着给人看的那一句。`fixed` 是
-/// 不从词库挑、照写的词（`!` 命令还在跑时的「运行命令」）。
+/// 不从词库挑、照写的词（`!` 命令还在跑时的「运行命令」）。词库是核心给的，没有词（空的、还没拿到）时从点写起。
 pub fn pulse_line(
     (start, ran): (Instant, std::time::Duration),
     beat: usize,
@@ -45,9 +45,10 @@ pub fn pulse_line(
     config: &crate::config::Config,
 ) -> Line<'static> {
     let now = Instant::now();
-    let picked = pulse
-        .word_after(start, ran, beat, now, (&config.pulse, &config.status_words))
-        .to_string();
+    let picked = shown_word(
+        pulse.word_after(start, ran, beat, now, &config.pulse),
+        crate::sheet::read(|s| s.ascii),
+    );
     let word = fixed.map_or(picked, str::to_string);
     let layout = &config.layout;
     // 流光一直照原来工作区那一档的颜色，不跟着权限级别变（2026-10-17 项目主人：开放权限时整行变红不对）；照配色方案算、
@@ -75,6 +76,15 @@ pub fn pulse_line(
         spans.push(Span::styled(retry.to_string(), theme::warn()));
     }
     Line::from(spans)
+}
+
+/// 核心给的词画出来的样子：纯 ASCII 主题下照界面字的换法换（[`crate::ascii::plain`]，`…` 换成 `...`），别的原样。
+fn shown_word(word: &str, ascii: bool) -> String {
+    if ascii {
+        crate::ascii::plain(word).into_owned()
+    } else {
+        word.to_string()
+    }
 }
 
 /// 被流光扫的一整截：词连着点（[`swept`]，没写满的格子留空），空一格接这一轮的用时（2026-12-01 主人：原来用时补到词库里
@@ -233,7 +243,7 @@ pub struct Queued<'a> {
 mod tests {
     use ratatui::layout::Rect;
 
-    use super::{Queued, fitted, folded, pulse_text, queued, swept, toast_area};
+    use super::{Queued, fitted, folded, pulse_text, queued, shown_word, swept, toast_area};
     use crate::config::Config;
 
     #[test]
@@ -252,6 +262,47 @@ mod tests {
             "抽丝剥茧... 12s",
             "点写满了也只空一格"
         );
+    }
+
+    #[test]
+    fn no_words_from_the_core_start_the_line_at_the_dots() {
+        // 2026-12-12 主人：词包都停用了、也没写自定义词（核心给的是空的），或者旧核心拿不到：不写词，前面不留空。
+        let mut config = Config::builtin().unwrap();
+        config.pulse = crate::pulse::Words::default();
+        let mut pulse = crate::pulse::Pulse::new(1);
+        let start = std::time::Instant::now();
+        let ran = std::time::Duration::from_secs(12);
+        let line = super::pulse_line((start, ran), 0, None, (&mut pulse, None), &config);
+        let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
+        assert_eq!(text, ".   12s");
+        let retry = Some("重试 1/5：超时");
+        let line = super::pulse_line((start, ran), 0, retry, (&mut pulse, None), &config);
+        let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
+        assert!(text.starts_with(".   12s"), "重试照写：{text:?}");
+        assert!(text.ends_with("重试 1/5：超时"), "{text:?}");
+    }
+
+    #[test]
+    fn the_cores_words_are_drawn_and_made_plain_under_the_ascii_theme() {
+        let mut config = Config::builtin().unwrap();
+        config.pulse = crate::pulse::Words {
+            dwell_ms: [12_000, 12_000],
+            quiet_ms: 2000,
+            idle_ms: [30_000, 30_000],
+            tiers: vec![crate::pulse::Tier {
+                after: 0,
+                words: vec!["容我想想…".into()],
+            }],
+        };
+        let mut pulse = crate::pulse::Pulse::new(1);
+        let start = std::time::Instant::now();
+        let ran = std::time::Duration::from_secs(3);
+        let line = super::pulse_line((start, ran), 0, None, (&mut pulse, None), &config);
+        let text: String = line.spans.iter().map(|s| s.content.as_ref()).collect();
+        assert!(text.starts_with("容我想想…."), "核心给的词画上：{text:?}");
+        // 纯 ASCII 主题：照界面字的换法换（check 13 ①）。
+        assert_eq!(shown_word("容我想想…", true), "容我想想...");
+        assert_eq!(shown_word("容我想想…", false), "容我想想…");
     }
 
     #[test]

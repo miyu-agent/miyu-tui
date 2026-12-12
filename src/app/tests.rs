@@ -118,6 +118,7 @@ mod side_blocks;
 mod skill_word;
 mod spoken;
 mod status;
+mod status_words;
 mod switching;
 mod terminal_back;
 mod theme_auto;

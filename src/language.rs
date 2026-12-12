@@ -33,7 +33,7 @@ crate::from_json::record! { LanguageTable, deny { fallback, auto_summary, langua
 #[cfg_attr(test, derive(serde::Deserialize, PartialEq))]
 #[cfg_attr(test, serde(deny_unknown_fields))]
 pub struct Entry {
-    /// 代码：`text/<代码>.json`，`commands.json`、`pulse.json` 里的键。
+    /// 代码：`text/<代码>.json`，`commands.json` 里的键。
     pub code: String,
     /// 它自己的名字（`中文`、`English`、`日本語`），框里写这个。
     pub name: String,

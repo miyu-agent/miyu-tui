@@ -421,6 +421,10 @@ pub(super) async fn take(
         }
         return true;
     }
+    // 运行状态行的词库换了（「运行状态行和排队的消息」第 1 条）：整份交给界面；写坏了的不换（往下没有认它的，照旧丢掉）。
+    if let Some(Ok(words)) = super::status_words::pushed(message) {
+        return notify(Update::StatusWords(words));
+    }
     let reread = match message["method"].as_str() {
         Some("config.changed") => config::touches(params),
         Some("resync") => params["stream"] == "config",

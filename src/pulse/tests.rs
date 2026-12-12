@@ -3,7 +3,7 @@
 
 use std::time::{Duration, Instant};
 
-use super::{Own, Pulse, Tier, Words};
+use super::{Pulse, Tier, Words};
 
 /// 范围的两头一样：测试里停多久是定的。
 fn words() -> Words {
@@ -35,9 +35,8 @@ trait Word {
 
 impl Word for Pulse {
     fn word(&mut self, turn: Instant, beat: usize, now: Instant, words: &Words) -> &str {
-        let own = Own::default();
         let ran = now.saturating_duration_since(turn);
-        self.word_after(turn, ran, beat, now, (words, &own))
+        self.word_after(turn, ran, beat, now, words)
     }
 }
 
@@ -98,88 +97,85 @@ fn the_tier_counts_only_the_time_not_spent_waiting_on_a_person() {
     let w = words();
     let mut p = Pulse::new(7);
     let t0 = Instant::now();
-    p.word_after(t0, Duration::ZERO, 0, t0, (&w, &Own::default()));
+    p.word_after(t0, Duration::ZERO, 0, t0, &w);
     let ran = Duration::from_secs(20);
-    let word = p
-        .word_after(t0, ran, 0, at(t0, 61_000), (&w, &Own::default()))
-        .to_string();
+    let word = p.word_after(t0, ran, 0, at(t0, 61_000), &w).to_string();
     assert!(
         ["甲", "乙", "丙"].contains(&word.as_str()),
         "墙上过了 61 秒，等人等了 41 秒：还在第一档"
     );
 }
 
-/// 跑很多轮，每轮第一个词都记下：挑得到的都在里面。
-fn picks(own: &Own, ran: Duration) -> std::collections::BTreeSet<String> {
-    let w = words();
-    let mut p = Pulse::new(11);
-    let t0 = Instant::now();
-    (0..200u64)
-        .map(|i| {
-            let turn = at(t0, i);
-            p.word_after(turn, ran, 0, turn, (&w, own)).to_string()
-        })
-        .collect()
-}
-
-fn set(words: &[&str]) -> std::collections::BTreeSet<String> {
-    words.iter().map(|w| (*w).to_string()).collect()
-}
-
 #[test]
-fn own_words_join_the_shipped_ones_in_every_tier() {
-    // 2026-12-10 主人：自己加的词接在出厂词后面一起轮换，不分档。
-    let own = Own {
-        words: vec!["自加".into()],
-        only: false,
-    };
-    assert_eq!(
-        picks(&own, Duration::ZERO),
-        set(&["甲", "乙", "丙", "自加"])
-    );
-    assert_eq!(
-        picks(&own, Duration::from_secs(90)),
-        set(&["久一", "久二", "自加"])
-    );
-}
-
-#[test]
-fn only_own_words_replaces_the_shipped_ones_unless_there_are_none() {
-    // 「只用自己的」开着：只挑自己的；一个都没写的照旧用出厂词。
-    let own = Own {
-        words: vec!["自一".into(), "自二".into()],
-        only: true,
-    };
-    assert_eq!(picks(&own, Duration::ZERO), set(&["自一", "自二"]));
-    assert_eq!(picks(&own, Duration::from_secs(90)), set(&["自一", "自二"]));
-    let empty = Own {
-        words: Vec::new(),
-        only: true,
-    };
-    assert_eq!(picks(&empty, Duration::ZERO), set(&["甲", "乙", "丙"]));
-}
-
-#[test]
-fn the_two_settings_follow_what_the_core_hands_back() {
+fn the_words_come_from_what_the_core_hands_back() {
+    // 2026-12-12 主人：词库归核心（`status.words` 的回应、`status.words.changed` 的 `params`），回应里的 `language` 不看。
     use serde_json::json;
-    let mut own = Own::default();
-    own.apply(&json!({"items": {}}));
-    assert_eq!(own, Own::default(), "旧核心没这两项：照原样");
-    own.apply(&json!({"items": {
-        "tui.status_words": {"value": ["  自一 ", "", "   ", "自二"]},
-        "tui.status_words_only": {"value": true},
-    }}));
-    assert_eq!(
-        own,
-        Own {
-            words: vec!["自一".into(), "自二".into()],
-            only: true
-        },
-        "空的、全是空白的不算，两头的空白去掉"
+    let got = json!({
+        "language": "zh", "dwell_ms": [12000, 20000], "quiet_ms": 2000, "idle_ms": [30000, 45000],
+        "tiers": [{"after": 0, "words": ["深度求索", "思考中"]}, {"after": 30, "words": []}]
+    });
+    let words = Words::read(&got).expect("读得懂");
+    assert_eq!(words.dwell_ms, [12_000, 20_000]);
+    assert_eq!(words.tiers.len(), 2);
+    assert_eq!(words.tiers[0].words, ["深度求索", "思考中"]);
+    assert!(
+        words.tiers[1].words.is_empty(),
+        "词包都停用了的那一档是空的"
     );
-    own.apply(&json!({"items": {
-        "tui.status_words": {"value": null},
-        "tui.status_words_only": {"value": false},
-    }}));
-    assert_eq!(own, Own::default(), "删掉了的回到一个都没加");
+    assert!(
+        Words::read(&json!({"tiers": "坏的"})).is_err(),
+        "写坏的不换"
+    );
+}
+
+#[test]
+fn no_words_means_no_word_and_no_panic() {
+    // 拿不到词（旧核心、请求失败）、核心给的是空的：不写词，照旧能一直问下去。
+    let t0 = Instant::now();
+    let empty_tiers = Words {
+        tiers: vec![Tier {
+            after: 0,
+            words: Vec::new(),
+        }],
+        ..words()
+    };
+    for w in [Words::default(), empty_tiers] {
+        let mut p = Pulse::new(3);
+        for ms in [0, 500, 13_000, 31_000, 120_000] {
+            let ran = Duration::from_millis(ms);
+            assert_eq!(p.word_after(t0, ran, 0, at(t0, ms), &w), "", "{w:?}");
+        }
+    }
+}
+
+#[test]
+fn without_words_the_sweep_keeps_going_and_an_emptied_list_drops_the_word() {
+    // 没有词时流光、点照样走（照 `shown` 算）：不能每一帧都当刚换上，那样一直停在一个点、亮光不动。
+    let t0 = Instant::now();
+    let mut p = Pulse::new(3);
+    p.word(t0, 0, t0, &Words::default());
+    let since = p.shown();
+    p.word(t0, 0, at(t0, 1500), &Words::default());
+    assert_eq!(p.shown(), since, "亮光接着扫");
+    // 这一轮中间核心推来空的（词包都停用了）：刚才写着的词去掉。
+    let mut p = Pulse::new(3);
+    assert!(!p.word(t0, 0, t0, &words()).is_empty());
+    assert_eq!(p.word(t0, 0, at(t0, 500), &Words::default()), "");
+}
+
+#[test]
+fn new_words_from_the_core_are_picked_at_once() {
+    // 推来新的一份（改了自定义词、换了语言）：刚才那个词不在里面了，停够了就换成新的里的。
+    let t0 = Instant::now();
+    let mut p = Pulse::new(5);
+    let first = p.word(t0, 0, t0, &words()).to_string();
+    assert!(["甲", "乙", "丙"].contains(&first.as_str()));
+    let fresh = Words {
+        tiers: vec![Tier {
+            after: 0,
+            words: vec!["新词".into()],
+        }],
+        ..words()
+    };
+    assert_eq!(p.word(t0, 0, at(t0, 12_000), &fresh), "新词");
 }

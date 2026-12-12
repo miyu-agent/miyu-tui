@@ -39,7 +39,7 @@ const TOP_TAG: u64 = TAG_BASE - 27;
 /// 读输入历史列表两项的请求编号（发版前 check 第 52 条）：单问，同按键模式（`TAG_BASE - 28` 到 `- 30` 是 `export.rs` 估算的三条，
 /// `- 34` 是它存文件的）。
 const HISTORY_TAG: u64 = TAG_BASE - 36;
-/// 读运行状态行自己加的词那两项的请求编号（「运行状态行和排队的消息」第 1b 条）：单问，同按键模式。
+/// 要运行状态行的词库（`status.words`，「运行状态行和排队的消息」第 1 条）的请求编号。
 const STATUS_WORDS_TAG: u64 = TAG_BASE - 37;
 /// 新会话开局的级别：只看开局只读（核心的配置项）；常用的那一级恒为完全放开（核心 AUD-4 删了 `permission.level`，再读
 /// 回 `unknown_config_key`，整个 `config.get` 失败）。
@@ -64,13 +64,20 @@ impl App {
                 self.ask_config(ABOVE_TAG, &[crate::config::slots::ABOVE_KEY]);
                 self.ask_config(TOP_TAG, &[crate::config::slots::TOP_KEY]);
                 self.ask_config(HISTORY_TAG, &Layout::HISTORY_KEYS);
-                self.ask_config(STATUS_WORDS_TAG, &crate::pulse::Own::KEYS);
                 let mut keys = crate::theme::choice::Choice::KEYS.to_vec();
                 keys.push(crate::theme::choice::SEED_KEY);
                 self.ask_config(THEME_TAG, &keys);
                 self.ask_config(LEVEL_TAG, &LEVEL_KEYS);
                 self.ask_config(CHAT_TAG, &["models.chat"]);
+                // 运行状态行的词库：连上、配置流重订以后都要一次（之后靠核心推）。
+                self.link
+                    .core
+                    .send(crate::core::status_words::ask(STATUS_WORDS_TAG));
                 false
+            }
+            Update::StatusWords(words) => {
+                self.config.pulse = words.clone();
+                true
             }
             // 默认的聊天模型：读到了照它要底栏的模型资料（`effort.rs`）。
             Update::Answer { tag, result } if *tag == CHAT_TAG => {
@@ -101,9 +108,12 @@ impl App {
                 }
                 true
             }
+            // 旧核心不认、拿不到的：词那一格空着（原来有的照旧）。
             Update::Answer { tag, result } if *tag == STATUS_WORDS_TAG => {
-                if let Ok(got) = result {
-                    self.config.status_words.apply(got);
+                if let Ok(got) = result
+                    && let Ok(words) = crate::pulse::Words::read(got)
+                {
+                    self.config.pulse = words;
                 }
                 true
             }
@@ -152,12 +162,11 @@ impl App {
         }
     }
 
-    /// 照读到的终端配置项办（先画后连时照上次记下的，`look.rs`）：图标、时间线、吉祥物的开关、按键模式、运行状态行自己加的词、
-    /// 主题、开局级别；没有的照旧。
+    /// 照读到的终端配置项办（先画后连时照上次记下的，`look.rs`）：图标、时间线、吉祥物的开关、按键模式、主题、开局级别；
+    /// 没有的照旧。
     pub(super) fn apply_head_settings(&mut self, got: &Value) {
         self.take_icons(got);
         self.apply_layout_settings(got);
-        self.config.status_words.apply(got);
         self.take_theme(got);
         self.default_level(got);
     }

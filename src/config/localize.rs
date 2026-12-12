@@ -1,5 +1,5 @@
-//! 写了几种语言的资源（蓝图 `tui.md`「界面语言」）：界面上的字一种语言一份（`text/<代码>.json`），命令的说明、运行状态行
-//! 的词在同一份 JSON 里每种语言各写一份，读的时候挑界面语言那一种，读出来和只写一种的一样。
+//! 写了几种语言的资源（蓝图 `tui.md`「界面语言」）：界面上的字一种语言一份（`text/<代码>.json`），命令的说明在同一份
+//! JSON 里每种语言各写一份，读的时候挑界面语言那一种，读出来和只写一种的一样。
 
 use crate::language::{Language, LanguageTable};
 
@@ -39,7 +39,7 @@ pub(super) fn summary(language: &Language) -> Result<super::timeline::Summary, S
         .map_err(|e| format!("resources/{name} 的 summary 读不懂：{e}"))
 }
 
-/// 写了几种语言的（只拿表里的语言代码做键的一格）挑 `language` 那一种，再照 `T` 读（命令的说明、运行状态行的词）。
+/// 写了几种语言的（只拿表里的语言代码做键的一格）挑 `language` 那一种，再照 `T` 读（命令的说明）。
 /// 界面上的字的原文（JSON）：纯 ASCII 主题下先换成 ASCII（`ascii.rs`，check 13 ①），别的原样。换主题时重读（`app/language.rs`）。
 pub(super) fn shown(json: &str) -> std::borrow::Cow<'_, str> {
     if crate::sheet::read(|s| s.ascii) {
@@ -119,7 +119,7 @@ mod tests {
 
     #[test]
     fn every_localized_entry_is_written_in_every_language() {
-        // 命令的说明、运行状态行的词：每处每种语言都写了，少写的当场报（加一种语言时漏了哪处一眼看得到）。
+        // 命令的说明：每处每种语言都写了，少写的当场报（加一种语言时漏了哪处一眼看得到）。
         let table = LanguageTable::builtin().unwrap();
         fn walk(v: &serde_json::Value, at: &str, table: &LanguageTable, missing: &mut Vec<String>) {
             match v {
@@ -145,20 +145,13 @@ mod tests {
             }
         }
         let mut missing = Vec::new();
-        for (name, json) in [
-            (
-                "commands.json",
-                include_str!("../../resources/commands.json"),
-            ),
-            ("pulse.json", include_str!("../../resources/pulse.json")),
-        ] {
-            walk(
-                &serde_json::from_str(json).unwrap(),
-                name,
-                &table,
-                &mut missing,
-            );
-        }
+        let commands = include_str!("../../resources/commands.json");
+        walk(
+            &serde_json::from_str(commands).unwrap(),
+            "commands.json",
+            &table,
+            &mut missing,
+        );
         assert!(missing.is_empty(), "没写的：{missing:?}");
     }
 
@@ -173,10 +166,6 @@ mod tests {
             .find(|c| c.name == "undo")
             .unwrap();
         assert!(undo.summary.starts_with("Undo"), "{}", undo.summary);
-        assert!(
-            en.pulse.tiers[0].words.iter().all(|w| w.is_ascii()),
-            "英文的词"
-        );
         assert_eq!(en.text.language_switched, "Interface language: English");
         let zh = *Config::load(&table.find("zh").unwrap(), true).unwrap();
         assert!(
@@ -189,8 +178,8 @@ mod tests {
         assert_eq!(ja.text.language_switched, "表示言語：日本語");
         assert_eq!(ja.language, table.find("ja").unwrap());
         assert!(
-            ja.pulse.tiers[0].words.iter().all(|w| !w.is_ascii()),
-            "日文的词"
+            ja.pulse.tiers.is_empty(),
+            "运行状态行的词是核心给的，编进来的没有"
         );
     }
 }

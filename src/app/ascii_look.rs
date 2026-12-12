@@ -43,7 +43,6 @@ impl App {
         if let Ok(fresh) = Config::load(&self.config.language.clone(), self.config.auto) {
             self.config.text = fresh.text;
             self.config.commands = fresh.commands;
-            self.config.pulse = fresh.pulse;
             // 核心认的命令的说明合在命令表里：再问一次
             self.ask_catalog();
         }

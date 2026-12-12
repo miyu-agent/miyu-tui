@@ -238,6 +238,7 @@ impl Transcript {
             | Update::Retitling
             | Update::Sessions(_)
             | Update::HeadConfig(_)
+            | Update::StatusWords(_)
             | Update::Human(_)
             | Update::ToolsChanged
             | Update::Notice(_)

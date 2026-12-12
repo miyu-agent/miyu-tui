@@ -133,42 +133,38 @@ fn the_terminals_look_items_move_to_an_appearance_page_after_general() {
 }
 
 #[test]
-fn the_status_words_stay_on_the_terminals_package_page() {
-    // 2026-12-10 主人：运行状态行自定义词「放软件包里吧」；终端别的配置项照旧挪到通用页。
-    let item = |key: &str| json!({"key": key, "control": "toggle", "layers": ["system"], "name": key, "page": "packages", "group": "tui"});
+fn the_cores_status_line_group_is_drawn_on_general_as_it_is() {
+    // 2026-12-12 主人：运行状态行的自定义词归核心（`ui.status_words`，通用页「运行状态行」一组 `status_line`），终端照 schema
+    // 原样画，不另做特判；终端自己的配置项照旧挪到通用页，软件包页不再留终端那一组。
     let s = Schema::read(&json!({
         "pages": [{"id": "general", "name": "通用"}, {"id": "packages", "name": "软件包"}],
         "groups": [{"id": "display", "name": "显示", "page": "general"},
-                   {"id": "im", "name": "接入通讯平台", "page": "packages"},
+                   {"id": "status_line", "name": "运行状态行", "page": "general"},
                    {"id": "tui", "name": "终端界面", "page": "packages"},
                    {"id": "say", "name": "朗读", "page": "packages"}],
         "items": [
-            item("tui.keys"),
-            item("tui.status_words"),
-            item("tui.status_words_only"),
-            {"key": "im.listen", "control": "number", "layers": ["system"], "name": "端口", "page": "packages", "group": "im"},
+            {"key": "ui.status_words", "control": "list", "type": "list", "element": "text", "layers": ["system"],
+             "name": "自定义词", "page": "general", "group": "status_line"},
+            {"key": "tui.keys", "control": "toggle", "layers": ["system"], "name": "按键", "page": "packages", "group": "tui"},
             {"key": "say.voice", "control": "text", "layers": ["system"], "name": "音色", "page": "packages", "group": "say"}
         ]
     }));
+    assert_eq!(s.group_names("general"), ["运行状态行", "终端界面"]);
+    assert_eq!(s.group_names("packages"), ["朗读"]);
+    let words = s.items.iter().position(|i| i.key == "ui.status_words");
+    let words = words.expect("自定义词那一项在");
+    let at = s.groups.iter().position(|g| g.id == "status_line").unwrap();
+    assert_eq!(&s.rows("general")[..2], [Row::Group(at), Row::Item(words)]);
+    let item = &s.items[words];
     assert_eq!(
-        s.group_names("general"),
-        ["终端界面"],
-        "显示一组没有项，不列"
+        (item.kind.as_str(), item.element.as_str()),
+        ("list", "text")
     );
-    assert_eq!(
-        s.group_names("packages"),
-        ["接入通讯平台", "终端界面", "朗读"],
-        "包的先后不变"
+    assert!(
+        crate::settings::pages::list::editable(item),
+        "照一般的文字列表开窗改"
     );
-    let page = |key: &str| {
-        s.items
-            .iter()
-            .find(|i| i.key == key)
-            .map(|i| i.page.clone())
-    };
-    assert_eq!(page("tui.keys").as_deref(), Some("general"));
-    assert_eq!(page("tui.status_words").as_deref(), Some("packages"));
-    assert_eq!(page("tui.status_words_only").as_deref(), Some("packages"));
+    assert!(item.writable());
 }
 
 #[test]

@@ -48,6 +48,7 @@ pub use spoken::{order_key as session_order_key, sort as sort_sessions};
 mod snapshot;
 mod spawn;
 mod start_words;
+pub mod status_words;
 pub use start_words::StartRefusal;
 mod streams;
 mod switch;

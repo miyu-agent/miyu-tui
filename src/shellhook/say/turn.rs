@@ -13,6 +13,8 @@ const TIMELINE_TAG: u64 = 1;
 const TERMINAL_TAG: u64 = 2;
 /// 同上：配色那几项。
 const THEME_TAG: u64 = 3;
+/// 同上：运行状态行的词库（`status.words`，同全屏 `head_settings.rs`）。
+const STATUS_WORDS_TAG: u64 = 4;
 
 /// 主循环等的东西。
 pub enum Incoming {
@@ -274,14 +276,23 @@ impl Turn {
                 super::settings::get(core, THEME_TAG, super::look::Look::keys());
                 core.send(Command::ListPersonas);
                 super::settings::get(core, TIMELINE_TAG, super::settings::layout_keys());
+                core.send(crate::core::status_words::ask(STATUS_WORDS_TAG));
             }
             Update::Answer { tag, result } if tag == TIMELINE_TAG => {
                 if let Ok(got) = result {
                     config.timeline.apply(&got);
                     config.layout.apply_keys(&got);
-                    config.status_words.apply(&got);
                 }
             }
+            // 运行状态行的词库：回应、推来的整份换上；旧核心不认的空着。
+            Update::Answer { tag, result } if tag == STATUS_WORDS_TAG => {
+                if let Ok(got) = result
+                    && let Ok(words) = crate::pulse::Words::read(&got)
+                {
+                    config.pulse = words;
+                }
+            }
+            Update::StatusWords(words) => config.pulse = words,
             Update::Answer { tag, result } if tag == THEME_TAG => {
                 self.look.configured(result.as_ref().ok());
             }

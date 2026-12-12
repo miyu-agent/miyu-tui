@@ -3,8 +3,8 @@
 use crate::config::Config;
 use crate::core::{Command, Core};
 
-/// 界面语言照 `ui.language`（同全屏 `app/language.rs`）：写了一种语言的换成它，`auto` 照系统的；界面上的字、运行状态行的
-/// 词、工具的显示名都换。
+/// 界面语言照 `ui.language`（同全屏 `app/language.rs`）：写了一种语言的换成它，`auto` 照系统的；界面上的字、工具的显示名
+/// 都换（运行状态行的词核心照新语言推，`turn.rs`）。
 pub(super) fn language(code: &str, config: &mut Config, core: &Core) {
     let next = match config.language_table.find(code) {
         Some(language) if code != "auto" => language,
@@ -18,19 +18,15 @@ pub(super) fn language(code: &str, config: &mut Config, core: &Core) {
     }
     if let Ok(fresh) = Config::load(&next, code == "auto") {
         config.text = fresh.text;
-        config.pulse = fresh.pulse;
         config.language = next.clone();
         core.send(Command::FetchHuman(next.code().to_string()));
     }
 }
 
-/// 盖在 `layout`、`timeline` 上要读的几项：时间线的、按键模式（同全屏 `apply_layout_settings`；吉祥物 shell 里不画），
-/// 和运行状态行自己加的词。
+/// 盖在 `layout`、`timeline` 上要读的几项：时间线的、按键模式（同全屏 `apply_layout_settings`；吉祥物 shell 里不画）。
 pub(super) fn layout_keys() -> Vec<&'static str> {
     let mut keys = crate::config::Timeline::KEYS.to_vec();
     keys.push(crate::config::Layout::KEYS_KEY);
-    // 运行状态行自己加的词（同全屏 `head_settings.rs`）。
-    keys.extend(crate::pulse::Own::KEYS);
     keys
 }
 

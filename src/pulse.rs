@@ -1,17 +1,15 @@
 //! 运行状态行的词（蓝图 `tui.md`「运行状态行和排队的消息」第 1 条）：中性的词，按这一轮跑了多久分档。
 //! 事件（新的一步、想完、工具结果、开始写回答）来得很快，一串算一阵，安静下来这一阵才算完，完了换一个词；
 //! 一个词至少停一会儿（随机），没停够等停够；没有事件时待久了也换（随机）。不连着重复刚才那个，
-//! 新的一轮从头挑。词库在 `resources/pulse.json`，人自己加的词接在后面（[`Own`]）。
+//! 新的一轮从头挑。词库是核心给的（`status.words` 的回应、`status.words.changed` 推来的，出厂词、词包、人的自定义词核心
+//! 已经合好）；拿不到、是空的就不写词。
 
 use std::time::{Duration, Instant};
 
-mod own;
-pub use own::Own;
+use serde_json::Value;
 
 /// 一档：这一轮跑了 `after` 秒以后用这些词。
-#[derive(Debug, Clone)]
-#[cfg_attr(test, derive(serde::Deserialize, PartialEq))]
-#[cfg_attr(test, serde(deny_unknown_fields))]
+#[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Tier {
     /// 这一轮跑了几秒以后用这一档。
     pub after: u64,
@@ -19,12 +17,11 @@ pub struct Tier {
     pub words: Vec<String>,
 }
 
-crate::from_json::record! { Tier, deny { after, words } }
+crate::from_json::record! { Tier { after, words } }
 
-/// 词库（`resources/pulse.json`）。范围都是 `[最小, 最大]` 毫秒，每换上一个词在里面随机定一次。
-#[derive(Debug, Clone)]
-#[cfg_attr(test, derive(serde::Deserialize, PartialEq))]
-#[cfg_attr(test, serde(deny_unknown_fields))]
+/// 词库（核心 `status.words` 的回应）。范围都是 `[最小, 最大]` 毫秒，每换上一个词在里面随机定一次。回应里别的格（`language`
+/// 这类）不看。还没拿到的是空的（[`Default`]）：一个词都没有。
+#[derive(Debug, Clone, Default, PartialEq, Eq)]
 pub struct Words {
     /// 一个词至少停多久：一阵事件完了，没停够也要等停够再换。
     pub dwell_ms: [u64; 2],
@@ -36,10 +33,19 @@ pub struct Words {
     pub tiers: Vec<Tier>,
 }
 
-crate::from_json::record! { Words, deny { dwell_ms, quiet_ms, idle_ms, tiers } }
+crate::from_json::record! { Words { dwell_ms, quiet_ms, idle_ms, tiers } }
 
 impl Words {
-    /// 这一轮跑了 `ran` 该用哪一档的出厂词：`after` 不超过它的最后一档；都超过的用第一档。
+    /// 读核心交回的（`status.words` 的回应、`status.words.changed` 的 `params`）。
+    ///
+    /// # Errors
+    ///
+    /// 形状不对（核心写坏了）：调的地方不换，原来那份照旧用。
+    pub fn read(got: &Value) -> serde_json::Result<Words> {
+        crate::from_json::from_value(got.clone())
+    }
+
+    /// 这一轮跑了 `ran` 该用哪一档的词：`after` 不超过它的最后一档；都超过的用第一档；一档都没有的是空的。
     fn pool(&self, ran: Duration) -> &[String] {
         let secs = ran.as_secs();
         self.tiers
@@ -88,14 +94,14 @@ impl Pulse {
     }
 
     /// 这一刻写哪个词。`turn` 是这一轮开始的时刻（只用来认是不是新的一轮），`ran` 是这一轮跑了多久（等人确认、答题的
-    /// 不算，照它分档），`beat` 是这一轮到现在出过几件事（只增不减）；`own` 是人自己加的词。
+    /// 不算，照它分档），`beat` 是这一轮到现在出过几件事（只增不减）。词库是空的（还没拿到、核心给的就是空的）交回空的。
     pub fn word_after(
         &mut self,
         turn: Instant,
         ran: Duration,
         beat: usize,
         now: Instant,
-        (words, own): (&Words, &Own),
+        words: &Words,
     ) -> &str {
         if self.turn != Some(turn) {
             self.turn = Some(turn);
@@ -117,7 +123,15 @@ impl Pulse {
             self.last_event = None;
             self.due = true;
         }
-        let pool = own.pool(words.pool(ran));
+        let pool: Vec<&String> = words.pool(ran).iter().collect();
+        // 没有词（还没拿到、核心给的是空的）：不写词，刚才写着的也去掉；流光和点照换成没有词的那一刻起算，不每一帧从头来。
+        if pool.is_empty() {
+            if !self.word.is_empty() || self.shown.is_none() {
+                self.word.clear();
+                self.shown = Some(now);
+            }
+            return &self.word;
+        }
         let held = self
             .shown
             .map_or(Duration::MAX, |s| now.saturating_duration_since(s));

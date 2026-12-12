@@ -70,13 +70,11 @@ fn picked(json: &str, code: &str, ascii: bool) -> String {
 }
 
 #[test]
-fn commands_and_pulse_read_the_same() {
+fn commands_read_the_same() {
     for code in ["zh", "en", "ja"] {
         for ascii in [false, true] {
             let commands = picked(include_str!("../../resources/commands.json"), code, ascii);
             check::<crate::commands::Commands>(&format!("commands.json {code} {ascii}"), &commands);
-            let pulse = picked(include_str!("../../resources/pulse.json"), code, ascii);
-            check::<crate::pulse::Words>(&format!("pulse.json {code} {ascii}"), &pulse);
         }
     }
 }

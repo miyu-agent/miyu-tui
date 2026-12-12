@@ -118,8 +118,6 @@ const NEW_SESSION: &str = "new_session";
 const AUTO_PICK: &str = "tui.auto_pick";
 /// 终端自己的配置项的键打头的那一截（终端软件包的编号）。
 const OWN: &str = "tui.";
-/// 终端自己的配置项里留在「软件包」页终端那一页的：运行状态行自定义词（2026-12-10 主人：「放软件包里吧」）。
-const STAY_IN_PACKAGE: &str = "tui.status_words";
 
 /// 终端自己的配置项里另分一组的：键的开头、组的编号、放哪一页（「配置页」第 33 条，2026-10-11 项目主人：时间线单独一个
 /// 标题，吉祥物也分出去；2026-10-14：主题、吉祥物、图标单开一页「外观」，时间线留在通用）。组照这个先后排。
@@ -211,37 +209,16 @@ impl Schema {
     }
 
     /// 终端自己的配置项（`tui.` 开头，核心排在「软件包」页这个包那一组）挪到「通用」页，组照旧（「配置页」第 33 条，
-    /// 2026-10-10 项目主人）。运行状态行自定义词留在「软件包」页终端那一页（[`STAY_IN_PACKAGE`]）：原来那一组挪走了，
-    /// 「软件包」页上另留一份同编号、同名字的组，紧跟在原来那一组后面，包的先后不变。
+    /// 2026-10-10 项目主人）。运行状态行的自定义词是核心的配置项（`ui.status_words`，通用页「运行状态行」一组），照 schema
+    /// 原样画，不在这里。
     fn own_items_to_general(&mut self) {
         let mut moved = Vec::new();
-        let mut stays = Vec::new();
         for item in self.items.iter_mut().filter(|i| i.key.starts_with(OWN)) {
-            if item.key.starts_with(STAY_IN_PACKAGE) {
-                stays.push((item.group.clone(), item.page.clone()));
-                continue;
-            }
             item.page = GENERAL.to_string();
             moved.push(item.group.clone());
         }
-        let mut kept = Vec::new();
-        for (at, group) in self.groups.iter_mut().enumerate() {
-            if !moved.contains(&group.id) {
-                continue;
-            }
-            if let Some((_, page)) = stays.iter().find(|(id, _)| *id == group.id) {
-                kept.push((
-                    at + 1,
-                    Group {
-                        page: page.clone(),
-                        ..group.clone()
-                    },
-                ));
-            }
+        for group in self.groups.iter_mut().filter(|g| moved.contains(&g.id)) {
             group.page = GENERAL.to_string();
-        }
-        for (at, group) in kept.into_iter().rev() {
-            self.groups.insert(at, group);
         }
     }
 

@@ -103,7 +103,7 @@ impl App {
         self.use_language(next, auto, false);
     }
 
-    /// 换成 `next`（`auto`：是自动那一档）：界面上的字、命令的说明、运行状态行的词、工具的显示名照它；`announce`
+    /// 换成 `next`（`auto`：是自动那一档）：界面上的字、命令的说明、工具的显示名照它；`announce`
     /// 时提示一句换成了哪种。
     fn use_language(&mut self, next: Language, auto: bool, announce: bool) {
         let Ok(fresh) = Config::load(&next, auto) else {
@@ -113,7 +113,7 @@ impl App {
         self.config.commands = fresh.commands;
         // 核心认的命令的说明照新的语言：再问一次（换上以前列表里先没有它们）。
         self.ask_catalog();
-        self.config.pulse = fresh.pulse;
+        // 运行状态行的词不在这里换：核心照这个连接的新语言推 `status.words.changed`（「运行状态行和排队的消息」第 1 条）。
         self.link
             .core
             .send(Command::FetchHuman(next.code().to_string()));

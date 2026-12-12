@@ -111,6 +111,8 @@ pub enum Update {
     PackageProgress(Progress),
     /// 配置里头要的几项（界面语言、金额排最前的币种）：连上时读一次，别处改了再读（「界面语言」）。
     HeadConfig(HeadConfig),
+    /// 运行状态行的词库换了（推来的 `status.words.changed`）：整份换上。
+    StatusWords(crate::pulse::Words),
     /// 会话列表（[`Command::ListSessions`] 的回应）：只有主会话，照核心交回的先后。
     Sessions(Vec<SessionInfo>),
     /// 改名成了：弹一句提示，标题照推送换（蓝图「改名」第 3 条）。
