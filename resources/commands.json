@@ -124,7 +124,8 @@
         "en": "Start a new session",
         "ja": "新しいセッションを開始する"
       },
-      "run": "new"
+      "run": "new",
+      "args": true
     },
     {
       "name": "delete",
@@ -145,7 +146,8 @@
         "en": "List sessions and switch to one",
         "ja": "セッション一覧を表示して切り替える"
       },
-      "run": "sessions"
+      "run": "sessions",
+      "args": true
     },
     {
       "name": "jump",
@@ -172,7 +174,8 @@
         "en": "Which persona the new session uses; can change before it starts",
         "ja": "新しいセッションのペルソナ：始まる前なら変えられる"
       },
-      "run": "persona"
+      "run": "persona",
+      "args": true
     },
     {
       "name": "preset",
@@ -181,7 +184,8 @@
         "en": "Which preset the new session uses; can change before it starts",
         "ja": "新しいセッションのプリセット：始まる前なら変えられる"
       },
-      "run": "preset"
+      "run": "preset",
+      "args": true
     },
     {
       "name": "workspace",

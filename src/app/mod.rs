@@ -24,6 +24,7 @@ mod drawer_attach;
 mod dream;
 mod effort;
 mod export;
+mod named;
 pub use export::{ExportBox, Preview, Use};
 mod files_page;
 mod frame;

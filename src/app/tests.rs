@@ -29,7 +29,7 @@ fn new_session_uses_defaults_without_opening_persona_box_and_command_opens_it() 
     assert!(app.boxes.panel.is_none(), "新会话不自动弹人格框");
     assert_eq!(app.talk.persona.chosen.as_deref(), Some(""));
     // `/persona` 手动开框，前面照样加「无人格」；核心的新列表到了照它换，光标不越界。
-    app.pick_command(Kind::Persona);
+    app.pick_command(Kind::Persona, None);
     let Some(super::Panel::Pick { kind, selected }) = app.boxes.panel else {
         panic!("/persona 应打开人格框：{:?}", app.boxes.panel);
     };
@@ -68,7 +68,7 @@ fn persona_command_allows_picking_and_sets_default_on_enter() {
     app.boxes.welcome_known = true;
     app.listed(Kind::Persona, vec![persona("pirate", "海盗")]);
     assert!(app.boxes.panel.is_none(), "没连上也不自动弹人格框");
-    app.pick_command(Kind::Persona);
+    app.pick_command(Kind::Persona, None);
     assert!(
         matches!(
             app.boxes.panel,

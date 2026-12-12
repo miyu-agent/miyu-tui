@@ -15,11 +15,15 @@ use crate::session_list::SessionList;
 use crate::transcript::Transcript;
 
 impl App {
-    /// 开框，向核心要列表；交回来以前框里写「正在读」。
-    pub(super) fn open_sessions(&mut self) {
+    /// 开框，向核心要列表；`word` 是 `/sessions 名字` 带的那个词（认得出唯一一个就直接切，不然填进搜索框）。
+    pub(super) fn open_sessions(&mut self, word: Option<&str>) {
         if !self.reachable() {
             return;
         }
+        let want = word
+            .map(str::trim)
+            .filter(|w| !w.is_empty())
+            .map(str::to_string);
         // 这次启动里开过的：先照上次交回的画，交回新的再换（第 2 条：核心每列一次都把日志整份读一遍，会话多了慢）。
         let mut list = SessionList {
             current: self.talk.transcript.session.clone(),
@@ -31,6 +35,18 @@ impl App {
         }
         // 订着会话列表（核心 9-5）的，手上这一份一直是新的，不用再要；还没有的（老核心）照旧要一次。
         let fresh = self.talk.sessions_seen.is_some();
+        if fresh && let Some(want) = want {
+            if let Some(found) = list.only(&want) {
+                let id = found.session.clone();
+                if self.talk.transcript.session.as_deref() != Some(id.as_str()) {
+                    self.switch_session(id);
+                }
+                return;
+            }
+            list.typed(want);
+        } else {
+            list.want = want;
+        }
         self.boxes.session_list = Some(list);
         self.boxes.panel = Some(Panel::Sessions);
         if !fresh {
@@ -77,6 +93,17 @@ impl App {
         self.note_last();
         if let Some(list) = &mut self.boxes.session_list {
             list.replace(all);
+            if let Some(want) = list.want.take() {
+                match list.only(&want).map(|s| s.session.clone()) {
+                    Some(id) => {
+                        self.close_sessions();
+                        if self.talk.transcript.session.as_deref() != Some(id.as_str()) {
+                            self.switch_session(id);
+                        }
+                    }
+                    None => list.typed(want),
+                }
+            }
         }
         self.titles_from_list();
         self.repoint_pick();

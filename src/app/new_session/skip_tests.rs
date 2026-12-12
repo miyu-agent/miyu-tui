@@ -1,13 +1,14 @@
-//! 新会话不问人格、预设（蓝图「新会话：人格、工作区」第 1a 条，2026-10-22 项目主人）：开着时照默认的选、不开框；设置
-//! 晚到时开着的框收掉；默认的预设用不了照旧开框。
+//! 新会话直接使用默认人格和预设（不再自动弹框）；默认预设不可用时才弹预设框。
+//! 同时测 `/persona`、`/preset` 框里 `Enter` 切换并设默认、`s`/`Ctrl+S` 只切换当前会话。
+
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use serde_json::Value;
 
 use super::super::Panel;
 use super::super::test_support::app;
 use super::Kind;
 use crate::core::{Command, Persona};
 use crate::transcript::Link;
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
-use serde_json::Value;
 
 fn row(id: &str, problem: Option<&str>) -> Persona {
     Persona {
@@ -41,7 +42,7 @@ fn a_new_session_takes_the_defaults_without_asking_when_told_to() {
     assert_eq!(app.talk.persona.chosen.as_deref(), Some("captain"));
     assert_eq!(app.talk.preset.chosen.as_deref(), Some("work"));
     // `/new`：照样不问。
-    app.forget_picks();
+    app.forget_picks_with(None);
     app.listed(
         Kind::Persona,
         vec![row("pirate", None), row("captain", None)],
@@ -94,7 +95,7 @@ fn enter_sets_default_and_s_switches_only_for_persona_and_preset() {
     let _ = drain(&mut sent);
 
     // `/persona` 打开后对第 2 行（captain，第 0 行是无人格）按 `s`：只切换当前会话，不写默认。
-    app.pick_command(Kind::Persona);
+    app.pick_command(Kind::Persona, None);
     app.pick_key(
         Kind::Persona,
         2,
@@ -108,8 +109,8 @@ fn enter_sets_default_and_s_switches_only_for_persona_and_preset() {
         got
     );
 
-    // 按 `Enter` 选第 0 行（无人格）：切换且清空 `persona.default`。
-    app.pick_command(Kind::Persona);
+    // 按 `Enter` 选第 0 行（无人格）：切换且把 `persona.default` 写成 null。
+    app.pick_command(Kind::Persona, None);
     app.pick_key(
         Kind::Persona,
         0,
@@ -122,7 +123,20 @@ fn enter_sets_default_and_s_switches_only_for_persona_and_preset() {
             c,
             Command::SetDefault { key, value } if key == "persona.default" && *value == Value::Null
         )),
-        "选无人格按 Enter 清空默认：{:?}",
+        "选无人格按 Enter 写 null 默认：{:?}",
+        got
+    );
+
+    // `/preset work` 带名字直接切：同 Enter 写 `preset.default`。
+    app.pick_command(Kind::Preset, Some("work"));
+    assert_eq!(app.talk.preset.chosen.as_deref(), Some("work"));
+    let got = drain(&mut sent);
+    assert!(
+        got.iter().any(|c| matches!(
+            c,
+            Command::SetDefault { key, value } if key == "preset.default" && *value == Value::String("work".into())
+        )),
+        "/preset 名字直接切并写默认：{:?}",
         got
     );
 }

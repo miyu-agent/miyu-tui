@@ -58,6 +58,17 @@ pub struct Pick {
     /// 最近那个会话用的（`Some(None)` 是它没带）：起来时先照记下的（`look.rs`），会话列表到了照它换。会话列表还没到时
     /// 首页照它画、框照它停，不先闪默认人格的头像（2026-10-19 项目主人报：无人格也闪一帧头像）。
     pub last: Option<Option<String>>,
+    /// 列表尚未读到时收到的 `/persona [词]`、`/preset [词]` 或 `/new [预设]`：列表一到立即匹配或开框。
+    pub want: Option<QueuedPick>,
+}
+
+/// 列表尚未读到时排队的选择请求。
+#[derive(Debug, Clone)]
+pub struct QueuedPick {
+    /// 附带的筛选词；`None` 表示直接开框。
+    pub word: Option<String>,
+    /// 命中时是否同步写进全局默认（`/persona 词`、`/preset 词` 为 `true`，`/new 预设` 为 `false`）。
+    pub default: bool,
 }
 
 impl Pick {
@@ -150,6 +161,9 @@ impl App {
         crate::transcript::set_names(kind == Kind::Persona, names);
         self.pick_mut(kind).list = Some(list);
         self.refit_pick(kind);
+        if let Some(want) = self.pick_mut(kind).want.take() {
+            self.run_queued_pick(kind, want);
+        }
         self.ask_next();
     }
 
@@ -270,7 +284,7 @@ impl App {
             Pressed::Escape if !self.not_opened() || self.pick(kind).chosen.is_some() => {
                 self.boxes.panel = None;
             }
-            // 默认预设不可用时弹出的兜底预设框：不能 Esc 关掉，弹一句先选预设（开会话一定要有预设，核心 Y12）。
+            // 默认预设不可用时的兜底预设框：开会话一定要有预设（核心 Y12），`Esc` 不关并提示先选预设。
             Pressed::Escape => {
                 if kind == Kind::Preset {
                     let note = self.config.text.persona_box.preset_need.clone();
@@ -362,15 +376,9 @@ impl App {
         self.ask_next();
     }
 
-    /// `/persona`、`/preset`：还没开会话的再开框换；开了的中途换（「新会话：人格、工作区」第 2a 条，核心 P-13），在回答时
-    /// 不开、弹一句先打断或者等它做完。
-    pub(super) fn pick_command(&mut self, kind: Kind) {
+    /// 打开人格或预设选择框（供 `/persona`、`/preset`、`/new 预设` 未命中时调用）。
+    pub(super) fn open_pick_box(&mut self, kind: Kind) {
         let opened = !self.not_opened();
-        if opened && self.talk.transcript.running.is_some() {
-            let note = self.config.text.persona_box.busy.clone();
-            self.hint(note, false);
-            return;
-        }
         let current = self.current_pick(kind);
         let pick = self.pick(kind);
         let Some(list) = pick.list.as_ref().filter(|l| !l.is_empty()) else {
@@ -397,11 +405,14 @@ impl App {
         })
     }
 
-    /// 新会话：选的都清掉，再问（`/new`）。
-    pub(super) fn forget_picks(&mut self) {
+    /// 新会话：选的都清掉；若指定了预设（`/new 预设`）则先应用该预设，再走默认选择。
+    pub(super) fn forget_picks_with(&mut self, preset: Option<String>) {
         self.talk.persona.chosen = None;
         self.talk.preset.chosen = None;
         self.talk.preview = None;
+        if let Some(id) = preset {
+            self.choose(Kind::Preset, id);
+        }
         self.ask_next();
         self.link.core.send(Command::ListPersonas);
         self.link.core.send(Command::ListPresets);

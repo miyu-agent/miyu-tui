@@ -37,6 +37,11 @@ impl App {
     /// `/new`：清界面回首页，第一句话时再开。旧会话在跑的那一轮照跑完；它还有后台任务在跑的，照样订阅着、停放起来，
     /// 任务都报完了再退订（「后台命令、子代理和侧边栏」）；没有的马上退订，连它的子代理一起。
     pub(super) fn new_session(&mut self) {
+        self.new_session_preset(None);
+    }
+
+    /// `/new [预设]`：同 [`Self::new_session`]，若提前指定了预设则直接用于该新会话，不重复发默认预设。
+    pub(super) fn new_session_preset(&mut self, preset: Option<String>) {
         self.leave_child();
         let (keep, park) = self.stop_opening();
         // 底栏先照旧写原来的模型、思考强度，等核心交回默认的再换（2026-10-02 项目主人报：开新会话底栏闪一下；手动
@@ -49,8 +54,8 @@ impl App {
         self.talk.transcript.keep_footer_model(shown);
         // 空会话的底栏照默认的聊天模型写（`effort.rs`）。
         self.refresh_effort();
-        // 每个新会话都先选人格、预设（「新会话：人格、工作区」第 1、3 条）：选的清掉，再读一次，读到了开框。
-        self.forget_picks();
+        // 新会话直接用默认人格、预设（或指定预设），再读一次列表。
+        self.forget_picks_with(preset);
         // 工作区回到终端所在的目录（第 4 条）。
         self.forget_workspace();
     }
