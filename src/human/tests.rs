@@ -24,7 +24,7 @@ fn the_reply_gives_tool_faces_and_fills_phrases() {
     }));
     let face = human.tool("read").unwrap();
     assert_eq!(
-        (face.name.as_str(), face.subject.as_deref()),
+        (face.name.as_str(), face.subject.as_ref().map(|s| s.first())),
         ("读取", Some("file_path"))
     );
     assert!(human.tool("odd").is_none(), "读不懂的那一件不要");

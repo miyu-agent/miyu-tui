@@ -47,7 +47,7 @@ pub fn subject<'a>(step: &'a Step, face: Option<&Face>, ctx: &Ctx) -> Option<&'a
             let key = mapped(name, ctx)?.subject.as_deref()?;
             first_text(&parsed[key]).filter(|v| !v.is_empty())
         }
-        _ => step.arg(face?.subject.as_deref()?),
+        _ => step.picked(face?.subject.as_ref()?),
     }
 }
 

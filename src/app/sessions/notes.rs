@@ -35,10 +35,10 @@ pub(super) fn doing(
         Some((StepKind::Tool { name, .. }, step)) => {
             let face = human.tool(name);
             let mut out = human.step_name(name, &step.display, lang);
-            let subject = face
-                .and_then(|f| f.subject.as_deref())
-                .or((name == "shell").then_some("description"))
-                .and_then(|k| step.arg(k));
+            let subject = match face.and_then(|f| f.subject.as_ref()) {
+                Some(subject) => step.picked(subject),
+                None => (name == "shell").then(|| step.arg("description")).flatten(),
+            };
             if let Some(subject) = subject {
                 out.push_str(&crate::sheet::sep());
                 out.push_str(&crate::local::home_short(subject));

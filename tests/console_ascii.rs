@@ -77,7 +77,7 @@ fn the_linux_console_draws_only_ascii_even_with_nerd_icons_written() {
     boxed(&mut tui, "/sessions", "Sessions");
     boxed(&mut tui, "/context", "Context");
     tui.say("/config");
-    tui.wait_for("Display, New sessions");
+    tui.wait_for("Display, Status line, New sessions");
     all_ascii(&tui, "配置页主菜单");
     tui.open_menu("General");
     tui.wait_for("Interface language");

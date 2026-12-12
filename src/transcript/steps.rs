@@ -9,6 +9,7 @@ use std::time::{Duration, Instant};
 use serde_json::Value;
 
 use miyu_client::protocol::Said;
+use miyu_client::texts::Subject;
 
 use crate::config::{Timeline, ToolKind};
 use crate::core::ToolStatus;
@@ -270,6 +271,14 @@ impl Step {
     pub fn arg(&self, key: &str) -> Option<&str> {
         match &self.kind {
             StepKind::Tool { parsed, .. } => parsed[key].as_str(),
+            StepKind::Thought { .. } | StepKind::Report { .. } => None,
+        }
+    }
+
+    /// 工具说的对象（`subject`，核心 PK-H1 起可以写几个参数）在这一步的参数里第一个有值的。
+    pub fn picked(&self, subject: &Subject) -> Option<&str> {
+        match &self.kind {
+            StepKind::Tool { parsed, .. } => subject.pick(parsed).map(|(_, value)| value),
             StepKind::Thought { .. } | StepKind::Report { .. } => None,
         }
     }

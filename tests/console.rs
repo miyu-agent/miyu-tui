@@ -31,7 +31,8 @@ fn walk(env: &[(&str, &str)], pointer: char) {
     tui.say("/config");
     // 主菜单整页换上来：「General」那一行和它的说明不一定一起读到，等到箭头也停在它上面再看。
     tui.wait_until("主菜单画完", |l| {
-        support::has(l, "Display, New sessions") && picked(l, pointer, &["General"]).is_some()
+        support::has(l, "Display, Status line, New sessions")
+            && picked(l, pointer, &["General"]).is_some()
     });
     assert!(
         !tui.lines().iter().any(|l| l.contains('、')),
