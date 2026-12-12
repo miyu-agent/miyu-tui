@@ -19,6 +19,8 @@ pub struct Texts {
     pub loading: String,
     /// 下边框的按键提示。
     pub hint: String,
+    /// 新会话兜底预设框的下边框按键提示（不可按 `Esc` 关闭，不含 Esc）。
+    pub start_hint: String,
     /// 默认人格右边写的。
     pub default_mark: String,
     /// 不带人格那一行的名字（2026-10-08 项目主人定叫「无人格」）。
@@ -53,9 +55,9 @@ pub struct Texts {
 
 crate::from_json::record! {
     Texts, deny {
-        title, loading, hint, default_mark, none, no_tools, none_note, switch_note, busy, switched,
-        preset_switched, chosen, preset_title, preset_need, cant_edit, preset_chosen, tokens,
-        no_tokens,
+        title, loading, hint, start_hint, default_mark, none, no_tools, none_note, switch_note,
+        busy, switched, preset_switched, chosen, preset_title, preset_need, cant_edit,
+        preset_chosen, tokens, no_tokens,
     }
 }
 

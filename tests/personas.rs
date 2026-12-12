@@ -31,6 +31,13 @@ fn every_new_session_asks_for_a_persona_first_and_the_chosen_one_goes_into_the_s
     );
     home.persona("broken", "[persona]\nbad = 1\n", None);
     let mut tui = home.tui_with("zh_CN.UTF-8", &[ASK, ASK_PRESET]);
+    wait_defaults_ready(&mut tui);
+    assert!(
+        !tui.shows("请选择人格") && !tui.shows("请选择预设"),
+        "新会话不自动弹框：\n{}",
+        tui.lines().join("\n")
+    );
+    tui.say("/persona");
     tui.wait_for("请选择人格");
     // 列表的几行、写错的后面的原因不一定和海盗一起读到：等到都在了再看。
     tui.wait_for_all(&["海盗", "broken", "未知的键"]);
@@ -45,11 +52,8 @@ fn every_new_session_asks_for_a_persona_first_and_the_chosen_one_goes_into_the_s
         broken.contains("未知的键"),
         "写错的后面写核心给的原因：{broken}"
     );
-    // 框开着时打的字哪都不进（蓝图「新会话：人格、工作区」第 1c 条，2026-11-02 项目主人改），框里照旧选。
-    tui.type_text("xyz");
-    // 第一行「无人格」（2026-10-08 项目主人：人格允许为空），默认人格没设，光标停在它上面；往下挪到海盗（写错的跳过）。
-    assert!(tui.shows("无人格"), "{}", tui.lines().join("\n"));
-    assert!(picked(&tui).contains("无人格"), "{}", picked(&tui));
+    // 第一行「无人格」（2026-10-08 项目主人：人格允许为空），新会话默认已选它，行首写 `●`；往下挪到海盗（写错的跳过）。
+    assert!(tui.shows("● 无人格"), "{}", tui.lines().join("\n"));
     // 上下用方向键（j、k 也行，见 `tests/start_box.rs`）。
     for _ in 0..8 {
         if picked(&tui).contains("海盗") {
@@ -59,18 +63,7 @@ fn every_new_session_asks_for_a_persona_first_and_the_chosen_one_goes_into_the_s
     }
     assert!(picked(&tui).contains("海盗"), "{}", tui.lines().join("\n"));
     tui.key(b"\r");
-    // 人格选好了接着选预设（2026-10-08 项目主人定先人格、再预设）：照编号排 dev、full（出厂叫「常规开发」「全部功能」，核心 P-4 下；dev 原来叫「基础功能」，核心 2bc0e251 改名），光标停在默认的全部功能上。
-    tui.wait_for("请选择预设");
-    tui.wait_for("全部功能");
-    tui.key(b"\x1b[A");
-    tui.key(b"\r");
-    // 选好了框关上、能打字（首页那一行不写人格、预设，2026-10-08 项目主人）；选的照发出去的请求认。
     closed(&mut tui);
-    assert!(
-        !input(&tui).contains("xyz"),
-        "框开着时打的字不进输入框：{}",
-        input(&tui)
-    );
     // 还没说话再打开：选过的那个写 `●`（2026-10-20 项目主人报：空会话选了再打开没有圆点），没有切换前压缩那一行。
     tui.say("/persona");
     tui.wait_for("● 海盗");
@@ -100,25 +93,14 @@ fn every_new_session_asks_for_a_persona_first_and_the_chosen_one_goes_into_the_s
     tui.wait_for("请选择预设");
     tui.key(b"\x1b");
     closed(&mut tui);
-    // `/new` 以后又先问。人格框是第一步，`Esc` 不动；预设框 `Esc` 回人格框重选（2026-10-23 项目主人：「esc 不应该是选择
-    // 默认，而应该是返回」）。
+    // `/new` 以后直接用默认人格和预设，不再自动弹框。
     tui.say("/new");
-    tui.wait_for("请选择人格");
-    tui.key(b"\x1b");
     tui.pump(std::time::Duration::from_millis(300));
     assert!(
-        tui.shows("请选择人格"),
-        "人格框 Esc 不关：\n{}",
+        !tui.shows("请选择人格") && !tui.shows("请选择预设"),
+        "/new 不再自动弹框：\n{}",
         tui.lines().join("\n")
     );
-    tui.key(b"\r");
-    tui.wait_for("请选择预设");
-    tui.key(b"\x1b");
-    tui.wait_for("请选择人格");
-    tui.key(b"\r");
-    tui.wait_for("请选择预设");
-    tui.key(b"\r");
-    closed(&mut tui);
 }
 
 /// 框里选中的那一行（行首 `❯`，在输入框上面，先找到的就是它）。
@@ -127,6 +109,19 @@ fn picked(tui: &support::Tui) -> String {
         .into_iter()
         .find(|l| l.contains('❯'))
         .unwrap_or_default()
+}
+
+/// 等新会话默认人格和预设都定下来（定好以后才会算出上下文预览数字画在底栏右端，这时才收按键）。
+fn wait_defaults_ready(tui: &mut support::Tui) {
+    tui.wait_until("默认人格和预设就绪", |lines| {
+        lines.iter().any(|l| {
+            l.contains("开放权限")
+                && l.trim_end()
+                    .chars()
+                    .last()
+                    .is_some_and(|c| c.is_ascii_digit())
+        })
+    });
 }
 
 /// 人格框、预设框都关上了：框的标题没了，输入框能打字。
@@ -199,6 +194,8 @@ fn choosing_no_persona_opens_a_session_without_one_even_when_a_default_is_set() 
         Some("你是海盗，暗号 X1Y2。"),
     );
     let mut tui = home.tui_with("zh_CN.UTF-8", &[ASK]);
+    wait_defaults_ready(&mut tui);
+    tui.say("/persona");
     tui.wait_for("请选择人格");
     tui.wait_for("不使用人格");
     assert!(
@@ -297,32 +294,21 @@ fn the_compaction_note_shows_only_when_there_is_something_to_compact() {
 
 #[test]
 fn the_new_session_pick_takes_the_place_of_the_input_box_and_typing_is_dropped() {
-    // 2026-10-21 项目主人：「不是以列表的形式出，而是直接替换掉输入框」。10-26 起框开着打的字进输入框，框盖着看不见，选完
-    // 一回车就发了出去；2026-11-02 项目主人改回：框接管输入，打的字哪都不进（蓝图「新会话：人格、工作区」第 1c 条）。
-    let home = Home::new(Script::new([]));
-    // 一个人格都没装的核心不问人格（列表是空的），装一个才有人格框。
-    home.persona("pirate", "[persona]\nname = { zh = \"海盗\" }\n", None);
-    let mut tui = home.tui_with("zh_CN.UTF-8", &[ASK, ASK_PRESET]);
-    // 一起来就打字：列表读回来以前（「正在加载…」）、以后都不进输入框。
-    tui.type_text("xyz");
-    tui.wait_for("请选择人格");
+    // 默认预设不可用时，开头预设框替换输入框并接管输入，打的字不进输入框。
+    let home = Home::with_settings(Script::new([]), "[preset]\ndefault = \"nope\"\n");
+    let mut tui = home.tui_with("zh_CN.UTF-8", &[ASK_PRESET]);
+    tui.wait_for("请选择预设");
     tui.type_text("uvw");
-    // 只有一个框：人格框就是输入框那一块，上面不另开框。
     let frames: Vec<String> = tui
         .lines()
         .into_iter()
         .filter(|l| l.trim_start().starts_with('╭'))
         .collect();
     assert_eq!(frames.len(), 1, "{}", tui.lines().join("\n"));
-    assert!(frames[0].contains("请选择人格"), "{frames:?}");
-    tui.key(b"\r");
-    tui.wait_for("请选择预设");
+    assert!(frames[0].contains("请选择预设"), "{frames:?}");
     tui.key(b"\r");
     closed(&mut tui);
     tui.pump(std::time::Duration::from_millis(200));
     let line = input(&tui);
-    assert!(
-        !line.contains("xyz") && !line.contains("uvw"),
-        "框开着时打的字不进输入框：{line}"
-    );
+    assert!(!line.contains("uvw"), "框开着时打的字不进输入框：{line}");
 }

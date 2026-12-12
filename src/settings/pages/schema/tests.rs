@@ -86,7 +86,6 @@ fn the_terminals_look_items_move_to_an_appearance_page_after_general() {
             item("tui.theme_mode", "明暗"),
             item("tui.timeline_fold", "回复完成后折叠时间线"),
             item("tui.keys", "按键模式"),
-            item("tui.auto_pick", "自动选择人格和预设"),
             item("tui.mascot_home", "首页显示吉祥物"),
             item("tui.mascot", "吉祥物")
         ]
@@ -122,11 +121,6 @@ fn the_terminals_look_items_move_to_an_appearance_page_after_general() {
     );
     assert_eq!(
         group("tui.keys"),
-        Some(("general".into(), "tui.keys".into()))
-    );
-    // 不问人格预设并进「交互」，不另开一组（2026-10-22）。
-    assert_eq!(
-        group("tui.auto_pick"),
         Some(("general".into(), "tui.keys".into()))
     );
     assert_eq!(s.groups.iter().filter(|g| g.id == "tui.keys").count(), 1);
@@ -165,44 +159,6 @@ fn the_cores_status_line_group_is_drawn_on_general_as_it_is() {
         "照一般的文字列表开窗改"
     );
     assert!(item.writable());
-}
-
-#[test]
-fn auto_pick_joins_the_cores_new_session_group_when_there_is_one() {
-    // 2026-10-23 项目主人：默认人格、默认预设、不问人格预设、开局只读做成「新会话」一组；核心的组是 `new_session`。
-    let item = |key: &str, page: &str, group: &str| json!({"key": key, "control": "toggle", "layers": ["system"], "name": key, "page": page, "group": group});
-    let mut s = Schema::read(&json!({
-        "pages": [{"id": "general", "name": "通用"}, {"id": "packages", "name": "软件包"}],
-        "groups": [{"id": "new_session", "name": "新会话", "page": "general"},
-                   {"id": "tui", "name": "终端界面", "page": "packages"}],
-        "items": [
-            item("persona.default", "general", "new_session"),
-            item("tui.keys", "packages", "tui"),
-            item("tui.auto_pick", "packages", "tui")
-        ]
-    }));
-    s.split_own(
-        &super::OwnGroups {
-            look: "主题".into(),
-            theme: "配色方案".into(),
-            timeline: "时间线".into(),
-            mascot: "吉祥物".into(),
-            icons: "图标".into(),
-            keys: "交互".into(),
-        },
-        "外观",
-    );
-    let at = |key: &str| {
-        s.items
-            .iter()
-            .find(|i| i.key == key)
-            .map(|i| (i.page.clone(), i.group.clone()))
-    };
-    assert_eq!(
-        at("tui.auto_pick"),
-        Some(("general".into(), "new_session".into()))
-    );
-    assert_eq!(at("tui.keys"), Some(("general".into(), "tui.keys".into())));
 }
 
 /// 核心 PC-1、设计 72：选项的说明、核心查得出的一句（`note`）、选了弹的提示（`notice`）各是一格，两样都有的两样都留着。

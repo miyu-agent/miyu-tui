@@ -16,7 +16,7 @@ const ASK: [(&str, &str); 1] = [("MIYU_TUI_PRESET", "")];
 
 #[test]
 fn the_preset_box_loads_when_the_core_comes_up_after_the_view() {
-    let home = Home::new(Script::new([]));
+    let home = Home::with_settings(Script::new([]), "[preset]\ndefault = \"nope\"\n");
     home.stop_core();
     let mut tui = home.tui_with("zh_CN.UTF-8", &ASK);
     tui.pump(Duration::from_millis(1500));
@@ -26,7 +26,7 @@ fn the_preset_box_loads_when_the_core_comes_up_after_the_view() {
 
 #[test]
 fn the_preset_box_loads_after_the_core_hung_while_the_view_connected() {
-    let home = Home::new(Script::new([]));
+    let home = Home::with_settings(Script::new([]), "[preset]\ndefault = \"nope\"\n");
     home.freeze_core();
     let mut tui = home.tui_with("zh_CN.UTF-8", &ASK);
     tui.pump(Duration::from_millis(1500));
@@ -40,7 +40,7 @@ fn the_preset_box_loads_after_the_core_hung_while_the_view_connected() {
 fn the_preset_box_loads_after_its_first_request_was_lost() {
     // 起来以后不同的时刻卡住核心：两份列表的请求有的发了没回、有的还没发，接着断线、重连。
     for wait in [30, 150, 400] {
-        let home = Home::new(Script::new([]));
+        let home = Home::with_settings(Script::new([]), "[preset]\ndefault = \"nope\"\n");
         let mut tui = home.tui_with("zh_CN.UTF-8", &ASK);
         tui.pump(Duration::from_millis(wait));
         home.freeze_core();

@@ -1,9 +1,7 @@
-//! 新会话先选人格、再选预设（蓝图 `tui.md`「新会话：人格、工作区」第 1 到 3 条；2026-10-07 项目主人定每次开新会话
-//! 都先弹框选，2026-10-08 定先人格、再预设，两个分开的框）：起来进空会话、`/new` 以后，在输入框上面开框，选了才能
-//! 打字；光标停在上一次选的（最近那个会话用的，2026-10-09 项目主人：「照旧弹框，光标停在上一次的」）上，没有的停在默认
-//! 的上，`Enter` 选，`Esc` 照光标起初停的那一个（用不了时不关、弹一句：开会话一定要有预设，核心 Y12）。
-//! 选的记着，开会话时带上；开了会话不能换。测具设了 `MIYU_TUI_PERSONA`、`MIYU_TUI_PRESET` 的照它、不弹框（人格写 `-` 是
-//! 无人格）。
+//! 新会话默认人格、预设与 `/persona`、`/preset` 选择框（蓝图 `tui.md`「新会话：人格、工作区」第 1 到 3 条）：起来进空会话、
+//! `/new` 以后直接用默认人格（`persona.default`，没设或用不了时用无人格）和默认预设（`preset.default`），不再自动弹框；
+//! 默认预设用不了时才弹预设框（开会话一定要有预设，核心 Y12）。需要改时用 `/persona`、`/preset` 打开框：`Enter` 切换当前会话
+//! 并设为默认，`s`/`Ctrl+S` 只切换当前会话。测具设了 `MIYU_TUI_PERSONA`、`MIYU_TUI_PRESET` 的照它用（人格写 `-` 是无人格）。
 
 use ratatui::crossterm::event::KeyEvent;
 
@@ -49,7 +47,7 @@ pub struct Pick {
     pub list: Option<Vec<Persona>>,
     /// 默认的编号（`persona.default`、`preset.default`）。
     pub default: Option<String>,
-    /// 默认的这一回从核心读到过（`picks_configured`）：不问人格预设时（`tui.auto_pick`）等它到了才照它选。
+    /// 默认的这一回从核心读到过（`picks_configured`）：新会话直接照默认选，等它到了才定。
     pub default_known: bool,
     /// 这个新会话选了的；还没选的是 `None`。
     pub chosen: Option<String>,
@@ -205,15 +203,13 @@ impl App {
             if list.is_empty() {
                 continue;
             }
-            // 不问人格预设（第 1a 条）：等默认的读到，照它选；默认的预设用不了的照旧开框（开会话一定要有预设，核心 Y12）。
-            if self.config.layout.auto_pick {
-                if !pick.default_known {
-                    return;
-                }
-                if let Some(id) = default_choice(list, pick.default_index(), kind) {
-                    self.choose(kind, id);
-                    continue;
-                }
+            // 新会话直接用默认人格、默认预设，不再自动弹框；默认的预设用不了的照旧开框（开会话一定要有预设，核心 Y12）。
+            if !pick.default_known {
+                return;
+            }
+            if let Some(id) = default_choice(list, pick.default_index(), kind) {
+                self.choose(kind, id);
+                continue;
             }
             let selected = pick.start(self.last_pick(kind));
             self.pick_mut(kind).opened = Some(selected);
@@ -222,16 +218,9 @@ impl App {
         }
     }
 
-    /// 新会话开头要选、列表还没读回来（框还没开）：输入框的位置写「正在加载…」，按键、粘贴不进输入框。
+    /// 新会话还没定下人格和预设、且兜底预设框尚未弹出：输入框照常画，但按键和粘贴不进输入框。
     pub(super) fn start_loading(&self) -> bool {
         self.seen().start_pick().is_some() && !matches!(self.boxes.panel, Some(Panel::Pick { .. }))
-    }
-
-    /// 新会话开头那个换掉输入框的框画着（开着的人格、预设框，或者列表还在读时写「正在加载…」的那个；不问人格预设的等默认
-    /// 时照旧画输入框，不算）。
-    pub(super) fn start_box_shown(&self) -> bool {
-        let open = matches!(self.boxes.panel, Some(Panel::Pick { .. }));
-        self.seen().start_pick().is_some() && (open || !self.config.layout.auto_pick)
     }
 
     /// 上一次选的：最近那个会话用的（`Some(None)` 是它没带）；会话列表还没到、一个会话都没有的是 `None`。
@@ -260,8 +249,8 @@ impl App {
         self.boxes.panel = Some(Panel::Pick { kind, selected });
     }
 
-    /// 框开着时的按键（`pick_box.rs`）：上下挪（跳过写错的），`Enter` 选，`e` 编辑（第 2b 条），`a` 新建（第 2c 条），
-    /// `Esc` 照光标起初停的那一个。别的键不管：选了才能打字（第 1c 条）。
+    /// 框开着时的按键（`pick_box.rs`）：上下挪（跳过写错的），`Enter` 切当前会话并设默认，`s`/`Ctrl+S` 只切当前会话，
+    /// `e` 编辑（第 2b 条），`a` 新建（第 2c 条），`Esc` 关框（默认预设不可用时的兜底预设框不可关闭）。
     pub(super) fn pick_key(&mut self, kind: Kind, selected: usize, key: KeyEvent) {
         let Some(list) = self.pick(kind).list.clone() else {
             self.boxes.panel = None;
@@ -281,11 +270,9 @@ impl App {
             Pressed::Escape if !self.not_opened() || self.pick(kind).chosen.is_some() => {
                 self.boxes.panel = None;
             }
-            // 新会话开头（2026-10-23 项目主人：「esc 不应该是选择默认，而应该是返回。不然我人格选错了就没法返回了」）：预设框
-            // 回人格框重选，光标停在刚选的那个；人格框是第一步，`Esc` 不动。
+            // 默认预设不可用时弹出的兜底预设框：不能 Esc 关掉，弹一句先选预设（开会话一定要有预设，核心 Y12）。
             Pressed::Escape => {
-                // 没有人格框可回（测具设了人格、核心不认人格）：弹一句先选预设（开会话一定要有预设，核心 Y12）。
-                if kind == Kind::Preset && !self.back_to_persona() {
+                if kind == Kind::Preset {
                     let note = self.config.text.persona_box.preset_need.clone();
                     self.hint(note, false);
                 }
@@ -345,30 +332,6 @@ impl App {
             Kind::Preset => Command::Preset(id),
         };
         self.link.core.send(command);
-    }
-
-    /// 新会话开头从预设框回人格框：人格的选择清掉重选，光标停在刚选的那个；测具设了人格的、核心不认人格的（列表是空的）
-    /// 没有人格框可回，交回 `false`。
-    fn back_to_persona(&mut self) -> bool {
-        let pick = &self.talk.persona;
-        if pick.env.is_some() {
-            return false;
-        }
-        let Some(list) = pick.list.as_ref().filter(|l| !l.is_empty()) else {
-            return false;
-        };
-        let selected = pick
-            .chosen
-            .as_deref()
-            .and_then(|id| list.iter().position(|p| p.id == id))
-            .unwrap_or_else(|| pick.start(self.last_pick(Kind::Persona)));
-        self.talk.persona.chosen = None;
-        self.talk.persona.opened = Some(selected);
-        self.boxes.panel = Some(Panel::Pick {
-            kind: Kind::Persona,
-            selected,
-        });
-        true
     }
 
     /// 选了：记着，告诉核心开会话时带上。
@@ -442,21 +405,6 @@ impl App {
         self.ask_next();
         self.link.core.send(Command::ListPersonas);
         self.link.core.send(Command::ListPresets);
-    }
-
-    /// 「自动选择人格和预设」（`tui.auto_pick`）读到了（连上、配置变了）：开着的是这个还没开的会话的框、人还没挪过光标的，收掉照
-    /// 默认的选（第 1a 条：设置读回来比人格列表晚时框已经开了）。
-    pub(super) fn auto_pick_read(&mut self) {
-        if !self.config.layout.auto_pick || !self.not_opened() {
-            return;
-        }
-        if let Some(Panel::Pick { kind, selected }) = self.boxes.panel
-            && self.pick(kind).chosen.is_none()
-            && self.pick(kind).opened == Some(selected)
-        {
-            self.boxes.panel = None;
-        }
-        self.ask_next();
     }
 
     /// 连上、配置变了：默认的照配置，两样都再读一次。手里有上次记下的列表的，先照它开框（`look.rs`）：核心冷启动时列人格

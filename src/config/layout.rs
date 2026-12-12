@@ -54,8 +54,6 @@ pub struct Layout {
     pub top: Vec<super::slots::Slot>,
     /// 按键模式是 Vim（蓝图「按键」表「按键模式」那一行）：会话列表、`/model` 里 `j`、`k` 挪，`/` 才搜；`false` 是方向键。
     pub vim: bool,
-    /// 新会话不问人格、预设，直接用默认的（`tui.auto_pick`，「新会话：人格、工作区」第 1a 条）。
-    pub auto_pick: bool,
     /// 子代理状态行最多几行（不算主会话）。
     pub agent_rows: usize,
     /// 后台命令的输出（`job.output`）：面板里露几行、结束了读几行、隔多久读一次、制表符换成几个空格。
@@ -184,7 +182,7 @@ crate::from_json::record! {
     Layout {
         width_percent, settings, ime, narrow_below, home_max_width, sidebar_from, sidebar_width,
         mascot_home, bar, compaction, dream, mascot_sidebar, sidebar_sessions, sidebar_jumps,
-        sidebar_files, side(default), footer(default), above(default), top(default), vim, auto_pick,
+        sidebar_files, side(default), footer(default), above(default), top(default), vim,
         agent_rows, output, widgets, side_gap, top_gap, pad_left, pad_right,
         compact_below, compact_pad_left, compact_pad_right, compact_side_gap, paste_fold_lines,
         paste_fold_chars, max_rows, double_click_ms, esc_window_ms, drawer_keep_rows, currencies,
@@ -256,18 +254,6 @@ impl Layout {
             Some("vim") => self.vim = true,
             Some("arrows") => self.vim = false,
             _ => {}
-        }
-    }
-}
-
-impl Layout {
-    /// 新会话不问人格、预设那一项在终端软件包里的名字（`[settings.auto_pick]`，2026-10-22 项目主人）。
-    pub const AUTO_PICK_KEY: &'static str = "tui.auto_pick";
-
-    /// 照 `config.get` 读来的改：写了的盖过 `layout.json`，没有的（旧核心、旧清单没这一项）照原样。
-    pub fn apply_auto_pick(&mut self, got: &serde_json::Value) {
-        if let Some(on) = got["items"][Self::AUTO_PICK_KEY]["value"].as_bool() {
-            self.auto_pick = on;
         }
     }
 }

@@ -1,5 +1,5 @@
-//! 伪终端里的端到端测试：新会话不再询问人格预设（蓝图 `tui.md`「新会话：人格、工作区」第 1a 条）。开着时起来不闪选择框：
-//! 等默认的读到以前照旧画输入框（2026-10-23 项目主人：「我打开 tui 还是会有一瞬间看到人格预设的选择框」）。
+//! 伪终端里的端到端测试：新会话默认不再自动弹出人格和预设框（蓝图 `tui.md`「新会话：人格、工作区」第 1 条），起来不闪选择框；
+//! 默认预设不可用而弹出预设框时，按 `Ctrl+C` / `Ctrl+D` 照常退出。
 
 mod support;
 
@@ -9,8 +9,8 @@ use miyu_session::testkit::Script;
 use support::Home;
 
 #[test]
-fn with_auto_pick_on_no_frame_shows_the_pick_box() {
-    let home = Home::with_settings(Script::new([]), "[tui]\nauto_pick = true\n");
+fn new_session_uses_defaults_without_flashing_pick_box() {
+    let home = Home::new(Script::new([]));
     // 两回：第一回没有记下的样子，第二回照记下的先画（`look.rs`）。
     for round in 0..2 {
         // 测具默认替人选好人格、预设；这里清掉，走真的新会话那一套。
@@ -38,11 +38,10 @@ fn with_auto_pick_on_no_frame_shows_the_pick_box() {
 #[test]
 fn ctrl_c_and_ctrl_d_quit_from_the_pick_box_that_replaces_the_input() {
     // 2026-10-23 项目主人：「这个界面我期望能 ctrl+C/Ctrl+D 退出 tui」。
-    let home = Home::new(Script::new([]));
+    let home = Home::with_settings(Script::new([]), "[preset]\ndefault = \"nope\"\n");
     for key in [b"\x03", b"\x04"] {
-        // 测具的家里没有人格（人格框不问），清掉替人选的预设，开的是预设框。
+        // 默认预设不可用，清掉测具环境变量后开头弹出预设框。
         let mut tui = home.tui_with("zh_CN.UTF-8", &[("MIYU_TUI_PRESET", "")]);
-        // 框一出来就按：列表还在读（写「正在加载…」）时也照样退出。
         tui.wait_for("请选择预设");
         tui.key(key);
         assert!(tui.exited(), "{key:?} 没退出：\n{}", tui.lines().join("\n"));

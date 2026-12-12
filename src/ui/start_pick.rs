@@ -24,13 +24,15 @@ pub(super) fn content(
             kind: open,
             selected,
         }) if open == kind => {
-            let (chrome, rows, _) = super::panels::pick_rows(
+            let (mut chrome, rows, _) = super::panels::pick_rows(
                 seen,
                 kind,
                 selected,
                 width,
                 max.saturating_sub(pad).max(1),
             );
+            // 开头兜底预设框不可按 Esc 关闭（核心 Y12）：去掉下边框里的 Esc 提示。
+            chrome.hint = Some(texts.start_hint.clone());
             (chrome, rows)
         }
         _ => {

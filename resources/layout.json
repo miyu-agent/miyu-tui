@@ -121,7 +121,6 @@
   "mascot_home": false,
   "mascot_sidebar": false,
   "vim": false,
-  "auto_pick": false,
   "dream": {
     "float_ms": 500,
     "wake_ms": 1200,

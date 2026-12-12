@@ -19,16 +19,19 @@ fn persona(id: &str, name: &str) -> Persona {
 }
 
 #[test]
-fn the_persona_box_opens_from_the_remembered_list_once_connected() {
-    // 2026-10-22 项目主人：进界面到人格框出来慢（核心冷启动时列人格要近一秒）。起来时照记下的列表摆好（`look.rs`），
-    // 连上、读到配置就开框，不等核心的列表；核心的到了照它换。
+fn new_session_uses_defaults_without_opening_persona_box_and_command_opens_it() {
+    // 新会话不再自动弹出人格和预设框，直接使用默认人格（未设为无人格）和默认预设；需要修改时用 `/persona` 打开。
     let (mut app, _sent) = app();
     app.listed(Kind::Persona, vec![persona("pirate", "海盗")]);
-    assert!(app.boxes.panel.is_none(), "还不知道走没走过引导：不开");
+    assert!(app.boxes.panel.is_none(), "默认未读到前不开框");
     app.talk.transcript.link = Link::Ready;
     app.picks_configured(None, None);
+    assert!(app.boxes.panel.is_none(), "新会话不自动弹人格框");
+    assert_eq!(app.talk.persona.chosen.as_deref(), Some(""));
+    // `/persona` 手动开框，前面照样加「无人格」；核心的新列表到了照它换，光标不越界。
+    app.pick_command(Kind::Persona);
     let Some(super::Panel::Pick { kind, selected }) = app.boxes.panel else {
-        panic!("连上就照记下的开框：{:?}", app.boxes.panel);
+        panic!("/persona 应打开人格框：{:?}", app.boxes.panel);
     };
     assert_eq!(kind, Kind::Persona);
     let names: Vec<&str> = app
@@ -41,7 +44,6 @@ fn the_persona_box_opens_from_the_remembered_list_once_connected() {
         .collect();
     assert_eq!(names, ["无人格", "海盗"], "前面照样加「无人格」");
     assert_eq!(selected, 0);
-    // 核心的到了，短了一截、人没挪过：照上一次选的重新停，不越界。
     app.listed(Kind::Persona, vec![]);
     app.listed(Kind::Persona, vec![persona("captain", "船长")]);
     let Some(super::Panel::Pick { selected, .. }) = app.boxes.panel else {
@@ -60,12 +62,13 @@ fn the_persona_box_opens_from_the_remembered_list_once_connected() {
 }
 
 #[test]
-fn the_persona_box_opens_before_connecting_when_the_guide_was_done() {
-    // 同一天项目主人：「依旧不是秒开」，照推荐定连上以前就照记下的开（记着走过引导的才开，不和引导叠在一起）。
+fn persona_command_allows_picking_and_sets_default_on_enter() {
     let (mut app, mut sent) = app();
     assert_ne!(app.talk.transcript.link, Link::Ready);
     app.boxes.welcome_known = true;
     app.listed(Kind::Persona, vec![persona("pirate", "海盗")]);
+    assert!(app.boxes.panel.is_none(), "没连上也不自动弹人格框");
+    app.pick_command(Kind::Persona);
     assert!(
         matches!(
             app.boxes.panel,
@@ -74,10 +77,9 @@ fn the_persona_box_opens_before_connecting_when_the_guide_was_done() {
                 ..
             })
         ),
-        "没连上也开：{:?}",
+        "/persona 打开人格框：{:?}",
         app.boxes.panel
     );
-    // 挪到海盗按 Enter：选的排进命令里，连上再发。
     let enter = |code| {
         ratatui::crossterm::event::KeyEvent::new(
             code,

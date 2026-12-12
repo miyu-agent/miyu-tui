@@ -94,14 +94,14 @@ impl App {
         if self.drawer_key(key) || self.stopped_enter(&key) {
             return Action::None;
         }
-        // 新会话开头那个换掉输入框的人格、预设框（列表读到以前写「正在加载…」也算）：没有输入框，`Ctrl+C`、`Ctrl+D` 直接
-        // 退出，`Ctrl+Z` 照常挂起（2026-10-23 项目主人：「这个界面我期望能 ctrl+C/Ctrl+D 退出 tui」）。
-        if self.start_box_shown() && leaves(&key) && key.code != KeyCode::Char('z') {
+        // 新会话开头还没定下人格和预设（等默认或兜底预设框开着）：`Ctrl+C`、`Ctrl+D` 直接退出，`Ctrl+Z` 照常挂起
+        // （2026-10-23 项目主人：「这个界面我期望能 ctrl+C/Ctrl+D 退出 tui」）。
+        if self.seen().start_pick().is_some() && leaves(&key) && key.code != KeyCode::Char('z') {
             self.quit = true;
             return Action::None;
         }
-        // 新会话开头还没选人格、预设，列表还在读：输入框的位置写「正在加载…」，别的按键哪都不进，只认退出、挂起
-        // （「新会话：人格、工作区」第 1 条，2026-10-21 项目主人：会话开得慢时输入框能打几个字）。
+        // 新会话还没定下人格和预设（默认还没读回来，兜底预设框也没开）：输入框照常画，但按键哪都不进，只认退出、挂起
+        // （「新会话：人格、工作区」第 1a 条：输入框照旧画、打不了字）。
         if self.start_loading() && !leaves(&key) {
             return Action::None;
         }

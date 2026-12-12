@@ -112,24 +112,18 @@ pub const GENERAL: &str = "general";
 pub const APPEARANCE: &str = "appearance";
 /// 「用户」页（核心 P-9 再补）：主菜单紧跟「通用」（「配置页」第 46 条）。
 pub const USER: &str = "user";
-/// 核心的「新会话」一组（核心排着做，2026-10-23）。
-const NEW_SESSION: &str = "new_session";
-/// 「新会话不再询问人格预设」。
-const AUTO_PICK: &str = "tui.auto_pick";
 /// 终端自己的配置项的键打头的那一截（终端软件包的编号）。
 const OWN: &str = "tui.";
 
 /// 终端自己的配置项里另分一组的：键的开头、组的编号、放哪一页（「配置页」第 33 条，2026-10-11 项目主人：时间线单独一个
 /// 标题，吉祥物也分出去；2026-10-14：主题、吉祥物、图标单开一页「外观」，时间线留在通用）。组照这个先后排。
-const OWN_GROUPS: [(&str, &str, &str); 7] = [
+const OWN_GROUPS: [(&str, &str, &str); 6] = [
     ("tui.look", "tui.look", APPEARANCE),
     ("tui.theme", "tui.theme", APPEARANCE),
     ("tui.mascot", "tui.mascot", APPEARANCE),
     ("tui.icons", "tui.icons", APPEARANCE),
     ("tui.timeline_", "tui.timeline", GENERAL),
     ("tui.keys", "tui.keys", GENERAL),
-    // 新会话不问人格、预设（2026-10-22）：先挂在按键模式那一组（交互），核心有「新会话」一组时再挪过去（`join_new_session`）。
-    ("tui.auto_pick", "tui.keys", GENERAL),
 ];
 
 /// 另分的那几组的名字（`text/zh.json` 的 `settings.more.own_groups`）。
@@ -258,27 +252,9 @@ impl Schema {
             self.groups.insert(at + 1 + added, group);
             added += 1;
         }
-        self.join_new_session();
         let after = self.pages.iter().position(|(id, _)| id == GENERAL);
         let page = (APPEARANCE.to_string(), appearance.to_string());
         self.pages.insert(after.map_or(0, |at| at + 1), page);
-    }
-
-    /// 「新会话不再询问人格预设」并进核心的「新会话」一组（`new_session`：默认人格、默认预设、开局只读，2026-10-23 项目主人：
-    /// 「做成一个新会话标题下面的项，而不是分散各处」）；核心还没有这一组的照旧在「交互」。
-    fn join_new_session(&mut self) {
-        let Some(page) = self
-            .groups
-            .iter()
-            .find(|g| g.id == NEW_SESSION)
-            .map(|g| g.page.clone())
-        else {
-            return;
-        };
-        for item in self.items.iter_mut().filter(|i| i.key == AUTO_PICK) {
-            item.group = NEW_SESSION.to_string();
-            item.page = page.clone();
-        }
     }
 
     /// 这一页的名字。

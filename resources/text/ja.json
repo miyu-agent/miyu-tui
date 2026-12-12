@@ -746,6 +746,7 @@
     "loading": "読み込み中…",
     "title": "ペルソナを選んでください",
     "hint": "↑/↓ 選択 · Enter 既定にする · s 切り替えのみ · e 編集 · Esc 閉じる",
+    "start_hint": "↑/↓ 選択 · Enter 既定にする · s 切り替えのみ · e 編集",
     "default_mark": "既定",
     "chosen": "ペルソナ {name}",
     "preset_title": "プリセットを選んでください",

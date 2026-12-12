@@ -106,7 +106,7 @@ impl App {
         };
         // 人格、壁纸先摆好：主题照它们挑主色（跟随头像、跟随壁纸的），不然第一帧照 tokyonight、下一帧才换。
         self.talk.persona.default.clone_from(&look.persona);
-        // 两份列表照核心交回的那样摆（人格前面加「无人格」），连上就开框（`new_session.rs` 的 `picks_configured`）。
+        // 两份列表照核心交回的那样摆（人格前面加「无人格」），连上后照默认直接选（`new_session.rs` 的 `picks_configured`）。
         if let Some(list) = look.personas.clone() {
             self.listed(super::new_session::Kind::Persona, list);
         }
