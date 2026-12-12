@@ -13,6 +13,9 @@ permissions:
 
 jobs:
   check:
+    # 本仓库自己的分支提的 PR 不再跑这一趟（2026-12-13 项目主人同意）：推 step/** 时已经照同一个提交跑过，合的时候是快进，
+    # 再跑只是排队；别人从分叉提的 PR 推不了 step/**，照旧在这里跑。
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     timeout-minutes: 45
     strategy:
       fail-fast: false
@@ -74,6 +77,9 @@ jobs:
   # 量尺（蓝图 `tui.md`「量尺」，设计 23 的预算；2026-10-15 项目主人定进 CI、超预算就拦、不打倍数）：空闲唤醒、内存、打开长
   # 会话的峰值、热启动到首页输入框。只在 Linux 上量（`/proc`），照发出去的样子用 release 编，一个一个跑，不和别的测试抢核。
   meters:
+    # 本仓库自己的分支提的 PR 不再跑这一趟（2026-12-13 项目主人同意）：推 step/** 时已经照同一个提交跑过，合的时候是快进，
+    # 再跑只是排队；别人从分叉提的 PR 推不了 step/**，照旧在这里跑。
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     timeout-minutes: 45
     runs-on: ubuntu-24.04
     steps:
