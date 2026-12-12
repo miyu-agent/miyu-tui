@@ -89,7 +89,20 @@ fn the_persona_box_opens_before_connecting_when_the_guide_was_done() {
         1,
         enter(ratatui::crossterm::event::KeyCode::Enter),
     );
-    assert!(matches!(sent.try_recv(), Ok(crate::core::Command::Persona(id)) if id == "pirate"));
+    let cmds: Vec<_> = std::iter::from_fn(|| sent.try_recv().ok()).collect();
+    assert!(
+        cmds.iter()
+            .any(|c| matches!(c, crate::core::Command::Persona(id) if id == "pirate")),
+        "应切换当前会话人格：{cmds:?}"
+    );
+    assert!(
+        cmds.iter().any(|c| matches!(
+            c,
+            crate::core::Command::SetDefault { key, value }
+                if key == "persona.default" && value == "pirate"
+        )),
+        "Enter 应写入默认人格：{cmds:?}"
+    );
 }
 
 mod agent_window;

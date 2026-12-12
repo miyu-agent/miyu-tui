@@ -16,6 +16,7 @@ mod compose;
 mod config_asks;
 mod core_stopped;
 mod deadline;
+pub(crate) mod defaults;
 mod desks;
 mod diagrams;
 mod drawer;

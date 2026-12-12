@@ -105,7 +105,7 @@ fn choosing_a_model_shows_no_notice() {
 
 #[test]
 fn effort_is_chosen_for_this_session_only() {
-    // 2026-10-30 项目主人定（核心 SM-1）：/effort 只管当前会话，不写系统配置；新开的会话照配置。第一行「跟随设置」。
+    // 2026-12-12 项目主人定：/effort 里按 s 只切当前会话、不写系统配置；新开的会话照配置。第一行「跟随设置」。
     let settings = "[models]\nchat = \"deepseek/deepseek-v4\"\n\n[providers.deepseek]\ndriver = \"openai-chat\"\nbase_url = \"http://deepseek.invalid/v1\"\n\n[providers.deepseek.models.deepseek-v4]\nwindow = 128000\nreasoning = [\"off\", \"low\", \"high\"]\n";
     let home = Home::with_settings(Script::new([Play::Says("好。")]), settings);
     let mut tui = home.tui("zh_CN.UTF-8");
@@ -120,7 +120,7 @@ fn effort_is_chosen_for_this_session_only() {
     for _ in 0..3 {
         tui.key(DOWN);
     }
-    tui.key(b"\r");
+    tui.key(b"s");
     wait_footer(&mut tui, "high");
     assert!(
         !home.settings().contains("effort"),
@@ -142,7 +142,7 @@ fn effort_is_chosen_for_this_session_only() {
 
 #[test]
 fn effort_chosen_before_a_session_shows_at_once_and_goes_with_the_new_session() {
-    // 还没开会话时 /effort：记着，开会话时带上；底栏当场写它（2026-10-02 项目主人报：换了要等下一轮才变）。
+    // 还没开会话时 /effort 按 Enter：记着，开会话时带上，并写进该模型的默认思考强度；底栏当场写它。
     let settings = "[models]\nchat = \"deepseek/deepseek-v4\"\n\n[providers.deepseek]\ndriver = \"openai-chat\"\nbase_url = \"http://deepseek.invalid/v1\"\n\n[providers.deepseek.models.deepseek-v4]\nwindow = 128000\nreasoning = [\"off\", \"low\", \"high\"]\neffort = \"low\"\n";
     let home = Home::with_settings(Script::new([Play::Says("好。")]), settings);
     let mut tui = home.tui("zh_CN.UTF-8");
@@ -160,8 +160,8 @@ fn effort_chosen_before_a_session_shows_at_once_and_goes_with_the_new_session() 
     tui.wait_for("好。");
     wait_footer(&mut tui, "high");
     assert!(
-        !home.settings().contains("effort = \"high\""),
-        "不写系统配置：{}",
+        home.settings().contains("effort = \"high\""),
+        "Enter 应写进默认配置：{}",
         home.settings()
     );
 }

@@ -269,22 +269,8 @@ impl App {
         };
         match crate::pick_box::press(&list, selected, key) {
             Pressed::Moved(selected) => self.boxes.panel = Some(Panel::Pick { kind, selected }),
-            Pressed::Chose(at) => {
-                let id = list[at].id.clone();
-                self.boxes.panel = None;
-                match self.current_pick(kind) {
-                    // 开着的会话中途换：选的就是现在的不发，换成了照推来的办（第 2a 条）。
-                    Some(current) => {
-                        if current != id {
-                            self.switch_pick(kind, id);
-                        }
-                    }
-                    None => {
-                        self.choose(kind, id);
-                        self.ask_next();
-                    }
-                }
-            }
+            Pressed::Chose(at) => self.apply_pick(kind, list[at].id.clone(), true),
+            Pressed::Switch(at) => self.apply_pick(kind, list[at].id.clone(), false),
             Pressed::Edit(at) => self.edit_pick(kind, selected, list[at].id.clone()),
             Pressed::Create => self.create_pick(kind, selected),
             Pressed::CantEdit => {
@@ -306,6 +292,50 @@ impl App {
             }
             Pressed::Ignored => {}
         }
+    }
+
+    /// 选中 `id`：`default` 为 `true`（`Enter`、带参数直接切）时顺手写成新会话默认，否则（`s`、`Ctrl+S`）只切当前会话。
+    pub(super) fn apply_pick(&mut self, kind: Kind, id: String, default: bool) {
+        self.boxes.panel = None;
+        match self.current_pick(kind) {
+            // 开着的会话中途换：选的就是现在的不发，换成了照推来的办（第 2a 条）。
+            Some(current) => {
+                if current != id {
+                    self.switch_pick(kind, id.clone());
+                }
+            }
+            None => {
+                self.choose(kind, id.clone());
+                self.ask_next();
+            }
+        }
+        if default {
+            self.save_default_pick(kind, &id);
+        }
+    }
+
+    /// 写成新会话默认（`persona.default` / `preset.default`）：已经是一样的不发；人格选「无人格」时写成 `unset`。
+    fn save_default_pick(&mut self, kind: Kind, id: &str) {
+        let current = self.pick(kind).default.as_deref().unwrap_or("");
+        if current == id {
+            return;
+        }
+        let (key, value) = match kind {
+            Kind::Persona => (
+                "persona.default",
+                if id.is_empty() {
+                    serde_json::Value::Null
+                } else {
+                    serde_json::Value::String(id.to_string())
+                },
+            ),
+            Kind::Preset => ("preset.default", serde_json::Value::String(id.to_string())),
+        };
+        self.link.core.send(Command::SetDefault {
+            key: key.to_string(),
+            value,
+        });
+        self.pick_mut(kind).default = (!id.is_empty()).then(|| id.to_string());
     }
 
     /// 开着的会话中途换：交给核心（`session.configure`）。

@@ -27,8 +27,21 @@ pub(super) fn request(command: &Command) -> Option<(&'static str, Value, Option<
         Command::SetChat(reference) => (
             "config.set",
             config::set_chat(reference),
-            Some(Awaiting::SetChat),
+            Some(Awaiting::SetDefault),
         ),
+        Command::SetDefault { key, value } => {
+            // 清空（例如选「无人格」清掉 `persona.default`）在核心协议里是 `unset: true`，不是 `value: null`。
+            let change = if value.is_null() {
+                json!({"key": key, "unset": true})
+            } else {
+                json!({"key": key, "value": value})
+            };
+            (
+                "config.set",
+                json!({"changes": [change]}),
+                Some(Awaiting::SetDefault),
+            )
+        }
         Command::LinkPreview(url) => (
             "link.preview",
             json!({"url": url}),
@@ -121,4 +134,33 @@ pub(super) fn request(command: &Command) -> Option<(&'static str, Value, Option<
         } => (*method, params.clone(), Some(Awaiting::Ask(*tag))),
         _ => return None,
     })
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn set_default_null_sends_unset() {
+        let (method, params, _) = request(&Command::SetDefault {
+            key: "persona.default".to_string(),
+            value: Value::Null,
+        })
+        .expect("config.set");
+        assert_eq!(method, "config.set");
+        assert_eq!(
+            params,
+            json!({"changes": [{"key": "persona.default", "unset": true}]})
+        );
+
+        let (_, params, _) = request(&Command::SetDefault {
+            key: "preset.default".to_string(),
+            value: Value::String("none".to_string()),
+        })
+        .expect("config.set");
+        assert_eq!(
+            params,
+            json!({"changes": [{"key": "preset.default", "value": "none"}]})
+        );
+    }
 }

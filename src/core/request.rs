@@ -133,6 +133,7 @@ pub(super) fn request(
         | Command::Files { .. }
         | Command::ListEfforts(_)
         | Command::SetChat(_)
+        | Command::SetDefault { .. }
         | Command::LinkPreview(_)
         | Command::FetchBlob(_)
         | Command::RenderMermaid(_)

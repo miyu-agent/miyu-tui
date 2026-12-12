@@ -745,7 +745,7 @@
   "persona_box": {
     "loading": "読み込み中…",
     "title": "ペルソナを選んでください",
-    "hint": "↑/↓ 選択 · Enter 決定 · e 編集 · Esc 既定のまま",
+    "hint": "↑/↓ 選択 · Enter 既定にする · s 切り替えのみ · e 編集 · Esc 閉じる",
     "default_mark": "既定",
     "chosen": "ペルソナ {name}",
     "preset_title": "プリセットを選んでください",
@@ -808,7 +808,7 @@
   "effort": {
     "title": "思考の程度 · {model}",
     "loading_title": "思考の程度",
-    "hint": "↑/↓ 選択 · Enter 切替 · Esc 閉じる",
+    "hint": "↑/↓ 選択 · Enter 既定にする · s 切り替えのみ · Esc 閉じる",
     "default": "設定に従う",
     "loading": "モデルを読み込み中…",
     "none": "このモデルには選べる強さがありません",

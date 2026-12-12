@@ -178,6 +178,13 @@ pub enum Command {
     RenderMermaid(String),
     /// 手动换的模型也记成新会话的默认：写系统配置的 `models.chat`（2026-10-02 项目主人定，`models.md`「头的约定」）。
     SetChat(String),
+    /// 框里按回车设默认（思考强度、默认人格、默认预设等）：写系统配置的一项，被拒时报 [`Update::DefaultUnsaved`]。
+    SetDefault {
+        /// 系统配置的键（例如 `persona.default`、`preset.default`、`providers.dev.models.alpha.effort`）。
+        key: String,
+        /// 要写的值（清空某一项时是 `Value::Null`）。
+        value: serde_json::Value,
+    },
     /// `/effort`、底栏要的：每个模型有哪几级、配置的默认、配置键（`model.list`，核心 8-18 补）。给了的只要这几个模型
     /// （`models`，核心 V-6 上），`None` 要整份。
     ListEfforts(Option<Vec<String>>),

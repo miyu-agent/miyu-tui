@@ -745,7 +745,7 @@
   "persona_box": {
     "loading": "Loading…",
     "title": "Choose a persona",
-    "hint": "↑/↓ choose · Enter confirm · e edit · Esc use the default",
+    "hint": "↑/↓ choose · Enter set default · s switch only · e edit · Esc close",
     "default_mark": "default",
     "chosen": "Persona {name}",
     "preset_title": "Choose a preset",
@@ -808,7 +808,7 @@
   "effort": {
     "title": "Thinking effort · {model}",
     "loading_title": "Thinking effort",
-    "hint": "↑/↓ select · Enter switch · Esc close",
+    "hint": "↑/↓ select · Enter set default · s switch only · Esc close",
     "default": "Follow settings",
     "loading": "Reading models…",
     "none": "This model has no effort levels to choose",

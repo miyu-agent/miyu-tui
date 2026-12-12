@@ -14,6 +14,8 @@ pub struct Boxes {
     pub model_list: Option<crate::model_list::ModelList>,
     /// `/effort` 框里那个模型的几级；还没交回来的是 `None`（`effort.rs`）。
     pub efforts: Option<crate::core::Efforts>,
+    /// `/effort` 框里那个模型当前配置的默认档位：按 `Enter` 时用来跳过无变化的重复写入。
+    pub effort_default: Option<String>,
     /// `/effort 档位` 带的那个词：交回来以后照它直接换，对不上的照常开框（2026-12-05 照 LiteMiyu）。
     pub effort_want: Option<String>,
     /// `/usage` 框读回来的（开着才有）。

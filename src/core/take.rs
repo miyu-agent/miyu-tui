@@ -132,7 +132,7 @@ pub(super) async fn take(
             // 跟着看整理订不上、取不到正文（没装记忆、核心旧）：照旧等回执，不用说。
             Some(Awaiting::Dream | Awaiting::DreamTexts(_) | Awaiting::DreamStop) => true,
             Some(Awaiting::PackageCall) => notify(Update::PackageCallRefused { message }),
-            Some(Awaiting::SetChat) => notify(Update::DefaultUnsaved { message }),
+            Some(Awaiting::SetDefault) => notify(Update::DefaultUnsaved { message }),
             // 重起标题被拒：`bad_params` 是她一句带正文的回答都还没有，换成头自己的原因码说人话；别的照一般的拒绝。
             Some(Awaiting::Retitle) => notify(Update::Refused {
                 reason: super::awaiting::retitle_reason(reason),
@@ -184,8 +184,8 @@ pub(super) async fn take(
         }
         // 调方法成了：回应不用看（`widgets.md`「头」第 6 条）。
         Some(Awaiting::PackageCall) => return true,
-        // 默认的聊天模型写成了：不用说（`/model` 的 `Enter` 本来就不弹提示）。
-        Some(Awaiting::SetChat) => return true,
+        // 默认配置写成了：不用说。
+        Some(Awaiting::SetDefault) => return true,
         Some(Awaiting::Packages) => {
             return notify(Update::Packages(super::packages::listed(
                 &message["result"],

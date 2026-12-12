@@ -6,6 +6,7 @@ use ratatui::text::Line;
 use serde_json::json;
 
 use super::{Picked, Picker, result};
+use crate::app::defaults::{ARGUMENT_SETS_DEFAULT, only_switch};
 use crate::config::Config;
 use crate::core::{Choice, Command, Core, Update};
 use crate::model_list::ModelList;
@@ -45,21 +46,23 @@ impl ModelPick {
         }
     }
 
-    /// 换成 `choice`：终端会话换、新会话的默认也换（同终端界面）。这个终端还没说过话（没有终端会话，核心 T-22 只问不开）的
-    /// 只换新会话的默认，说第一句话时开的终端会话照它（同终端界面首页的 `/model`，2026-11-17 验收第 19 条）。没有 key 的不换。
-    fn choose(&self, choice: &Choice, turn: &Turn, core: &Core) -> Picked {
+    /// 换成 `choice`：`default` 为 `true`（`Enter`、`/model 名字`）时终端会话换、新会话默认也换；为 `false`（`Ctrl+S`/Vim `s`）时
+    /// 只换终端会话。还没说过话（没有终端会话，核心 T-22 只问不开）且 `default` 为 `true` 时只换默认。没有 key 的不换。
+    fn choose(&self, choice: &Choice, default: bool, turn: &Turn, core: &Core) -> Picked {
         let session = turn.transcript.session.clone();
-        if (session.is_none() && !turn.terminal.none) || !choice.state.pickable() {
+        if (session.is_none() && (!turn.terminal.none || !default)) || !choice.state.pickable() {
             return Picked::Stay;
         }
-        if turn.transcript.current_ref().as_deref() != Some(choice.reference.as_str()) {
-            if let Some(session) = session {
-                core.send(Command::Ask {
-                    tag: CONFIGURE_TAG,
-                    method: "session.configure",
-                    params: json!({ "session": session, "model": choice.reference }),
-                });
-            }
+        if turn.transcript.current_ref().as_deref() != Some(choice.reference.as_str())
+            && let Some(session) = session
+        {
+            core.send(Command::Ask {
+                tag: CONFIGURE_TAG,
+                method: "session.configure",
+                params: json!({ "session": session, "model": choice.reference }),
+            });
+        }
+        if default {
             core.send(Command::SetChat(choice.reference.clone()));
         }
         Picked::Done(Some(result(&fill(
@@ -115,7 +118,7 @@ impl Picker for ModelPick {
             .find(|c| c.name.to_lowercase() == wanted || c.reference.to_lowercase() == wanted)
             .cloned();
         if let Some(choice) = exact {
-            return self.choose(&choice, turn, core);
+            return self.choose(&choice, ARGUMENT_SETS_DEFAULT, turn, core);
         }
         // 一行一个，名字后面写引用：同名的（几家都有的「DeepSeek V4.1 Flash」）照引用才分得清（2026-10-21 项目主人：「每行
         // 一个模型会不会好一些」）。
@@ -143,6 +146,12 @@ impl Picker for ModelPick {
     }
 
     fn key(&mut self, key: KeyEvent, turn: &mut Turn, core: &Core, config: &Config) -> Picked {
+        if only_switch(key, config.layout.vim && !self.list.typing) {
+            if let Some(choice) = self.list.picked().cloned() {
+                return self.choose(&choice, false, turn, core);
+            }
+            return Picked::Stay;
+        }
         // 搜索那一截照终端界面（按键模式按 `/` 才搜，`list_search`）。
         let query = self.list.query.clone();
         match crate::list_search::key(config.layout.vim, &mut self.list.typing, &query, key) {
@@ -159,7 +168,7 @@ impl Picker for ModelPick {
             KeyCode::Down => self.list.step(true),
             KeyCode::Enter => {
                 if let Some(choice) = self.list.picked().cloned() {
-                    return self.choose(&choice, turn, core);
+                    return self.choose(&choice, true, turn, core);
                 }
             }
             _ => {}

@@ -4,9 +4,10 @@
 //! （2026-12-05 照 LiteMiyu）；冷却中的、没有 key 的不换、提示为什么；`Esc` 关。鼠标悬停选中、点一下等于 `Enter`，滚轮滚
 //! （照会话列表）。`/model 名字` 认得出唯一一个的直接换，不开框。
 
-use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers, MouseEvent, MouseEventKind};
+use ratatui::crossterm::event::{KeyCode, KeyEvent, MouseEvent, MouseEventKind};
 use ratatui::layout::Position;
 
+use super::defaults::{ARGUMENT_SETS_DEFAULT, only_switch};
 use super::{App, Panel};
 use crate::core::{Choice, Command};
 use crate::list_search::{self, Step};
@@ -59,7 +60,7 @@ impl App {
             return;
         };
         match list.only(&want).cloned() {
-            Some(choice) => self.choose_model(&choice, true),
+            Some(choice) => self.choose_model(&choice, ARGUMENT_SETS_DEFAULT),
             None => list.typed(want),
         }
     }
@@ -72,9 +73,7 @@ impl App {
             return;
         };
         // 只换这个会话、不动默认：`Ctrl+S`，Vim 没在打搜索的字时也认 `s`（2026-12-05 照 LiteMiyu）。
-        let ctrl = key.modifiers.contains(KeyModifiers::CONTROL);
-        let only = key.code == KeyCode::Char('s') && (ctrl || (vim && !list.typing));
-        if only {
+        if only_switch(key, vim && !list.typing) {
             if let Some(choice) = list.picked().cloned() {
                 self.choose_model(&choice, false);
             }

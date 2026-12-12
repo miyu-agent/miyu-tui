@@ -11,8 +11,10 @@ use crate::core::Persona;
 pub enum Pressed {
     /// 光标挪到第几行（挪不动的是原来那一行）。
     Moved(usize),
-    /// 选了第几行。
+    /// `Enter`：选了第几行（切换当前会话并设为默认）。
     Chose(usize),
+    /// `s` / `Ctrl+S`：只切换当前会话，不改默认。
+    Switch(usize),
     /// 要编辑第几行（第 2b 条）。
     Edit(usize),
     /// 光标那一行不能编辑：「无人格」、写错了读不出来的。
@@ -37,6 +39,9 @@ pub fn press(list: &[Persona], selected: usize, key: KeyEvent) -> Pressed {
                 .unwrap_or(selected),
         ),
         KeyCode::Enter if row.is_some() => Pressed::Chose(selected),
+        _ if row.is_some() && crate::app::defaults::only_switch(key, true) => {
+            Pressed::Switch(selected)
+        }
         KeyCode::Char('e' | 'E') => match row {
             Some(p) if !p.id.is_empty() => Pressed::Edit(selected),
             _ => Pressed::CantEdit,

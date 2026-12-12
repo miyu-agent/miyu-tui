@@ -745,7 +745,7 @@
   "persona_box": {
     "loading": "正在加载…",
     "title": "请选择人格",
-    "hint": "↑/↓ 选择 · Enter 确定 · e 编辑",
+    "hint": "↑/↓ 选择 · Enter 设默认 · s 只切换 · e 编辑 · Esc 关闭",
     "default_mark": "默认",
     "chosen": "人格 {name}",
     "preset_title": "请选择预设",
@@ -808,7 +808,7 @@
   "effort": {
     "title": "思考程度 · {model}",
     "loading_title": "思考程度",
-    "hint": "↑/↓ 选择 · Enter 切换 · Esc 关闭",
+    "hint": "↑/↓ 选择 · Enter 设默认 · s 只切换 · Esc 关闭",
     "default": "跟随设置",
     "loading": "正在加载模型…",
     "none": "该模型没有可选的思考程度",

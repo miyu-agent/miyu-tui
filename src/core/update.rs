@@ -154,7 +154,7 @@ pub enum Update {
     },
     /// `command.run` 回了 `opens`：打开那一整页（扩展的整页带的命令）。
     OpenPage(crate::widgets::PageRef),
-    /// [`Command::SetChat`] 被拒：会话照常换了，默认没写进配置；原话。
+    /// [`Command::SetChat`] 或 [`Command::SetDefault`] 被拒：会话照常换了，默认没写进配置；原话。
     DefaultUnsaved {
         /// 原话。
         message: String,

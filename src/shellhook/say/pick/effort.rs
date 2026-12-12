@@ -5,6 +5,7 @@ use ratatui::crossterm::event::{KeyCode, KeyEvent};
 use ratatui::text::Line;
 
 use super::{Picked, Picker, result};
+use crate::app::defaults::{ARGUMENT_SETS_DEFAULT, only_switch};
 use crate::config::Config;
 use crate::core::{Command, Core, Efforts, Update};
 use crate::shellhook::say::turn::Turn;
@@ -41,8 +42,8 @@ impl EffortPick {
         }
     }
 
-    /// 定下第 `index` 行（第 0 行默认）：和原来的不一样才改。
-    fn choose(&self, index: usize, core: &Core, config: &Config) -> Picked {
+    /// 定下第 `index` 行（第 0 行跟随设置）：`default` 为 `true` 且选了具体一档时同步写成模型默认，`s`/`Ctrl+S` 只切当前会话。
+    fn choose(&self, index: usize, default: bool, core: &Core, config: &Config) -> Picked {
         let Some(target) = &self.target else {
             return Picked::Stay;
         };
@@ -53,8 +54,13 @@ impl EffortPick {
             return Picked::Stay;
         }
         if level != target.current {
-            // 只改这个会话（核心 SM-1，同终端界面的 `/effort`）。
             core.send(Command::SessionEffort(level.clone()));
+        }
+        if default && let Some(level) = level.clone() {
+            core.send(Command::SetDefault {
+                key: target.key.clone(),
+                value: serde_json::Value::String(level),
+            });
         }
         let shown = level.unwrap_or_else(|| config.text.effort.default.clone());
         Picked::Done(Some(result(&fill(
@@ -116,7 +122,7 @@ impl Picker for EffortPick {
                 .map(|i| i + 1)
         };
         match index {
-            Some(index) => self.choose(index, core, config),
+            Some(index) => self.choose(index, ARGUMENT_SETS_DEFAULT, core, config),
             None => Picked::Done(Some(result(&fill(
                 &self.words.slash_no_match,
                 &[("query", given)],
@@ -125,12 +131,15 @@ impl Picker for EffortPick {
     }
 
     fn key(&mut self, key: KeyEvent, _turn: &mut Turn, core: &Core, config: &Config) -> Picked {
+        if only_switch(key, true) {
+            return self.choose(self.selected, false, core, config);
+        }
         let last = self.target.as_ref().map_or(0, |t| t.levels.len());
         match key.code {
             KeyCode::Esc => return Picked::Done(None),
             KeyCode::Up => self.selected = self.selected.saturating_sub(1),
             KeyCode::Down => self.selected = (self.selected + 1).min(last),
-            KeyCode::Enter => return self.choose(self.selected, core, config),
+            KeyCode::Enter => return self.choose(self.selected, true, core, config),
             _ => {}
         }
         Picked::Stay

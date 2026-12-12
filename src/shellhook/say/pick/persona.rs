@@ -188,7 +188,11 @@ impl Picker for PersonaPick {
             Pressed::Chose(at) => return self.choose(at, core),
             Pressed::Escape => return Picked::Done(None),
             // shell 里不编辑、不新建：到终端界面去做（同上面的提示）。
-            Pressed::Edit(_) | Pressed::CantEdit | Pressed::Create | Pressed::Ignored => {}
+            Pressed::Switch(_)
+            | Pressed::Edit(_)
+            | Pressed::CantEdit
+            | Pressed::Create
+            | Pressed::Ignored => {}
         }
         Picked::Stay
     }

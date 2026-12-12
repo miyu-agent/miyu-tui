@@ -4,8 +4,10 @@
 use super::super::Panel;
 use super::super::test_support::app;
 use super::Kind;
-use crate::core::Persona;
+use crate::core::{Command, Persona};
 use crate::transcript::Link;
+use ratatui::crossterm::event::{KeyCode, KeyEvent, KeyModifiers};
+use serde_json::Value;
 
 fn row(id: &str, problem: Option<&str>) -> Persona {
     Persona {
@@ -95,4 +97,54 @@ fn the_setting_arriving_late_closes_an_untouched_box() {
     app.auto_pick_read();
     assert!(app.boxes.panel.is_none());
     assert_eq!(app.talk.persona.chosen.as_deref(), Some("captain"));
+}
+
+#[test]
+fn enter_sets_default_and_s_switches_only_for_persona_and_preset() {
+    let (mut app, mut sent) = app();
+    app.talk.transcript.link = Link::Ready;
+    app.config.layout.auto_pick = true;
+    app.picks_configured(Some("pirate".into()), Some("chat".into()));
+    app.listed(
+        Kind::Persona,
+        vec![row("pirate", None), row("captain", None)],
+    );
+    app.listed(Kind::Preset, vec![row("chat", None), row("work", None)]);
+    let drain = |rx: &mut tokio::sync::mpsc::UnboundedReceiver<Command>| -> Vec<Command> {
+        std::iter::from_fn(|| rx.try_recv().ok()).collect()
+    };
+    let _ = drain(&mut sent);
+
+    // `/persona` 打开后对第 2 行（captain，第 0 行是无人格）按 `s`：只切换当前会话，不写默认。
+    app.pick_command(Kind::Persona);
+    app.pick_key(
+        Kind::Persona,
+        2,
+        KeyEvent::new(KeyCode::Char('s'), KeyModifiers::NONE),
+    );
+    assert_eq!(app.talk.persona.chosen.as_deref(), Some("captain"));
+    let got = drain(&mut sent);
+    assert!(
+        !got.iter().any(|c| matches!(c, Command::SetDefault { .. })),
+        "按 s 不写默认：{:?}",
+        got
+    );
+
+    // 按 `Enter` 选第 0 行（无人格）：切换且清空 `persona.default`。
+    app.pick_command(Kind::Persona);
+    app.pick_key(
+        Kind::Persona,
+        0,
+        KeyEvent::new(KeyCode::Enter, KeyModifiers::NONE),
+    );
+    assert_eq!(app.talk.persona.chosen.as_deref(), Some(""));
+    let got = drain(&mut sent);
+    assert!(
+        got.iter().any(|c| matches!(
+            c,
+            Command::SetDefault { key, value } if key == "persona.default" && *value == Value::Null
+        )),
+        "选无人格按 Enter 清空默认：{:?}",
+        got
+    );
 }
