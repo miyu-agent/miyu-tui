@@ -6,7 +6,23 @@ mod support;
 use std::time::Duration;
 
 use miyu_session::testkit::{Play, Script};
-use support::Home;
+use support::{Home, data_of};
+
+/// 停用出厂的词包（`status-words`）：同软件包页停用出厂包，`etc/removed/` 下记一个空文件。
+fn without_shipped_words(dir: &std::path::Path) {
+    let marks = data_of(dir).removed_markers();
+    std::fs::create_dir_all(&marks).expect("建得了记号目录");
+    std::fs::write(marks.join("status-words"), "").expect("写得进记号");
+}
+
+/// 运行状态行那一行（输入框上面隔一行）。
+fn status_row(lines: &[String]) -> String {
+    let top = lines
+        .iter()
+        .position(|l| l.trim_start().starts_with('╭'))
+        .expect("输入框");
+    lines[top - 2].clone()
+}
 
 #[test]
 fn the_running_time_follows_the_dots() {
@@ -37,9 +53,9 @@ fn the_running_time_follows_the_dots() {
 
 #[test]
 fn without_words_from_the_core_the_line_starts_at_the_dots() {
-    // 2026-12-12 主人：词库归核心（`status.words`），终端不留后备词库。拿不到词（这里钉的核心还不认这个方法）、核心给的是
-    // 空的：不写词，那一行从点写起，前面不留空，点、用时照画。
-    let home = Home::with_settings(Script::new([Play::Holds]), "");
+    // 2026-12-12 主人：词库归核心（`status.words`），终端不留后备词库。核心给的是空的（出厂词包停用了、也没写自定义词）：
+    // 不写词，那一行从点写起，前面不留空，点、用时照画。
+    let home = Home::prepared(Script::new([Play::Holds]), "", without_shipped_words);
     let mut tui = home.tui("zh_CN.UTF-8");
     tui.wait_for("开放权限");
     tui.say("topic-two");
@@ -63,4 +79,21 @@ fn without_words_from_the_core_the_line_starts_at_the_dots() {
         "点前面不留出词的空位：{row:?}\n{}",
         lines.join("\n")
     );
+}
+
+#[test]
+fn the_words_come_from_the_core() {
+    // 词归核心（2026-12-12 主人）：出厂词包停了，只剩配置里自己加的一个词，那一行就写它。
+    let home = Home::prepared(
+        Script::new([Play::Holds]),
+        "[ui]\nstatus_words = [\"左右求索\"]\n",
+        without_shipped_words,
+    );
+    let mut tui = home.tui("zh_CN.UTF-8");
+    tui.wait_for("开放权限");
+    tui.say("topic-three");
+    tui.wait_for_line("…");
+    tui.pump(Duration::from_millis(1500));
+    let row = status_row(&tui.lines());
+    assert!(row.trim().starts_with("左右求索"), "{row:?}");
 }
