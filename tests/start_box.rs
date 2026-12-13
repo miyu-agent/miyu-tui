@@ -44,6 +44,32 @@ fn what_is_typed_while_the_pick_box_is_open_goes_nowhere() {
     tui.wait_for("收到。");
 }
 
+/// 开着「自动选择人格和预设」、默认的预设又用不了：默认值读回来以前打的字、粘贴的字不进输入框，等兜底预设框弹出来、选完
+/// 预设，也不会被发出去（#534 修的，#538 恢复 `tui.auto_pick` 时把这条测试连带删了，补回来）。
+#[test]
+fn what_is_typed_before_the_fallback_preset_box_appears_goes_nowhere() {
+    let home = Home::with_settings(
+        Script::new([Play::Says("收到。")]),
+        "[preset]\ndefault = \"nope\"\n\n[tui]\nauto_pick = true\n",
+    );
+    let mut tui = home.tui_with("zh_CN.UTF-8", &[("MIYU_TUI_PRESET", "")]);
+    // 一启动、默认值和预设列表还没读回来就粘贴再打字。
+    tui.send("\x1b[200~早到的粘贴\x1b[201~".as_bytes());
+    tui.type_text("early");
+    tui.wait_for("全部功能");
+    tui.key(b"\r");
+    closed(&mut tui, "全部功能");
+    tui.pump(Duration::from_millis(200));
+    // 再按一次回车：确认输入框是空的，也没有把早到的字发出去。
+    tui.key(b"\r");
+    tui.pump(Duration::from_millis(200));
+    assert!(
+        !tui.shows("早到的粘贴") && !tui.shows("early") && !tui.shows("收到。"),
+        "默认值读到前打的字、粘贴的字不能进输入框或被发出去：\n{}",
+        tui.lines().join("\n")
+    );
+}
+
 #[test]
 fn a_in_the_pick_box_creates_one_and_comes_back_to_it() {
     let home = Home::new(Script::new([]));
