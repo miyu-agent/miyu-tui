@@ -39,6 +39,8 @@ jobs:
       build: |
         set -euo pipefail
         rustup toolchain install
+        # 对齐核心整机包（施工 CRT-1）：Windows MSVC 静态链接 C 运行库，避免依赖外部 VCRUNTIME140.dll。
+        export CARGO_TARGET_X86_64_PC_WINDOWS_MSVC_RUSTFLAGS="-C target-feature=+crt-static"
         cargo build --release --locked
         exe=""
         if [ "$RUNNER_OS" = Windows ]; then exe=.exe; fi
