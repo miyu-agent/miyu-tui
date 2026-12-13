@@ -12,6 +12,7 @@ mod awaiting;
 mod backoff;
 mod bus;
 mod catalog;
+mod compat;
 mod config;
 mod connect;
 mod cost;

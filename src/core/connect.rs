@@ -34,17 +34,24 @@ pub(super) async fn connect(
     let (connection, token) = reach(&root, core_bin, starting, slow).await?;
     let mut rpc = Rpc::new(connection);
     // 有确认、提问的抽屉：说这一头有人能当场回答（核心 D-1，`session.answer`）。
+    let locale = miyu_client::places::locale().unwrap_or_default();
     let hello = json!({
         "protocol": [1, 1],
         // 全屏的写 `tui`，终端无缝集成写 `shellhook`（核心 VN-1：AI 照它知道话从哪来）。
         "head": {"kind": head.kind(), "version": env!("CARGO_PKG_VERSION")},
         // 系统的语言（核心 8-2：`ui.language` 是 `auto` 时核心照它说话），照 `miyu_client::places::locale`，和命令行认的一样。
-        "locale": miyu_client::places::locale().unwrap_or_default(),
+        "locale": locale,
         // 前缀要变时先问人（蓝图「前缀要变」第 1 条）。
         "caps": {"input": true, "prefix_ask": true},
         "token": token,
     });
-    rpc.call("hello", hello).await.map_err(refused)?;
+    let reply = rpc.call("hello", hello).await.map_err(refused)?;
+    if let Some(message) = super::compat::core_too_old_message(&reply, &locale) {
+        return Err(Update::Refused {
+            reason: Some("needs_newer_miyu".to_string()),
+            message,
+        });
+    }
     Ok(rpc)
 }
 

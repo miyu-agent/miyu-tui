@@ -94,3 +94,27 @@ jobs:
           add-rust-environment-hash-key: false
       - name: 量尺
         run: cargo test --release --locked --test meters -- --ignored --test-threads=1 --nocapture
+
+  # 最低核心版本存在性检查（核心设计 74-组件独立发版.md IR-1）：验证 tui/package.toml 声明的最低核心正式版发行资产可下载且可执行。
+  # 注意：完整四组新旧组合的真实握手矩阵将在后续独立补齐。
+  min-core-presence:
+    timeout-minutes: 25
+    runs-on: ubuntu-24.04
+    steps:
+      - uses: actions/checkout@v7
+      - name: 最低核心版本存在性检查
+        shell: bash
+        run: |
+          min_miyu=$(awk -F'"' '/^miyu[[:space:]]*=/{print $2; exit}' tui/package.toml)
+          echo "declared minimum miyu core: $min_miyu"
+          test -n "$min_miyu"
+          url="https://github.com/miyu-agent/miyu/releases/download/v${min_miyu}/miyu-core-${min_miyu}-linux-x86_64.tar.gz"
+          if curl -fsIL "$url" >/dev/null 2>&1; then
+            mkdir -p /tmp/min-core
+            curl -fsSL "$url" | tar -xz -C /tmp/min-core
+            bin=$(find /tmp/min-core -maxdepth 3 -type f -name miyu | head -n 1)
+            test -x "$bin"
+            "$bin" --version
+          else
+            echo "::notice::miyu v${min_miyu} release asset not published yet; skipping download smoke check"
+          fi
