@@ -24,13 +24,15 @@ pub(super) fn content(
             kind: open,
             selected,
         }) if open == kind => {
-            let (chrome, rows, _) = super::panels::pick_rows(
+            let (mut chrome, rows, _) = super::panels::pick_rows(
                 seen,
                 kind,
                 selected,
                 width,
                 max.saturating_sub(pad).max(1),
             );
+            // 新会话开头的人格、预设框按 Esc 关不掉（人格框不动，预设框回人格框；开会话一定要有预设，核心 Y12）：下边框不写 Esc。
+            chrome.hint = Some(texts.start_hint.clone());
             (chrome, rows)
         }
         _ => {

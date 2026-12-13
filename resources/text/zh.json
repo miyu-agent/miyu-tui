@@ -746,6 +746,7 @@
     "loading": "正在加载…",
     "title": "请选择人格",
     "hint": "↑/↓ 选择 · Enter 设默认 · s 只切换 · e 编辑 · Esc 关闭",
+    "start_hint": "↑/↓ 选择 · Enter 设默认 · s 只切换 · e 编辑",
     "default_mark": "默认",
     "chosen": "人格 {name}",
     "preset_title": "请选择预设",

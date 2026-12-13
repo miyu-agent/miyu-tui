@@ -746,6 +746,7 @@
     "loading": "Loading…",
     "title": "Choose a persona",
     "hint": "↑/↓ choose · Enter set default · s switch only · e edit · Esc close",
+    "start_hint": "↑/↓ choose · Enter set default · s switch only · e edit",
     "default_mark": "default",
     "chosen": "Persona {name}",
     "preset_title": "Choose a preset",
