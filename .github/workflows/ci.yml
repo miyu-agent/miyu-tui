@@ -98,6 +98,8 @@ jobs:
   # 最低核心版本存在性检查（核心设计 74-组件独立发版.md IR-1）：验证 tui/package.toml 声明的最低核心正式版发行资产可下载且可执行。
   # 注意：完整四组新旧组合的真实握手矩阵将在后续独立补齐。
   min-core-presence:
+    # 本仓库自己的分支提的 PR 不再跑这一趟（同上面几项，2026-12-13）。
+    if: github.event_name != 'pull_request' || github.event.pull_request.head.repo.full_name != github.repository
     timeout-minutes: 25
     runs-on: ubuntu-24.04
     steps:
