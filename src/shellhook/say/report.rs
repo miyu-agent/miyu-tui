@@ -74,6 +74,7 @@ pub fn run(
                 let mut woken = Turn::attach(id.clone(), turn, current);
                 woken.typed.set_shell(Some(shell));
                 woken.human = human.clone();
+                session.core.send(Command::Viewing(Some(id.clone())));
                 session.core.send(Command::Open {
                     session: id,
                     keep: false,
