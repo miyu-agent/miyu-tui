@@ -1,23 +1,22 @@
-//! 配色（图纸 `shellhook.md`「怎么印」第 4 条）：照终端界面的配置项 `tui.theme*`、跟随壁纸找到的、终端会话那位人格的主题色
-//! 挑，算法和全屏同一份（`theme::choice::{seeds, pick}`）；配色那一项没人设过的跟随终端（各个头默认跟随人格，shellhook 例外，
-//! 2026-10-20 项目主人定）。每次说话现取：换了壁纸、改了配色，下一句就是新的。shell 里不铺
-//! 底色（滚动区里铺一块底很怪）。
+//! 配色（图纸 `shellhook.md`「怎么印」第 4 条）：shellhook 的输出配色一律跟随终端（`terminal`、明暗 `auto`、不铺底色，
+//! 2026-12-14 项目主人定），不受全屏 `tui.theme`、`tui.theme_mode` 影响；算法和全屏同一份
+//! （`theme::choice::{seeds, pick}`）。`/theme` 列表仍读配置里的 `tui.theme`、挪动时当场预览。shell 里不铺底色（滚动区里铺一块底很怪）。
 
 use serde_json::Value;
 
 use crate::config::Config;
 use crate::core::Persona;
-use crate::theme::choice::{self, Choice, PersonaSeeds};
+use crate::theme::choice::{self, Choice, Mode, PersonaSeeds};
 use crate::theme::wallpaper::Wallpaper;
 
-/// 配色那一项（`Choice::KEYS` 的第一个）。
-const TUI_THEME: &str = "tui.theme";
 /// 跟随终端。
 const TERMINAL: &str = "terminal";
 
 /// 挑配色要的几样。
 pub struct Look {
     choice: Choice,
+    /// 配置里 `tui.theme` 的值（给 `/theme` 列表高亮当前项，不影响 shellhook 自己的输出配色）。
+    configured_colors: String,
     /// 自选的主色（`tui.theme_seed`）。
     chosen: Option<u32>,
     /// 终端的底色深不深（明暗自动、跟随终端照它）；问不到的是 `None`。
@@ -38,9 +37,10 @@ impl Look {
         Self {
             choice: Choice {
                 colors: TERMINAL.to_string(),
+                mode: Mode::Auto,
                 ground: false,
-                ..Choice::default()
             },
+            configured_colors: TERMINAL.to_string(),
             chosen: None,
             dark,
             wallpaper: Wallpaper::default(),
@@ -58,24 +58,17 @@ impl Look {
         keys
     }
 
-    /// 配置项读回来了：换上；选着跟随壁纸的去找壁纸（在后台找，找到了下一帧换）。
+    /// 配置项读回来了：记下 `tui.theme` 给 `/theme` 用、收下自选主色，shellhook 自己的输出配色始终跟随终端。
     pub fn configured(&mut self, got: Option<&Value>) {
         self.ready = true;
         let Some(got) = got else { return };
-        self.choice.apply(got);
+        let mut saved = Choice::default();
+        saved.apply(got);
+        self.configured_colors = saved.colors;
+        self.choice.colors = TERMINAL.to_string();
+        self.choice.mode = Mode::Auto;
         self.choice.ground = false;
-        // 配色没人设过（照默认值）的跟随终端，不照终端界面的默认（2026-10-20 项目主人定：各个头默认跟随人格，shellhook
-        // 例外；人设了的照设的）。
-        if got["items"][TUI_THEME]["origin"]["layer"]
-            .as_str()
-            .is_none_or(|layer| layer == "default")
-        {
-            self.choice.colors = TERMINAL.to_string();
-        }
         self.chosen = choice::chosen_seed(got);
-        if self.choice.colors == "wallpaper" {
-            self.wallpaper.look(self.choice.dark(self.dark), true);
-        }
     }
 
     /// 人格 `id` 的名字（列表到了才有）。
@@ -101,9 +94,9 @@ impl Look {
         })
     }
 
-    /// 现在挑的是哪种配色（`tui.theme` 的值）。
+    /// 配置里的配色（`tui.theme` 的值，给 `/theme` 列表用）。
     pub fn colors(&self) -> &str {
-        &self.choice.colors
+        &self.configured_colors
     }
 
     /// 先照 `colors` 这种画（`/theme` 列表里挪到哪种当场换样子，还不写设置）；下一帧 [`Look::apply`] 换上。
@@ -112,6 +105,13 @@ impl Look {
         if colors == "wallpaper" {
             self.wallpaper.look(self.choice.dark(self.dark), true);
         }
+    }
+
+    /// 结束 `/theme` 预览，回到跟随终端的配色。
+    pub fn follow_terminal(&mut self) {
+        self.choice.colors = TERMINAL.to_string();
+        self.choice.mode = Mode::Auto;
+        self.choice.ground = false;
     }
 
     /// 配置项读回来过。
@@ -162,20 +162,42 @@ mod tests {
     use serde_json::json;
 
     use super::Look;
+    use crate::theme::choice::Mode;
 
-    fn got(value: &str, layer: &str) -> serde_json::Value {
-        json!({"items": {"tui.theme": {"value": value, "origin": {"layer": layer}}}})
+    fn got(value: &str, layer: &str, mode: &str) -> serde_json::Value {
+        json!({
+            "items": {
+                "tui.theme": {"value": value, "origin": {"layer": layer}},
+                "tui.theme_mode": {"value": mode, "origin": {"layer": layer}},
+                "tui.theme_background": {"value": true, "origin": {"layer": layer}}
+            }
+        })
     }
 
     #[test]
-    fn the_colors_follow_the_terminal_unless_someone_chose_them() {
-        // 终端界面默认跟随人格，shellhook 默认跟随终端；人设了的照设的（2026-10-20 项目主人定）。
+    fn the_colors_always_follow_the_terminal() {
+        // 2026-12-14 项目主人定：shellhook 输出配色一律跟随终端，不受全屏 tui.theme* 配置影响。
         let mut look = Look::new(Some(true));
         assert_eq!(look.choice.colors, "terminal", "配置读回来以前");
-        look.configured(Some(&got("persona", "default")));
-        assert_eq!(look.choice.colors, "terminal", "照默认值的");
-        // 人设的照设的（`tokyonight` 2026-11-02 起不是一种选法、读成「自动」，拿跟随壁纸当人设的）。
-        look.configured(Some(&got("wallpaper", "user")));
-        assert_eq!(look.choice.colors, "wallpaper", "人设了的");
+        assert_eq!(look.choice.mode, Mode::Auto);
+        assert!(!look.choice.ground);
+
+        for (value, layer, mode) in [
+            ("persona", "default", "auto"),
+            ("persona", "user", "light"),
+            ("wallpaper", "user", "dark"),
+            ("auto", "user", "light"),
+        ] {
+            look.configured(Some(&got(value, layer, mode)));
+            assert_eq!(look.choice.colors, "terminal", "{value}/{layer}");
+            assert_eq!(look.choice.mode, Mode::Auto, "{value}/{mode}");
+            assert!(!look.choice.ground, "shell 里不铺底色");
+            assert_eq!(look.colors(), value, "/theme 仍认得出配置里的 tui.theme");
+        }
+
+        look.preview("wallpaper");
+        assert_eq!(look.choice.colors, "wallpaper", "预览时切过去");
+        look.follow_terminal();
+        assert_eq!(look.choice.colors, "terminal", "预览结束回到终端配色");
     }
 }

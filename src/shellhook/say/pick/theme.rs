@@ -35,11 +35,12 @@ impl ThemePick {
         }
     }
 
-    /// 定下 `value`：和原来的不一样才写设置；留一行写成照界面语言的名字。
-    fn choose(&self, value: &str, core: &Core, config: &Config) -> Picked {
+    /// 定下 `value`：和原来的不一样才写设置；结束预览回到终端配色，留一行写成照界面语言的名字。
+    fn choose(&self, value: &str, turn: &mut Turn, core: &Core, config: &Config) -> Picked {
         if self.before.as_deref() != Some(value) {
             core.send(Command::SetTheme(value.to_string()));
         }
+        turn.look.follow_terminal();
         Picked::Done(Some(result(&fill(
             &self.words.slash_theme,
             &[("name", &name(value, config))],
@@ -86,7 +87,7 @@ impl Picker for ThemePick {
             .iter()
             .find(|c| **c == wanted || name(c, config).to_lowercase() == wanted);
         match found {
-            Some(value) => self.choose(value, core, config),
+            Some(value) => self.choose(value, turn, core, config),
             None => Picked::Done(Some(result(&fill(
                 &self.words.slash_no_match,
                 &[("query", given)],
@@ -95,23 +96,23 @@ impl Picker for ThemePick {
     }
 
     fn key(&mut self, key: KeyEvent, turn: &mut Turn, core: &Core, config: &Config) -> Picked {
-        let Some(before) = self.before.clone() else {
+        if self.before.is_none() {
             return match key.code {
                 KeyCode::Esc => Picked::Done(None),
                 _ => Picked::Stay,
             };
-        };
+        }
         let last = COLORS.len().saturating_sub(1);
         match key.code {
             KeyCode::Esc => {
-                turn.look.preview(&before);
+                turn.look.follow_terminal();
                 return Picked::Done(None);
             }
             KeyCode::Up => self.selected = self.selected.saturating_sub(1),
             KeyCode::Down => self.selected = (self.selected + 1).min(last),
             KeyCode::Enter => {
                 if let Some(value) = COLORS.get(self.selected) {
-                    return self.choose(value, core, config);
+                    return self.choose(value, turn, core, config);
                 }
             }
             _ => return Picked::Stay,
