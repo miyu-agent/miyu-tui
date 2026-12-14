@@ -3,7 +3,7 @@
 
 mod support;
 
-use std::time::Duration;
+use std::time::{Duration, Instant};
 
 use miyu_session::testkit::{Play, Script};
 use support::Home;
@@ -72,5 +72,34 @@ fn a_session_answered_in_another_terminal_is_not_announced_here() {
         !log.lines()
             .any(|l| l.starts_with("notify-send") || l.starts_with("osascript")),
         "开着它的是另一个终端，这边不弹：\n{log}"
+    );
+}
+
+/// shellhook 正在聚焦终端里答完这一轮：核心记着它开着这个会话（`session.viewing`），别的头和托盘不再弹「回答完了」。
+#[test]
+fn a_session_answered_in_shellhook_is_not_announced_elsewhere() {
+    let home = Home::new(Script::new([Play::Says("答完了。")]));
+    let mut here = home.tui("zh_CN.UTF-8");
+    here.wait_for("开放权限");
+    let input = home.root().join("said");
+    std::fs::write(&input, "在吗").expect("写得进去");
+    let input = input.display().to_string();
+    let mut hook = home.tui_args_with("zh_CN.UTF-8", &["shellhook", "say", "--input", &input], &[]);
+    hook.wait_for("答完了。");
+    let end = Instant::now() + Duration::from_secs(20);
+    while !hook.exited() {
+        assert!(
+            Instant::now() < end,
+            "等不到收工：\n{}",
+            hook.lines().join("\n")
+        );
+        hook.pump(Duration::from_millis(50));
+    }
+    here.pump(Duration::from_secs(3));
+    let log = std::fs::read_to_string(support::notify_log(home.root())).unwrap_or_default();
+    assert!(
+        !log.lines()
+            .any(|l| l.starts_with("notify-send") || l.starts_with("osascript")),
+        "shellhook 自己开着这个会话，别的头不该弹通知：\n{log}"
     );
 }

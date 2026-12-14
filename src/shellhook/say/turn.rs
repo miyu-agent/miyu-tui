@@ -238,6 +238,8 @@ impl Turn {
                 } else if let Some(found) = self.terminal.answered(result.ok().as_ref()) {
                     self.transcript.session = Some(found.session.clone());
                     self.transcript.link = Link::Ready;
+                    // 先报「开着它」（`session.viewing`，核心 HV-1）：聚焦终端里答完、等确认时，托盘和其他头不再当后台会话弹通知。
+                    core.send(Command::Viewing(Some(found.session.clone())));
                     core.send(Command::Open {
                         session: found.session,
                         keep: false,
