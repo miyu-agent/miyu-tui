@@ -141,7 +141,7 @@
     "tick_mark": "✓ ",
     "level_icons": {
       "full": "▣ ",
-      "read_only": "ǁ "
+      "read_only": "▣ "
     },
     "undo_icon": "↶ ",
     "current_mark": "●",

@@ -8,7 +8,7 @@ fn builtin_resources_parse() {
     assert!(config.layout.pad_right >= 1, "行尾的光标要有地方待");
     assert!(config.layout.max_rows >= 1);
     assert!((1..=100).contains(&config.layout.width_percent));
-    // 每一档都有图标；只读是暂停符号（蓝图「权限级别」第 3 条）。
+    // 每一档都有图标；只读和开放权限统一用 `▣`（蓝图「权限级别」第 3 条）。
     let icons = &config.layout.level_icons;
     assert!(
         config
@@ -19,9 +19,9 @@ fn builtin_resources_parse() {
     );
     assert_eq!(
         icons.get(&crate::core::Level::ReadOnly).map(String::as_str),
-        Some("ǁ ")
+        Some("▣ ")
     );
-    // 每个级别图标都只占一格、后面接一个空格（2026-12-02 起只读用 `ǁ`，原来的 `⏸` 有 emoji 形，Windows 上画成蓝色方块）。
+    // 每个级别图标都只占一格、后面接一个空格（2026-12-14 起只读与开放权限统一用 `▣`）。
     for icon in icons.values() {
         let glyph = icon.strip_suffix(' ').unwrap_or(icon);
         assert_eq!(unicode_width::UnicodeWidthStr::width(glyph), 1, "{icon:?}");
