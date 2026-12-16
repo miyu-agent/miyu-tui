@@ -81,6 +81,8 @@ pub struct Timeline {
     pub preview_rows: usize,
     /// 思考滚着显示最后几行。
     pub thought_rows: usize,
+    /// 思考那一行后面接的那一小段（窥视）最多几个字，一行放不下的再截（蓝图「时间线」第 5 条，同网页的 `peek_chars`）。
+    pub peek_chars: usize,
     /// 步与步之间的连接线，预览行首的竖线也是它。
     pub line: String,
     /// 排着队、还没开始的步，转圈那一格写的（`tui.md`「时间线」第 19 条）。
@@ -103,7 +105,7 @@ pub struct Timeline {
 crate::from_json::record! {
     Timeline {
         kinds, hosted(default), path_tools, session_arg, spinner, spinner_ms, preview_rows,
-        thought_rows, line, queued, limit_live, omitted, fold, expand, bodies(default),
+        thought_rows, peek_chars, line, queued, limit_live, omitted, fold, expand, bodies(default),
     }
 }
 

@@ -27,6 +27,7 @@ mod message;
 mod reports;
 mod settled;
 mod tabs;
+mod thought_title;
 mod thought_tokens;
 mod web;
 

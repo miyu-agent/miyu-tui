@@ -2,7 +2,7 @@
 //!
 //! 一段在进行时展开，说话了、这一轮结束了就收成一行（「说话就收起」）；人点过的照人的意思。
 
-use std::cell::OnceCell;
+use std::cell::{Cell, OnceCell};
 use std::collections::BTreeMap;
 use std::time::{Duration, Instant};
 
@@ -102,6 +102,8 @@ pub struct Step {
     pub hosted: Option<String>,
     /// 照参数比出来加了几行、删了几行（[`Step::changed_lines`]）；还没数过的是空的。
     pub(super) changed_lines: OnceCell<Option<(usize, usize)>>,
+    /// 思考的字认到哪、最后一个标题在哪（`thought.rs`）：字只往后长，每次只认新来的那一截。
+    pub(super) titled: Cell<super::thought::Titled>,
 }
 
 /// 一步的种类。
@@ -199,6 +201,7 @@ impl Step {
             progress: None,
             hosted: None,
             changed_lines: OnceCell::new(),
+            titled: Cell::default(),
         }
     }
 

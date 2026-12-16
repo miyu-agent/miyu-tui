@@ -12,7 +12,6 @@ use crate::config::{Body, ToolKind};
 use crate::diff;
 use crate::input::{pieces, tail_pieces};
 use crate::markdown::{Figure, FigureKind};
-use crate::meter;
 use crate::theme;
 use crate::transcript::{Step, StepKind, ToolState};
 
@@ -49,30 +48,14 @@ pub fn title(
     if let StepKind::Report { note, text, .. } = &step.kind {
         return (report_title(note.mark, text, style, width, ctx), Vec::new());
     }
+    // 思考：名字写摘要的标题，收着时接那一小段（`thought.rs`）。
+    if let StepKind::Thought { .. } = &step.kind {
+        return (super::thought::title(step, style, width, ctx), Vec::new());
+    }
     let text = &ctx.config.text;
     // 对象在 `label` 里的哪一截（字节）、打开时交的路径。
     let mut path = None;
     let (label, extra) = match &step.kind {
-        StepKind::Thought { text: thought } => {
-            let word = if step.busy() {
-                &text.thinking
-            } else {
-                &text.thought
-            };
-            let mut label = format!(
-                "{word}{}{}",
-                crate::sheet::sep(),
-                meter::seconds(step.elapsed())
-            );
-            // 接着写估的 token 数，只写数字（2026-10-24 项目主人定：「12.3k 1M 1B 这样子」）；想完的也写（2026-10-26 项目
-            // 主人）。只给加密思考、没有原文的模型没字可估，不写。
-            let tokens = meter::estimate_tokens(thought.trim());
-            if tokens > 0 {
-                label.push_str(&crate::sheet::sep());
-                label.push_str(&meter::short(tokens));
-            }
-            (label, Vec::new())
-        }
         StepKind::Tool {
             name,
             state,
@@ -164,7 +147,7 @@ pub fn title(
             }
         }
         // 上面已经交回。
-        StepKind::Report { .. } => (String::new(), Vec::new()),
+        StepKind::Thought { .. } | StepKind::Report { .. } => (String::new(), Vec::new()),
     };
     // 图标取当前那一套（蓝图「图标」）。
     let icons = &ctx.config.icons;
@@ -261,7 +244,7 @@ pub fn preview(step: &Step, style: Style, ctx: &Ctx) -> Vec<Piece> {
         // 思考：滚着显示最后几行，想完也不收起（`tui.md`「时间线」第 5 条）。
         StepKind::Thought { text } => {
             // 还一个字都没有的（刚开始想、只有空白）只有标题，不画空的竖线（第 5 条）。
-            if text.trim().is_empty() {
+            if !super::thought::rolls(step, ctx) {
                 return Vec::new();
             }
             // 首尾的空行不画：流到一半停在换行上时，不冒出一根空竖线。
@@ -275,7 +258,7 @@ pub fn preview(step: &Step, style: Style, ctx: &Ctx) -> Vec<Piece> {
             .map(|(l, joined)| Piece {
                 lead: bar(theme::dim()),
                 // 字用主题的 thought（青），和命令的预览分开；悬停时和别的步一起亮一档（第 5 条）。
-                content: vec![Span::styled(l, thought_text(style))],
+                content: vec![Span::styled(l, super::thought::text_style(style))],
                 joined,
                 links: Vec::new(),
             })
@@ -451,15 +434,6 @@ fn kind(step: &Step, ctx: &Ctx) -> Option<ToolKind> {
     match &step.kind {
         StepKind::Tool { name, .. } => ctx.config.timeline.kinds.get(name).copied(),
         StepKind::Thought { .. } | StepKind::Report { .. } => None,
-    }
-}
-
-/// 思考预览的字：平时用主题的 `thought`；悬停（`style` 亮了一档）时用同色系亮一档的 `thought_hover`。
-fn thought_text(style: Style) -> Style {
-    if style == theme::dim() {
-        theme::thought()
-    } else {
-        theme::thought_hover()
     }
 }
 

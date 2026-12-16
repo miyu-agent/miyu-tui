@@ -36,6 +36,7 @@
   "session_arg": "session",
   "preview_rows": 10,
   "thought_rows": 15,
+  "peek_chars": 160,
   "limit_live": true,
   "fold": true,
   "expand": {

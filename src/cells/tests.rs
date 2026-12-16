@@ -1,6 +1,6 @@
 use unicode_width::UnicodeWidthStr;
 
-use super::{clip, tail_marked, wrap};
+use super::{clip, tail_marked, tail_words, wrap};
 
 /// `⚠️` 是两个字符、一个字素簇，两列宽。
 const WARN: &str = "⚠️";
@@ -37,4 +37,18 @@ fn a_wider_ellipsis_from_the_theme_still_fits_the_width() {
     let clipped = super::clip_marked("abcdefghij", 6, "...");
     assert_eq!(clipped, "abc...");
     assert_eq!(super::clip_marked("abcdefghij", 6, "…"), "abcde…");
+}
+
+#[test]
+fn word_tails_drop_a_half_word_and_respect_both_limits() {
+    // 截在 `what` 中间：半个词不要（同网页思考的那一小段）。
+    assert_eq!(tail_words("we know what to do", 99, 10), "…to do");
+    // 截在空白上：整词留着，`…` 后面不留空格。
+    assert_eq!(tail_words("aaaa bbbb cccc", 99, 10), "…bbbb cccc");
+    // 字数先到的照字数截（`…` 算一个）。
+    assert_eq!(tail_words("aaaa bbbb cccc", 6, 99), "…cccc");
+    // 只剩半个词的照留。
+    assert_eq!(tail_words("abcdefghij", 99, 5), "…ghij");
+    assert_eq!(tail_words("short", 160, 40), "short");
+    assert!(tail_words(&format!("{WARN}{WARN}{WARN}"), 99, 5).width() <= 5);
 }

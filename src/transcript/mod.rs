@@ -33,6 +33,7 @@ mod spent;
 mod steps;
 mod stuck;
 mod switched;
+mod thought;
 mod title;
 mod wake;
 pub use switched::set_names;

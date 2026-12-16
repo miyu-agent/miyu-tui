@@ -39,6 +39,38 @@ pub fn tail_marked(text: &str, width: usize) -> String {
     format!("{mark}{kept}")
 }
 
+/// 同 [`tail_marked`]，另外最多留 `chars` 个字（打头的 `…` 算一个），截在一个英文词中间的那半个词不要，不然开头是
+/// `hat to be` 这样的半截（整截只剩半个词的照留）。思考那一行后面的那一小段用（同网页 `words.js` 的 `peek`）。
+pub fn tail_words(text: &str, chars: usize, width: usize) -> String {
+    if text.chars().count() <= chars && text.width() <= width {
+        return text.to_string();
+    }
+    let mark = crate::sheet::ellipsis();
+    let (room, mut left) = (width.saturating_sub(mark.width()), chars.saturating_sub(1));
+    let mut from = text.len();
+    let mut used = 0;
+    for (i, g) in text.grapheme_indices(true).rev() {
+        let (w, n) = (g.width(), g.chars().count());
+        if used + w > room || n > left {
+            break;
+        }
+        used += w;
+        left -= n;
+        from = i;
+    }
+    let raw = &text[from..];
+    let word = |c: char| c.is_ascii_alphanumeric() || c == '_';
+    let half = text[..from].chars().next_back().is_some_and(word) && raw.starts_with(word);
+    let rest = raw.trim_start_matches(word);
+    // 截在空白上的，`…` 后面不留空格。
+    let kept = if half && !rest.trim().is_empty() {
+        rest.trim_start()
+    } else {
+        raw.trim_start()
+    };
+    format!("{mark}{kept}")
+}
+
 /// 照显示宽度硬折：一行放满了另起一行，一个字放不下一行的也独占一行。
 pub fn wrap(text: &str, width: usize) -> Vec<String> {
     let mut out = vec![String::new()];

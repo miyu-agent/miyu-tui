@@ -13,6 +13,7 @@ mod message;
 mod shapes;
 mod step;
 mod summary;
+mod thought;
 
 use ratatui::style::Style;
 use ratatui::text::Span;
