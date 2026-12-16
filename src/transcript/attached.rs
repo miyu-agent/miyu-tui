@@ -33,8 +33,8 @@ impl Transcript {
         let Some(at) = at.filter(|_| !attached.is_empty()) else {
             return;
         };
-        // 已经画过块的（你在这个界面发的那句）不再画；只给了路径的那几块这时才知道（传的时候核心说太大才改的，核心 AT-1），
-        // 照先后对上、补一句「仅路径」。
+        // 已经画过块的（你在这个界面发的那句）不再画；照先后对上，配上核心存好的那一份（撤销放回输入框再发时引用，「输入框」
+        // 第 7 条）；只给了路径的那几块这时才知道（传的时候核心说太大才改的，核心 AT-1），补一句「仅路径」。
         if self.entries[at].pasted.iter().any(Chip::attachment) {
             let chips = self.entries[at]
                 .pasted
@@ -43,6 +43,9 @@ impl Transcript {
             for (chip, one) in chips.zip(attached) {
                 if one.path_only && chip.note.is_none() {
                     chip.note = Some(words.path_only.clone());
+                }
+                if chip.kept.is_none() {
+                    chip.kept = crate::core::Kept::of(one);
                 }
             }
             return;
@@ -83,6 +86,7 @@ impl Transcript {
                 kind: Some(kind.to_string()),
                 file: one.path.as_ref().map(PathBuf::from),
                 note: one.path_only.then(|| words.path_only.clone()),
+                kept: crate::core::Kept::of(one),
             });
         }
     }

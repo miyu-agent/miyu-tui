@@ -70,14 +70,14 @@ fn an_undone_line_comes_back_as_it_was_sent_and_goes_again_on_restore() {
     let (mut i, file) = busy_draft("undo");
     let sent = submit(&mut i);
     i.remember(sent.clone());
-    i.put_back(&sent.expand());
+    i.put_back(&sent.expand(), &[]);
     assert_eq!(i.draft(), sent, "照发出去时的样子");
     assert_eq!(i.editor.selection(), Some((0, sent.text.len())), "整段选中");
     i.take_back();
     assert!(i.editor.is_empty(), "没动过的，恢复时收回去");
     // 输入历史里找不到的：照核心给的字放。
     let mut other = folding();
-    other.put_back("说一句话就好");
+    other.put_back("说一句话就好", &[]);
     assert_eq!(other.editor.text(), "说一句话就好");
     std::fs::remove_file(&file).unwrap_or_default();
 }

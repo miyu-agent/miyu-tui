@@ -27,6 +27,7 @@ fn chip(label: &str, full: &str, kind: Option<&str>) -> Chip {
         kind: kind.map(str::to_string),
         file: None,
         note: None,
+        kept: None,
     }
 }
 
@@ -260,6 +261,7 @@ fn attachments_stay_blocks_and_open_their_file_like_a_link() {
     let attached = |label: &str, file: &str| Chip {
         file: Some(file.into()),
         note: None,
+        kept: None,
         ..chip(label, label, Some("image"))
     };
     t.user(
@@ -277,6 +279,7 @@ fn attachments_stay_blocks_and_open_their_file_like_a_link() {
     let file_chip = Chip {
         file: Some("/tmp/看图/notes.txt".into()),
         note: None,
+        kept: None,
         ..chip("[notes.txt]", "/tmp/看图/notes.txt", None)
     };
     t.user("[notes.txt]".into(), vec![file_chip]);

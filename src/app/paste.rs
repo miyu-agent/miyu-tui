@@ -38,6 +38,7 @@ pub(super) fn chips(draft: &Draft) -> Vec<Chip> {
             kind: b.attachment.as_ref().map(|a| a.kind.clone()),
             file: b.opens().map(std::path::Path::to_path_buf),
             note: None,
+            kept: b.attachment.as_ref().and_then(|a| a.kept.clone()),
         })
         .collect()
 }
@@ -48,6 +49,35 @@ pub(super) fn pasted(chips: Vec<Chip>) -> Vec<(String, std::sync::Arc<str>)> {
         .into_iter()
         .filter(|c| !c.attachment())
         .map(|c| (c.label, c.full))
+        .collect()
+}
+
+/// 撤销放回输入框的那几句带的块（「输入框」第 7 条）：附件引用核心存着的那一份（还没配上的照本机原来的文件，两样都没有的
+/// 不放，块上的字照字留着），粘贴块、文件块照原文。
+pub(super) fn returned(chips: Vec<Chip>) -> Vec<crate::input::Piece> {
+    chips
+        .into_iter()
+        .filter_map(|c| {
+            let attachment = match c.kind.clone() {
+                Some(kind) => Some(match (c.kept.clone(), c.file.clone()) {
+                    (Some(kept), file) => crate::input::Attachment {
+                        file: file.unwrap_or_default(),
+                        kind,
+                        kept: Some(kept),
+                    },
+                    (None, Some(file)) => crate::input::Attachment::local(file, kind),
+                    (None, None) => return None,
+                }),
+                None => None,
+            };
+            let path = c.file.filter(|_| attachment.is_none());
+            Some(crate::input::Piece {
+                label: c.label,
+                full: c.full,
+                path,
+                attachment,
+            })
+        })
         .collect()
 }
 

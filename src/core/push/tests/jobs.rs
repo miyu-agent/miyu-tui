@@ -89,7 +89,17 @@ fn job_effects_reports_and_foreign_messages_are_read() {
     let got = plain(crate::core::push::read(&with_path, &mine));
     assert_eq!(got[0], Push::UserMessage(14));
     match &got[1] {
-        Push::PathOnly { seq: 14, attached } => assert!(attached[0].path_only),
+        Push::SentAttached { seq: 14, attached } => assert!(attached[0].path_only),
+        other => panic!("{other:?}"),
+    }
+    // 带着图的也交：界面配上核心存好的那一份，撤销放回输入框再发时引用（2026-12-17）
+    let with_image = json!({"seq": 15, "kind": "message.user", "by": person.clone(), "cause": "tui-1",
+        "body": {"blocks": [{"type": "text", "text": "看看 [图片 1]"},
+            {"type": "image", "blob": "sha256:aa", "name": "晚霞.png", "media_type": "image/png"}]}});
+    match &plain(crate::core::push::read(&with_image, &mine))[1] {
+        Push::SentAttached { seq: 15, attached } => {
+            assert_eq!(attached[0].blob.as_deref(), Some("sha256:aa"));
+        }
         other => panic!("{other:?}"),
     }
     let foreign = |by| match plain(crate::core::push::read(&said(by, "web-7"), &mine)).remove(0) {

@@ -144,6 +144,7 @@ mod tests {
             name: Some("晚霞.png".into()),
             path: Some("/tmp/晚霞.png".into()),
             path_only: false,
+            blob: None,
         };
         t.attach_to(3, &[png], &f.config.text.attach);
         let mut open = t.entries[0].clone();

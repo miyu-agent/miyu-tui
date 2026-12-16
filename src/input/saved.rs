@@ -39,6 +39,9 @@ struct SavedBlock {
     file: Option<PathBuf>,
     #[serde(default, skip_serializing_if = "Option::is_none")]
     kind: Option<String>,
+    /// 核心存着的那一份（撤销放回来又发出去的）。
+    #[serde(default, skip_serializing_if = "Option::is_none")]
+    kept: Option<crate::core::Kept>,
 }
 
 impl Saved {
@@ -137,6 +140,7 @@ impl Line {
                 path: b.path.clone(),
                 file: b.attachment.as_ref().map(|a| a.file.clone()),
                 kind: b.attachment.as_ref().map(|a| a.kind.clone()),
+                kept: b.attachment.as_ref().and_then(|a| a.kept.clone()),
             })
             .collect();
         Self {
@@ -167,6 +171,7 @@ impl Line {
                     attachment: b.file.map(|file| Attachment {
                         file,
                         kind: b.kind.unwrap_or_default(),
+                        kept: b.kept,
                     }),
                     path: b.path,
                 })

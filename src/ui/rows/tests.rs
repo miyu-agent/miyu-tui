@@ -302,6 +302,7 @@ fn mouse_copy_expands_chips_once_across_wraps() {
             kind: None,
             file: None,
             note: None,
+            kept: None,
         },
         Chip {
             label: "[已粘贴 14 行]".into(),
@@ -309,6 +310,7 @@ fn mouse_copy_expands_chips_once_across_wraps() {
             kind: None,
             file: None,
             note: None,
+            kept: None,
         },
     ];
     for width in [1, 2, 6, 60] {
@@ -357,6 +359,7 @@ fn mouse_copy_expands_file_paths_but_not_literal_labels() {
         kind: None,
         file: Some("/tmp/中文文件.txt".into()),
         note: None,
+        kept: None,
     }];
     let rows = super::entry_rows(0, &t.entries[0], &f.ctx());
     let mut view = BodyView::default();
@@ -381,6 +384,7 @@ fn mouse_copy_keeps_attachment_labels_and_separates_entries() {
                 kind: None,
                 file: None,
                 note: None,
+                kept: None,
             },
             Chip {
                 label: "[图片 1]".into(),
@@ -388,6 +392,7 @@ fn mouse_copy_keeps_attachment_labels_and_separates_entries() {
                 kind: Some("image".into()),
                 file: Some("/tmp/a.png".into()),
                 note: None,
+                kept: None,
             },
         ];
     }
@@ -412,6 +417,7 @@ fn mouse_copy_preserves_whitespace_inside_expanded_original() {
         kind: None,
         file: None,
         note: None,
+        kept: None,
     }];
     for width in [2, 60] {
         let mut ctx = f.ctx();
@@ -437,6 +443,7 @@ fn a_path_only_attachment_is_followed_by_a_dim_note() {
         kind: Some("video".into()),
         file: Some("/home/me/旅行.mp4".into()),
         note: Some("仅路径".into()),
+        kept: None,
     }];
     let rows = super::entry_rows(0, &t.entries[0], &f.ctx());
     let line = rows

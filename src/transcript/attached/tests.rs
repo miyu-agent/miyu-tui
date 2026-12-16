@@ -10,6 +10,7 @@ fn image(path: Option<&str>) -> Attached {
         name: Some("晚霞.png".into()),
         path: path.map(str::to_string),
         path_only: false,
+        blob: None,
     }
 }
 
@@ -58,6 +59,7 @@ fn attachments_from_another_session_follow_the_text_and_count_on() {
         name: Some("data.zip".into()),
         path: Some("/tmp/data.zip".into()),
         path_only: false,
+        blob: None,
     };
     t.attach_to(2, &[image(Some("/tmp/b.png")), zip], words);
     let entry = t.entries.iter().find(|e| e.seq == Some(2)).unwrap();
@@ -78,6 +80,7 @@ fn path_only(name: &str) -> Attached {
         name: Some(name.into()),
         path: Some(format!("/home/me/{name}")),
         path_only: true,
+        blob: None,
     }
 }
 
@@ -137,6 +140,7 @@ fn a_block_already_drawn_gets_the_note_when_the_core_says_it_went_as_a_path() {
         kind: Some(kind.into()),
         file: Some(format!("/home/me/{kind}").into()),
         note: None,
+        kept: None,
     };
     t.entries[0].pasted = vec![chip("[图片 1]", "image"), chip("[视频 1]", "video")];
     let sent = [image(Some("/home/me/a.png")), path_only("旅行.mp4")];

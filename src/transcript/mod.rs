@@ -324,7 +324,7 @@ impl Transcript {
             Push::TurnStarted(turn, trigger) => self.start(turn, trigger),
             // 你发的话照先后落盘：配给最早那句还没有序号的。
             Push::UserMessage(seq) => self.stamped(seq),
-            Push::PathOnly { seq, attached } => self.attach_to(seq, &attached, &texts.attach),
+            Push::SentAttached { seq, attached } => self.attach_to(seq, &attached, &texts.attach),
             Push::Withdrawn(seqs) => self.withdraw(&seqs),
             Push::Title { title, named } => self.titled(title, named),
             // 重起标题没起成：只弹提示（界面那头办），标题不变。

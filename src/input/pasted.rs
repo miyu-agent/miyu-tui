@@ -71,10 +71,12 @@ impl Block {
             && *self.text == *label
     }
 
-    /// 点这一块打开哪个文件：附件的文件、文件块的路径；粘贴块是 `None`。
+    /// 点这一块打开哪个文件：附件的文件、文件块的路径；粘贴块、没有本机位置的附件（剪贴板贴的、核心存着的）是 `None`。
     pub fn opens(&self) -> Option<&std::path::Path> {
-        let attached = self.attachment.as_ref().map(|a| a.file.as_path());
-        attached.or(self.path.as_deref())
+        if let Some(attached) = &self.attachment {
+            return attached.has_file().then_some(attached.file.as_path());
+        }
+        self.path.as_deref()
     }
 }
 
@@ -128,6 +130,39 @@ impl Draft {
         }
     }
 
+    /// 撤销放回的一句照核心给的全文拼回块（输入历史里找不到这句时，蓝图「输入框」第 7 条）：`pieces` 是撤掉的那几句正文里
+    /// 记着的块，照先后在全文里往后找。粘贴块、文件块发出去换成了原文，照原文找、收回成块；附件发出去字里写着块上的字，照块上的
+    /// 字找，没写的（网页发的）接在最后。找不到的粘贴块、文件块照全文留着。
+    pub fn from_said(said: &str, pieces: &[Piece]) -> Self {
+        let mut text = String::with_capacity(said.len());
+        let mut blocks = Vec::new();
+        let mut rest = said;
+        let mut tail = Vec::new();
+        for piece in pieces {
+            let needle = match piece.attachment {
+                Some(_) => piece.label.as_str(),
+                None => &*piece.full,
+            };
+            match rest.find(needle).filter(|_| !needle.is_empty()) {
+                Some(at) => {
+                    text.push_str(&rest[..at]);
+                    blocks.push(piece.block(&mut text));
+                    rest = &rest[at + needle.len()..];
+                }
+                None if piece.attachment.is_some() => tail.push(piece),
+                None => {}
+            }
+        }
+        text.push_str(rest);
+        for piece in tail {
+            if !text.is_empty() && !text.ends_with(char::is_whitespace) {
+                text.push(' ');
+            }
+            blocks.push(piece.block(&mut text));
+        }
+        Self { text, blocks }
+    }
+
     /// 在编辑器里改过的字（`text`）照原来那一份（`before`）把块接回去：每一块照先后在新的字里往后找它原来的样子，
     /// 找到的留着、挪到新的位置，删掉了的块不要（蓝图「按键」`Ctrl+G`）。
     pub fn rebind(text: &str, before: &Draft) -> Self {
@@ -173,11 +208,11 @@ impl Draft {
         out
     }
 
-    /// 附件：照先后，每一个的文件（发出去时先 `blob.put`，蓝图「输入框」第 12 条）。
-    pub fn attachments(&self) -> Vec<std::path::PathBuf> {
+    /// 附件：照先后，每一个发出去的那一项（本机的文件先 `blob.put`，蓝图「输入框」第 12 条；核心存着的直接引用，第 7 条）。
+    pub fn attachments(&self) -> Vec<crate::core::Outgoing> {
         self.blocks
             .iter()
-            .filter_map(|b| b.attachment.as_ref().map(|a| a.file.clone()))
+            .filter_map(|b| b.attachment.as_ref().map(super::Attachment::outgoing))
             .collect()
     }
 
@@ -185,7 +220,9 @@ impl Draft {
     pub fn demote(&mut self, refused: &[String]) -> Vec<String> {
         let mut kinds: Vec<String> = Vec::new();
         for block in &mut self.blocks {
-            let Some(attached) = block.attachment.take_if(|a| refused.contains(&a.kind)) else {
+            // 没有本机位置的（剪贴板贴的、核心存着的）写不成路径：照旧当附件发
+            let refuses = |a: &mut super::Attachment| refused.contains(&a.kind) && a.has_file();
+            let Some(attached) = block.attachment.take_if(refuses) else {
                 continue;
             };
             block.text = super::dropped::quoted(&attached.file).into();
@@ -209,6 +246,37 @@ impl Draft {
             end: b.end + shift,
             ..b
         }));
+    }
+}
+
+/// 撤销放回的一句里的一块（[`Draft::from_said`]）：块上的字、原文，文件块的路径、附件。
+#[derive(Debug, Clone, PartialEq, Eq)]
+pub struct Piece {
+    /// 块上的字：`[已粘贴 14 行]`、`[图片 1]`。
+    pub label: String,
+    /// 原文：粘贴的字、文件块的路径；附件的是块上的字。
+    pub full: Arc<str>,
+    /// 文件块：写进话里的路径。
+    pub path: Option<std::path::PathBuf>,
+    /// 附件。
+    pub attachment: Option<Attachment>,
+}
+
+impl Piece {
+    /// 块上的字接在 `text` 后面，交回这一块。
+    fn block(&self, text: &mut String) -> Block {
+        let start = text.len();
+        text.push_str(&self.label);
+        Block {
+            start,
+            end: text.len(),
+            text: match self.attachment {
+                Some(_) => self.label.as_str().into(),
+                None => self.full.clone(),
+            },
+            attachment: self.attachment.clone(),
+            path: self.path.clone(),
+        }
     }
 }
 

@@ -51,7 +51,7 @@ pub struct Turn {
     /// 还没发出去的那句话：问到终端会话、接上以后发。
     pending: Option<String>,
     /// 跟这句话一起发的附件（`Ctrl+V` 贴的图、文件）。
-    pub files: Vec<std::path::PathBuf>,
+    pub files: Vec<crate::core::Outgoing>,
     /// 这句话太长、转成的文字附件（`turn/send.rs`，施工 YC-11）。
     pasted: Option<crate::core::Pasted>,
     /// 这句话替换上一轮重来（`/edit` 改过的）。

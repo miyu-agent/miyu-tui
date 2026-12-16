@@ -17,6 +17,7 @@ mod config;
 mod connect;
 mod cost;
 mod efforts;
+mod kept;
 mod kinds;
 mod limits;
 pub mod line_limit;
@@ -76,6 +77,7 @@ pub use catalog::{CoreCommand, CoreSkill};
 pub use config::HeadConfig;
 pub use cost::{Bill, Cost, Split, UsageAsk, UsageKind, UsageRow, rows as usage_rows};
 pub use efforts::{EffortList, Efforts, wanted as wanted_models};
+pub use kept::{Kept, Outgoing};
 pub use kinds::{EndReason, Level, ToolStatus};
 pub use limits::Limits;
 pub use links::{Card, CardKind, blob_path, cards_dir};
@@ -106,8 +108,8 @@ pub enum Command {
     Send {
         /// 说的字。
         text: String,
-        /// 附件：照先后。
-        files: Vec<std::path::PathBuf>,
+        /// 附件：照先后（本机的文件先 `blob.put`，核心存着的直接引用）。
+        files: Vec<Outgoing>,
         /// 这一句换到哪个目录说（`session.send` 的 `cwd`，核心 05eb8159）：shellhook 每句带上 shell 所在的目录，全屏不带。
         cwd: Option<String>,
         /// 人用 `!` 打的命令（核心 SH-1，排期第 21 条）：`text` 是命令行，核心照会话的工作目录跑；不能带附件。
@@ -333,8 +335,8 @@ pub enum Command {
     Redo {
         /// 改过的字。
         text: Option<String>,
-        /// 换了的附件：本机的文件，发之前先 `blob.put`。
-        files: Option<Vec<std::path::PathBuf>>,
+        /// 换了的附件：本机的文件先 `blob.put`，核心存着的直接引用。
+        files: Option<Vec<Outgoing>>,
     },
 }
 

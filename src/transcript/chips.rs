@@ -20,6 +20,8 @@ pub struct Chip {
     pub file: Option<PathBuf>,
     /// 块后面暗色接着写的一句：只给了路径、没附内容的附件写「仅路径」（核心 AT-1，2026-11-11 项目主人）；别的是 `None`。
     pub note: Option<String>,
+    /// 附件在核心存着的那一份：撤销放回输入框、再发时直接引用（「输入框」第 7 条）。核心推来以前、粘贴块、文件块是 `None`。
+    pub kept: Option<crate::core::Kept>,
 }
 
 impl Chip {

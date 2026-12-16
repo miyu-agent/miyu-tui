@@ -347,7 +347,7 @@ fn with_words_in_the_box_up_only_browses_what_starts_with_them() {
 #[test]
 fn an_undone_line_comes_back_selected_and_typing_replaces_it() {
     let mut i = input(40);
-    i.put_back("说一句话就好");
+    i.put_back("说一句话就好", &[]);
     assert_eq!(selected(&i), Some("说一句话就好"));
     // 直接打 /restore：替换掉那句，不拼在后面。
     i.paste("/restore");
@@ -355,18 +355,18 @@ fn an_undone_line_comes_back_selected_and_typing_replaces_it() {
     // 框里已经有字的不动。
     let mut busy = input(40);
     busy.paste("草稿");
-    busy.put_back("说一句话就好");
+    busy.put_back("说一句话就好", &[]);
     assert_eq!(busy.editor.text(), "草稿");
 }
 
 #[test]
 fn restore_takes_back_the_line_only_if_untouched() {
     let mut i = input(40);
-    i.put_back("说一句话就好");
+    i.put_back("说一句话就好", &[]);
     i.take_back();
     assert!(i.editor.is_empty(), "没动过的收回去，免得回车再发一遍");
     let mut edited = input(40);
-    edited.put_back("说一句话就好");
+    edited.put_back("说一句话就好", &[]);
     press(&mut edited, KeyCode::End, KeyModifiers::NONE);
     edited.paste("，再说一句");
     edited.take_back();

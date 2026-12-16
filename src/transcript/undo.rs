@@ -58,18 +58,30 @@ impl Transcript {
 
     /// 最近一次撤掉的那一句（几句的一句一行）：照条目找，没有的是 `None`。
     fn reverted_said(&self) -> Option<String> {
+        let said: Vec<&str> = self.reverted_mine().map(|e| e.text.as_str()).collect();
+        (!said.is_empty()).then(|| said.join("\n"))
+    }
+
+    /// 最近一次撤掉的那几句带的块（粘贴块、文件块、附件），照先后：撤销放回输入框时照它们拼回块、放回附件（`app/updates.rs`，
+    /// 「输入框」第 7 条）。
+    pub fn reverted_chips(&self) -> Vec<super::Chip> {
+        self.reverted_mine()
+            .flat_map(|e| e.pasted.iter().cloned())
+            .collect()
+    }
+
+    /// 最近一次撤掉的、你说的那几句：只撤一句的照序号找那几句，撤整轮的是第一轮里你说的第一句。
+    fn reverted_mine(&self) -> Box<dyn Iterator<Item = &super::Entry> + '_> {
         let span = &self.reverted;
         let mine = |e: &&super::Entry| e.kind == Kind::User && e.from.is_none();
+        let said = self.entries.iter().filter(mine);
         if span.from.is_some() {
-            let said: Vec<&str> = (self.entries.iter().filter(mine))
-                .filter(|e| e.seq.is_some_and(|s| span.messages.contains(&s)))
-                .map(|e| e.text.as_str())
-                .collect();
-            return (!said.is_empty()).then(|| said.join("\n"));
+            return Box::new(said.filter(|e| e.seq.is_some_and(|s| span.messages.contains(&s))));
         }
-        (self.entries.iter().filter(mine))
-            .find(|e| e.turn.is_some_and(|t| span.turns.contains(&t)))
-            .map(|e| e.text.clone())
+        Box::new(
+            said.filter(|e| e.turn.is_some_and(|t| span.turns.contains(&t)))
+                .take(1),
+        )
     }
 
     /// 恢复、重做：去掉最近那一行撤销说明，不另写一句。

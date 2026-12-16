@@ -460,7 +460,8 @@ impl App {
                 .rev()
                 .find(|e| e.kind == Kind::Undo);
             if let Some(said) = said.map(|e| e.text.clone()) {
-                self.typing.input.put_back(&said);
+                let pieces = super::paste::returned(self.talk.transcript.reverted_chips());
+                self.typing.input.put_back(&said, &pieces);
             }
         }
     }

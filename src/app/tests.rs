@@ -137,6 +137,7 @@ mod terminal_back;
 mod theme_auto;
 mod tiny_window;
 mod too_long;
+mod undo_attachments;
 mod unread;
 mod unseen;
 mod usage_keys;

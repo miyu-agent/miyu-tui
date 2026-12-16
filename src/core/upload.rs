@@ -7,8 +7,8 @@ use std::path::{Path, PathBuf};
 use base64::Engine;
 use serde_json::{Value, json};
 
-use super::Update;
 use super::rpc::{Failure, Rpc};
+use super::{Outgoing, Update};
 
 /// 一句话太长、转成的文字附件（「输入框」第 11 条，施工 YC-11）：名字（`pasted-年月日-时分秒.txt`，同网页）和字。不落盘，
 /// 分块交给核心（`blob.open`、`blob.write`、`blob.close`，核心施工 W-5）。
@@ -34,7 +34,7 @@ const CHUNK: usize = 512 * 1024;
 /// 她要看自己照路径用工具读（2026-11-11 项目主人定：上限不动，超限的只把路径交给她；原来整句发不出去）。
 pub(super) async fn attach(
     rpc: &mut Rpc,
-    files: &[PathBuf],
+    files: &[Outgoing],
     pasted: Option<&Pasted>,
 ) -> Result<Vec<Value>, Update> {
     let mut out = put_all(rpc, files, true).await?;
@@ -46,13 +46,22 @@ pub(super) async fn attach(
 
 /// 回答提问时贴的图（`session.answer`）：核心那边每一项都要 `blob`，太大的照旧传不上。
 pub(super) async fn attach_blobs(rpc: &mut Rpc, files: &[PathBuf]) -> Result<Vec<Value>, Update> {
-    put_all(rpc, files, false).await
+    let files: Vec<Outgoing> = files.iter().cloned().map(Outgoing::File).collect();
+    put_all(rpc, &files, false).await
 }
 
-/// 一个个 `blob.put`；`fall_back` 是太大的改不改成只有路径的一项。
-async fn put_all(rpc: &mut Rpc, files: &[PathBuf], fall_back: bool) -> Result<Vec<Value>, Update> {
+/// 一个个 `blob.put`，核心存着的直接写引用它的那一项（撤销放回来的，蓝图「输入框」第 7 条）；`fall_back` 是太大的改不改成
+/// 只有路径的一项。
+async fn put_all(rpc: &mut Rpc, files: &[Outgoing], fall_back: bool) -> Result<Vec<Value>, Update> {
     let mut out = Vec::with_capacity(files.len() + 1);
-    for file in files {
+    for one in files {
+        let file = match one {
+            Outgoing::File(file) => file,
+            Outgoing::Kept(kept) => {
+                out.push(kept.item());
+                continue;
+            }
+        };
         let params = json!({"path": file.display().to_string()});
         let reply = rpc.reply("blob.put", params).await.map_err(refused)?;
         let Some(error) = reply.get("error") else {
@@ -73,7 +82,7 @@ async fn put_all(rpc: &mut Rpc, files: &[PathBuf], fall_back: bool) -> Result<Ve
 }
 
 /// 这个命令要先传哪些：说话带的文件、转成附件的那段字；重做换了附件的照换的（换成没有的是空的）。不用传的是 `None`。
-pub(super) fn wanted(command: &super::Command) -> Option<(Vec<PathBuf>, Option<Pasted>)> {
+pub(super) fn wanted(command: &super::Command) -> Option<(Vec<Outgoing>, Option<Pasted>)> {
     match command {
         super::Command::Send { files, pasted, .. } if !files.is_empty() || pasted.is_some() => {
             Some((files.clone(), pasted.clone()))

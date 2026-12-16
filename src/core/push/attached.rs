@@ -14,6 +14,8 @@ pub struct Attached {
     pub path: Option<String>,
     /// 只给了路径、没附内容的（`path` 块，核心 AT-1：超过上传上限的文件）：没有媒体类型，块后面写「仅路径」。
     pub path_only: bool,
+    /// 核心存好的那一份：撤销放回输入框再发时直接引用（[`super::super::Kept`]）；只给了路径的没有。
+    pub blob: Option<String>,
 }
 
 impl Attached {
@@ -47,6 +49,7 @@ impl Attached {
             name,
             path: Some(path.to_string()),
             path_only: false,
+            blob: None,
         }
     }
 }
@@ -61,6 +64,7 @@ pub fn read(body: &Value) -> Vec<Attached> {
             name: text(&b["name"]),
             path: text(&b["path"]),
             path_only: b["type"] == "path",
+            blob: text(&b["blob"]),
         })
         .collect()
 }
@@ -87,6 +91,11 @@ mod tests {
         assert_eq!(got[0].path.as_deref(), Some("/home/me/晚霞.png"));
         assert_eq!(got[1].path, None, "剪贴板贴的、没给位置的");
         assert_eq!(got[2].name.as_deref(), Some("data.zip"));
+        assert_eq!(
+            got[0].blob.as_deref(),
+            Some("sha256:aa"),
+            "核心存好的那一份记着"
+        );
         assert!(got.iter().all(|a| !a.path_only));
         assert!(read(&json!({"blocks": [{"type": "text", "text": "只有字"}]})).is_empty());
     }

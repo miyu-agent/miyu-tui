@@ -67,10 +67,36 @@ impl AttachRule {
 /// 块里的附件：本机的哪个文件、是哪一种。
 #[derive(Debug, Clone, PartialEq, Eq)]
 pub struct Attachment {
-    /// 本机的文件：发出去时交给核心读（`blob.put`）。
+    /// 本机的文件：发出去时交给核心读（`blob.put`）。核心存着的（`kept`）是原来的位置，剪贴板贴的是空的。
     pub file: PathBuf,
     /// 是哪一种（[`AttachKind::name`]）。
     pub kind: String,
+    /// 核心已经存着的那一份（撤销放回来的，蓝图「输入框」第 7 条）：发出去直接引用它，不再传 `file`。
+    pub kept: Option<crate::core::Kept>,
+}
+
+impl Attachment {
+    /// 本机的一个文件。
+    pub fn local(file: PathBuf, kind: String) -> Self {
+        Self {
+            file,
+            kind,
+            kept: None,
+        }
+    }
+
+    /// 发出去的那一项：核心存着的引用它，别的传本机的文件。
+    pub fn outgoing(&self) -> crate::core::Outgoing {
+        match &self.kept {
+            Some(kept) => crate::core::Outgoing::Kept(kept.clone()),
+            None => crate::core::Outgoing::File(self.file.clone()),
+        }
+    }
+
+    /// 有本机的位置：能点开、能改成写路径的文件块。
+    pub fn has_file(&self) -> bool {
+        !self.file.as_os_str().is_empty()
+    }
 }
 
 /// 名字超过 `max` 列的中间截掉写 `…`：结尾留扩展名再往前 3 列、至少留三分之一，开头拿剩下的；一个字放不下就不放，

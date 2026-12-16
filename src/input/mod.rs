@@ -32,7 +32,7 @@ pub(crate) use dropped::unescape;
 pub use dropped::{Dropped, dropped, quoted};
 pub use editor::Editor;
 pub use field::Field;
-pub use pasted::{Block, Draft, PasteRule, Sent};
+pub use pasted::{Block, Draft, PasteRule, Piece, Sent};
 pub use saved::{Saved, place};
 pub use wrap::{VisualLine, locate, offset_at, pieces, tail_pieces, wrap, wrap_words};
 
@@ -311,7 +311,7 @@ impl InputBox {
         let label = self.attach_rule.label(kind, 0);
         let kind = kind.to_string();
         self.editor
-            .insert_attachment(label, Attachment { file, kind });
+            .insert_attachment(label, Attachment::local(file, kind));
         let base = std::mem::take(&mut self.attach_base);
         self.renumber(base);
     }

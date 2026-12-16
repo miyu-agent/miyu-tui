@@ -5,19 +5,24 @@ use super::{Draft, InputBox};
 
 impl InputBox {
     /// 撤销成了：撤掉的那句放回来，整段选中，直接打字就替换掉它（打 `/restore` 不会拼在后面）；
-    /// 框里已经有字的不动（`tui.md`「输入框」第 7 条）。
-    pub fn put_back(&mut self, said: &str) {
+    /// 框里已经有字的不动（`tui.md`「输入框」第 7 条）。`pieces` 是撤掉的那几句正文里记着的块。
+    pub fn put_back(&mut self, said: &str, pieces: &[super::Piece]) {
         if !self.editor.is_empty() {
             return;
         }
-        // 核心给的是发出去的全文：输入历史里找得到这句的，照发出去时的样子放回来，长文、附件还是块（第 7 条）。
+        // 核心给的是发出去的全文：输入历史里找得到这句的，照发出去时的样子放回来，长文、附件还是块（第 7 条）。找不到的
+        // （网页发的、一次撤几句、历史清掉了）照正文里记着的块拼回来，附件引用核心存着的那一份（2026-12-17：原来当普通的字
+        // 放回去，图丢了只剩块上的字）。
         let sent = self.history.iter().rev().find(|s| s.draft.expand() == said);
-        match sent.map(|s| s.draft.clone()) {
-            Some(draft) => self.editor.set_draft(draft),
-            None => self.editor.set(said),
+        let draft = sent.map_or_else(|| Draft::from_said(said, pieces), |s| s.draft.clone());
+        let full = draft.expand();
+        if draft.blocks.is_empty() {
+            self.editor.set(said);
+        } else {
+            self.editor.set_draft(draft);
         }
         self.editor.select_all();
-        self.put_back = Some(said.to_string());
+        self.put_back = Some(full);
     }
 
     /// 框里是翻输入历史翻出来的那一句、还没改过：这时不弹命令列表、`@` 文件列表，`↑` `↓` 接着翻（蓝图「按键」`↑`、`↓`）。

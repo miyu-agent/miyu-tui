@@ -42,6 +42,7 @@ impl App {
             kind: Some(TEXT.to_string()),
             file: None,
             note: None,
+            kept: None,
         };
         (label, vec![chip])
     }

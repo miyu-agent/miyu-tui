@@ -177,7 +177,7 @@ pub(crate) fn grab<'a>(
 /// 说这一句（`say`）：照字里还在的块换回原文、带上附件。记着的那一份留着（发出去的这一句进了 shell 的历史，从历史里
 /// 调出来再发照样认得出块，2026-10-21 项目主人：「占位块历史应当从历史调出来时还是有正常功能的占位块」），shell
 /// 退出以后清（[`sweep`]）。没贴过的照原样。
-pub fn take(shell: u32, text: &str) -> (String, Vec<PathBuf>) {
+pub fn take(shell: u32, text: &str) -> (String, Vec<crate::core::Outgoing>) {
     let stored = load(shell);
     if stored.is_empty() {
         return (text.to_string(), Vec::new());
@@ -230,7 +230,7 @@ fn found(text: &str, stored: &[Stored]) -> Draft {
                 .file
                 .clone()
                 .zip(s.kind.clone())
-                .map(|(file, kind)| Attachment { file, kind }),
+                .map(|(file, kind)| Attachment::local(file, kind)),
             path: s.path.clone(),
         });
         at = end;
