@@ -1,6 +1,6 @@
 [package]
 name = "miyu-tui"
-version = "2026.12.1"
+version = "2026.12.2"
 edition = "2024"
 publish = false
 license = "AGPL-3.0-or-later"
