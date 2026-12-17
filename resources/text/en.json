@@ -1490,6 +1490,7 @@
       "no_persona": "No persona",
       "unpicked": "Inherit default",
       "follow_new": "Same as new sessions",
+      "effort_follow": "Follow the model",
       "builtin_mascot": "Built-in",
       "default_look": "Default theme",
       "ascii_look": "Plain ASCII",

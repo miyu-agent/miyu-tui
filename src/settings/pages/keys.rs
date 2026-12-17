@@ -287,6 +287,10 @@ impl Settings {
         if super::secret::is_secret(&item) {
             return self.open_secret(&item);
         }
+        // 思考强度项（核心 PC-5）：照它跟着的那一项现在选的模型列档位（`effort.rs`）。
+        if item.kind == super::effort::KIND {
+            return self.open_effort(&item, &value, &texts.more);
+        }
         // 选项由包在运行时给的文字项（核心 SG-2）：先问包，回来了开选择窗，问不到的退回编辑窗。
         if control == "text" && item.choices_from.is_some() {
             return self.ask_choices(&item);

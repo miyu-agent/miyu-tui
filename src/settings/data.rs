@@ -28,6 +28,8 @@ pub struct Data {
     pub inherited: BTreeMap<String, String>,
     /// 软件包给的项（来源 `{"layer": "package", "package"}`，核心 PV-4：包带的供应商）：键到包的编号。
     pub packaged: BTreeMap<String, String>,
+    /// 同一份 `model.list` 读出的思考强度（同对话里的 `/effort`）：软件包的思考强度项照它列档位（核心 PC-5）。
+    pub efforts: crate::core::EffortList,
 }
 
 /// 一家供应商。
@@ -120,6 +122,7 @@ impl Data {
         }
         self.chat = list["uses"]["chat"].as_str().map(str::to_string);
         self.vision = list["uses"]["vision"].as_str().map(str::to_string);
+        self.efforts = crate::core::EffortList::read(list);
     }
 
     /// 照 `config.get`（`all: true`）的回应记下系统配置写着的值。

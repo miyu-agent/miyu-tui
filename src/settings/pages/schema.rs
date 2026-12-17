@@ -60,6 +60,8 @@ pub struct Item {
     pub fields: Vec<Item>,
     /// 文字项的选项由包在运行时给（核心 SG-2 的 `choices_from`）：哪个包的哪个方法；没写的是 `None`。
     pub choices_from: Option<(String, String)>,
+    /// 思考强度项（`type: "effort"`，核心 PC-5 的 `model`）跟着的那个选模型的项的完整键；别的是 `None`。
+    pub effort_model: Option<String>,
 }
 
 impl Item {
@@ -396,6 +398,7 @@ fn read_item(i: &Value) -> Item {
             .as_str()
             .zip(i["choices_from"]["method"].as_str())
             .map(|(package, method)| (package.to_string(), method.to_string())),
+        effort_model: i["model"].as_str().map(str::to_string),
     }
 }
 

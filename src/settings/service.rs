@@ -84,6 +84,7 @@ pub fn add_row(schema: &mut Schema, words: &Words, known: bool) {
         title: None,
         fields: Vec::new(),
         choices_from: None,
+        effort_model: None,
     });
 }
 

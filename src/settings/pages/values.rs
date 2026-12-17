@@ -110,6 +110,8 @@ pub fn shown(item: &Item, value: &Value, named: Option<&[Persona]>, texts: &Text
         (_, Value::Null) if item.key == MASCOT => texts.builtin_mascot.clone(),
         // 主题没设：就是默认主题。
         (_, Value::Null) if item.key == LOOK => texts.default_look.clone(),
+        // 思考强度项没设：跟随模型自己的设置（核心 PC-5，`effort.rs`）。
+        (_, Value::Null) if item.kind == super::effort::KIND => texts.effort_follow.clone(),
         // 下拉加「其他」手写没设：写「不设」（「配置页」第 44 条）。
         ("combo", Value::Null) => texts.combo[0].clone(),
         (_, Value::Null) => "—".to_string(),

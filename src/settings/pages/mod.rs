@@ -9,6 +9,7 @@ mod choose_edit;
 pub mod combo;
 pub mod create;
 pub mod dialogs;
+mod effort;
 mod keys;
 pub mod list;
 pub mod mascots;
@@ -370,6 +371,8 @@ pub struct Texts {
     pub unpicked: String,
     /// 终端集成会话的人格、预设没设、选择窗第一行：跟随新会话设置（发版前 check 第 21 条）。
     pub follow_new: String,
+    /// 软件包的思考强度项（`type: "effort"`，核心 PC-5）没设、选择窗第一行：跟随模型自己的设置（选了去掉这一项）。
+    pub effort_follow: String,
     /// 吉祥物没设、选择窗第一行：内置的那只（「吉祥物包」第 3 条）。
     pub builtin_mascot: String,
     /// 主题没设、选择窗第一行：默认主题（「主题」第 5 条）。
@@ -440,7 +443,7 @@ crate::from_json::record! {
     Texts, deny {
         personas, presets, preset_detail, origins, toggle, secret, no_editor, list_sep, bad_number,
         unset, nothing_to_unset, default_mark, no_personas, loading, no_persona, unpicked,
-        follow_new, builtin_mascot, default_look, ascii_look, mascot_missing, package_off,
+        follow_new, effort_follow, builtin_mascot, default_look, ascii_look, mascot_missing, package_off,
         seed_unset, own_groups, service, appearance, choice_names, edit_hint, cant_edit,
         unavailable, notice, detail, hints, preset_edit, persona_edit, dialogs, custom_model, combo,
         sheet_hints, list, records, create, ticks, package_from, mcp, slider_hints, sections, store,

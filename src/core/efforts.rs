@@ -114,6 +114,13 @@ impl EffortList {
         let find = |r: &str| self.models.iter().find(|m| m.reference == r);
         in_use.and_then(find).or_else(|| find(reference))
     }
+
+    /// 一个引用有哪几级：软件包的思考强度项（`type: "effort"`，核心 PC-5）照它列下拉。挑模型同 [`EffortList::target`]
+    /// 的会话那一支：池（钉住的、轮换的）没有固定的模型，不给；列表里没有的也不给。
+    pub fn levels_of(&self, reference: &str) -> &[String] {
+        self.target(None, Some(reference))
+            .map_or(&[], |m| m.levels.as_slice())
+    }
 }
 
 #[cfg(test)]
@@ -203,5 +210,14 @@ mod tests {
             Some("dev/alpha"),
             "没开会话照新的默认模型"
         );
+    }
+
+    #[test]
+    fn levels_of_a_reference_follow_the_same_pick_as_effort() {
+        let list = sample();
+        assert_eq!(list.levels_of("dev/alpha"), ["off", "low", "high"]);
+        assert!(list.levels_of("dev/beta").is_empty());
+        assert!(list.levels_of("@duo").is_empty(), "池不给档位");
+        assert!(list.levels_of("dev/none").is_empty());
     }
 }
