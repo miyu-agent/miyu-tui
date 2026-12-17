@@ -289,7 +289,13 @@ impl Settings {
         }
         // 思考强度项（核心 PC-5）：照它跟着的那一项现在选的模型列档位（`effort.rs`）。
         if item.kind == super::effort::KIND {
-            return self.open_effort(&item, &value, &texts.more);
+            // 没写、用的是清单默认值的照没设算：停在第一行（「默认（off）」），默认值不当成存着的值多列一行
+            let own = if current(&item, data).1 == "default" {
+                Value::Null
+            } else {
+                value.clone()
+            };
+            return self.open_effort(&item, &own, &texts.more);
         }
         // 选项由包在运行时给的文字项（核心 SG-2）：先问包，回来了开选择窗，问不到的退回编辑窗。
         if control == "text" && item.choices_from.is_some() {

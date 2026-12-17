@@ -1491,6 +1491,7 @@
       "unpicked": "デフォルト設定を継承",
       "follow_new": "新しいセッションと同じ",
       "effort_follow": "モデルの設定に従う",
+      "effort_default": "デフォルト（{value}）",
       "builtin_mascot": "内蔵",
       "default_look": "デフォルトテーマ",
       "ascii_look": "ASCII のみ",

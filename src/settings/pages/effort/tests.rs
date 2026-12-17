@@ -40,6 +40,11 @@ fn schema(model_default: Value) -> Value {
 
 /// 开着配置页：系统配置里写着 `written` 这几项。
 fn opened(written: &[(&str, &str)], model_default: Value) -> Settings {
+    opened_with(written, schema(model_default))
+}
+
+/// 同 [`opened`]，清单照给的。
+fn opened_with(written: &[(&str, &str)], schema: Value) -> Settings {
     let mut items = serde_json::Map::new();
     for (key, value) in written {
         let origin = json!({"layer": "system", "line": 1});
@@ -54,7 +59,7 @@ fn opened(written: &[(&str, &str)], model_default: Value) -> Settings {
         let got = match method {
             "model.list" => model_list(),
             "config.get" => json!({ "items": items }),
-            "config.schema" => schema(model_default.clone()),
+            "config.schema" => schema.clone(),
             _ => json!({}),
         };
         page.answer(tag, Ok(got), &texts());
@@ -192,4 +197,21 @@ fn an_unset_effort_row_reads_follow_the_model() {
         crate::settings::pages::shown(item, &json!("high"), None, &texts.more),
         "high"
     );
+}
+
+#[test]
+fn an_effort_item_with_its_own_default_says_default_not_follow() {
+    // 清单给这一项写了 default（核心 PC-5 允许，直播包写的 off）：去掉这一项以后用的是这个默认，不是跟随模型，第一行照它写
+    // （2026-12-17 直播线实测）。
+    let mut with_default = schema(Value::Null);
+    with_default["items"][1]["default"] = json!("off");
+    let mut page = opened_with(&[("judge.model", "dev/beta")], with_default);
+    let (rows, sel) = levels(&mut page);
+    let want = texts().more.effort_default.replace("{value}", "off");
+    assert_eq!(
+        rows,
+        [want.as_str(), "minimal", "max"],
+        "默认值不当成存着的值多列"
+    );
+    assert_eq!(sel, 0, "没写的停在第一行");
 }

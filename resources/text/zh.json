@@ -1491,6 +1491,7 @@
       "unpicked": "继承默认设置",
       "follow_new": "跟随新会话设置",
       "effort_follow": "跟随模型的设置",
+      "effort_default": "默认（{value}）",
       "builtin_mascot": "内置",
       "default_look": "默认主题",
       "ascii_look": "纯 ASCII",

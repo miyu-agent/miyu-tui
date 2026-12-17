@@ -15,8 +15,8 @@ use crate::settings::popup::Popup;
 /// 思考强度项的类型。
 pub const KIND: &str = "effort";
 
-/// 选择窗的一行行：第一行跟随模型（值是 `null`），后面是档位，`stored` 不在里面的补在最后。
-fn choices(levels: &[String], stored: &Value, follow: &str) -> Vec<Choice> {
+/// 选择窗的一行行：第一行（值是 `null`，跟随模型或这一项自己的默认）叫 `first`，后面是档位，`stored` 不在里面的补在最后。
+fn choices(levels: &[String], stored: &Value, first: &str) -> Vec<Choice> {
     let row = |value: Value, label: String| Choice {
         value,
         label,
@@ -25,7 +25,7 @@ fn choices(levels: &[String], stored: &Value, follow: &str) -> Vec<Choice> {
         description: None,
         notice: None,
     };
-    let mut list = vec![row(Value::Null, follow.to_string())];
+    let mut list = vec![row(Value::Null, first.to_string())];
     list.extend(levels.iter().map(|l| {
         row(
             Value::String(l.clone()),
@@ -60,7 +60,14 @@ impl Settings {
             Value::String(text) if text.is_empty() => &Value::Null,
             value => value,
         };
-        let list = choices(&levels, value, &texts.effort_follow);
+        // 这一项自己写了默认的（核心 PC-5 允许）：去掉以后用的是这个默认，不是跟随模型，第一行照它写
+        let first = match item.default.as_str().filter(|d| !d.is_empty()) {
+            Some(own) => texts
+                .effort_default
+                .replace("{value}", &crate::tabs::printable(own)),
+            None => texts.effort_follow.clone(),
+        };
+        let list = choices(&levels, value, &first);
         let choose = Choose::open(&item.key, &item.name, list, value);
         self.popup = Some(Popup::Choose(choose));
     }
