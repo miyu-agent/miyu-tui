@@ -23,8 +23,14 @@ fn until_gone(tui: &mut Tui, text: &str) {
 
 #[test]
 fn context_lists_the_parts_and_the_usage_by_purpose_once_the_session_is_open() {
+    // 核心 SF-2 以后没有人格的新会话 system 是空的，明细里没有「系统提示词」：开会话时带一个有人设的人格，才有能展开的小块（人设）。
     let home = Home::new(Script::new([Play::Says("好。")]));
-    let mut tui = home.tui("zh_CN.UTF-8");
+    home.persona(
+        "mei",
+        "[persona]\nname = \"小美\"\n",
+        Some("你是小美，说话简短。"),
+    );
+    let mut tui = home.tui_with("zh_CN.UTF-8", &[("MIYU_TUI_PERSONA", "mei")]);
     tui.wait_for("开放权限");
     // 还没开会话：底栏照新会话的预览写上下文（核心 CX-1 下），`/context` 是预览、没有累计。
     let end = Instant::now() + support::WAIT;
@@ -46,19 +52,11 @@ fn context_lists_the_parts_and_the_usage_by_purpose_once_the_session_is_open() {
         tui.pump(Duration::from_millis(50));
     }
     tui.say("/context");
-    // 小块默认收着（2026-11-11 项目主人挑的样板），回车展开。
-    tui.wait_for("系统提示");
-    assert!(!tui.shows("核心说明"), "{}", tui.lines().join("\n"));
-    tui.key(b"\r");
-    // 展开的那几行和上面的估算不一定一起读到：等两样都在了再看。
-    tui.wait_for_all(&["核心说明", "估算"]);
-    assert!(
-        tui.shows("估算") && !tui.shows("累计消耗"),
-        "{}",
-        tui.lines().join("\n")
-    );
+    // 还没开会话：只有估算、没有累计。核心 SF-2 以后预览里只剩「对话」那一块，系统提示词等会话开了才有。
+    tui.wait_for("估算");
+    assert!(!tui.shows("累计消耗"), "{}", tui.lines().join("\n"));
     tui.key(b"\x1b");
-    until_gone(&mut tui, "核心说明");
+    until_gone(&mut tui, "上下文明细");
     tui.say("在吗");
     tui.wait_for("好。");
     // 这一轮收尾了再看：没收尾时运行状态行还占着，框矮一截，最下面的「按用途」露不全（11-06 CI 偶发红「少了『主对话』」）。
@@ -69,6 +67,10 @@ fn context_lists_the_parts_and_the_usage_by_purpose_once_the_session_is_open() {
     for text in ["系统提示", "对话", "缓存命中", "用途", "主对话", "次数"] {
         tui.wait_for(text);
     }
+    // 小块默认收着（2026-11-11 项目主人挑的样板），回车展开：系统提示词下面是人设。
+    assert!(!tui.shows("人设"), "{}", tui.lines().join("\n"));
+    tui.key(b"\r");
+    tui.wait_for("人设");
     tui.key(b"\x1b");
     until_gone(&mut tui, "累计消耗");
 }

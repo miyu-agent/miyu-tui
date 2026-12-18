@@ -9,8 +9,8 @@ use std::time::{Duration, Instant};
 use miyu_session::testkit::{Play, Script};
 use support::Home;
 
-/// 改的那一份覆盖（同核心 `tests/prefix_ask.rs`）。
-const RULE: &str = "core/local-paths-rule.txt";
+/// 改的那一份覆盖（同核心 `tests/prefix_ask.rs`；核心 SF-1 删了 `local-paths-rule.txt`，改用 `agent-version.txt`）。
+const RULE: &str = "core/agent-version.txt";
 
 /// 改那一份覆盖，等核心看到：界面这头不知道核心什么时候看到，照改过以后多等一会儿。
 fn edit(home: &Home, tui: &mut support::Tui, text: &str) {
@@ -37,19 +37,19 @@ fn a_changed_prefix_is_asked_and_send_anyway_or_cancel() {
     tui.wait_for("开放权限");
     tui.say("第一句");
     tui.wait_for("一。");
-    edit(&home, &mut tui, "Use absolute paths, always.\n");
+    edit(&home, &mut tui, "Mine about {version}.\n");
     tui.say("第二句");
     // 改了的文件列在那句话下面：等到它也画出来再看。
-    tui.wait_for_all(&["下一轮的缓存会失效", "local-paths-rule.txt"]);
+    tui.wait_for_all(&["下一轮的缓存会失效", "agent-version.txt"]);
     assert!(
-        tui.shows("local-paths-rule.txt"),
+        tui.shows("agent-version.txt"),
         "列出改了的文件：\n{}",
         tui.lines().join("\n")
     );
     tui.wait_for("[ 直接发送 ]");
     tui.key(b"\r");
     tui.wait_for("二。");
-    edit(&home, &mut tui, "Use relative paths.\n");
+    edit(&home, &mut tui, "Second about {version}.\n");
     tui.say("第三句");
     tui.wait_for("下一轮的缓存会失效");
     tui.key(b"\x1b");
@@ -104,7 +104,7 @@ fn a_message_with_a_picture_keeps_it_when_sent_anyway() {
     tui.wait_for("Tab 切换权限级别");
     tui.say("第一句");
     tui.wait_for("一。");
-    edit(&home, &mut tui, "Use absolute paths, always.\n");
+    edit(&home, &mut tui, "Mine about {version}.\n");
     tui.key(b"\x16");
     tui.wait_for("[图片 1]");
     tui.say(" 看看这张");
