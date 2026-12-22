@@ -122,9 +122,12 @@ impl Talk {
             .map(|(session, _)| session.clone())
     }
 
-    /// 正在看的会话是导进来的只读存档（照会话列表里那一项的 `archived`，排期第 38 条）。
+    /// 正在看的会话是转不了的存档：会话列表里那一项带 `archived`（排期第 38 条），而且是列进来的通讯平台会话（`listed_by`）。
+    /// 本机的存档照普通会话（2026-12-22 主人：迁移过来的会话直接能接着聊，不用按钮）：人一发话核心先把它转成普通会话
+    /// （核心 ARC-2），列表那一项随后不再带 `archived`；通讯平台的存档核心照旧回 `archived`，输入框照旧写「这是存档」。
     pub fn archived(&self) -> bool {
-        self.viewing_info().is_some_and(|s| s.archived)
+        self.viewing_info()
+            .is_some_and(|s| s.archived && s.listed_by.is_some())
     }
 
     /// `session` 是列进来的场所会话（核心 VL-1 的 `listed_by`，能操作的也算）：不替它弹通知。

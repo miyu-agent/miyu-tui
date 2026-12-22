@@ -196,3 +196,27 @@ fn a_bang_command_refused_here_says_this_session_cannot_run_commands() {
     });
     assert_eq!(notice(&app), Some("这个会话不能跑命令"));
 }
+
+#[test]
+fn only_a_platform_archive_is_an_archive_a_local_one_goes_on_like_a_normal_session() {
+    // 2026-12-22 主人：迁移过来的会话直接能接着聊。本机的存档人一发话核心就转成普通会话（核心 ARC-2），输入框不写「这是存档」；
+    // 通讯平台的存档核心转不了、照旧回 `archived`，照旧写。
+    let (mut app, _sent) = crate::app::test_support::app();
+    let local = "019a0000-0000-7000-8000-000000000001";
+    app.talk.sessions_seen = Some(vec![
+        SessionInfo {
+            session: local.into(),
+            archived: true,
+            ..SessionInfo::default()
+        },
+        SessionInfo {
+            archived: true,
+            operable: true,
+            ..listed(false)
+        },
+    ]);
+    app.talk.transcript.session = Some(local.into());
+    assert!(!app.talk.archived(), "本机的存档照普通会话");
+    app.talk.transcript.session = Some(VOICE.into());
+    assert!(app.talk.archived(), "通讯平台的存档转不了");
+}

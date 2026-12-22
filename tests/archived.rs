@@ -1,5 +1,6 @@
-//! 伪终端里的端到端测试：导进来的只读存档（排期第 38 条，核心设计 58 第三节、SE-1 下；蓝图 `tui.md`「会话列表」第 3 条子条、
-//! 「输入框」第 9 条子条）：打开存档时输入框空着写一行「这是存档」；还是要说的，核心拒 `archived`，字退回框里、弹提示。
+//! 伪终端里的端到端测试：导进来的存档（排期第 38 条，核心设计 58 第三节、SE-1 下；蓝图 `tui.md`「会话列表」第 3 条子条、
+//! 「输入框」第 9 条子条）。2026-12-22 主人：迁移过来的会话直接能接着聊，不用按钮——本机的存档打开了照普通会话，输入框不写
+//! 「这是存档」；说一句，核心先把它转成普通会话再照常回答（核心 ARC-2）。通讯平台的存档转不了，照旧写「这是存档」（单元测试管）。
 
 mod support;
 
@@ -7,13 +8,19 @@ use miyu_session::testkit::{Play, Script};
 use support::Home;
 
 #[test]
-fn an_archive_says_so_in_the_input_box_and_refuses_to_continue() {
-    let home = Home::new(Script::new([Play::Says("你好呀。")]));
+fn a_local_archive_reads_like_a_normal_session_and_goes_on_when_spoken_to() {
+    let home = Home::new(Script::new([
+        Play::Says("你好呀。"),
+        Play::Says("接着聊。"),
+    ]));
     let mut tui = home.tui("zh_CN.UTF-8");
     tui.wait_for("开放权限");
     tui.say("在吗");
     tui.wait_for_done();
-    // 这个会话当成导进来的存档（核心认会话目录里的 `imported.json`）：重启核心，界面重连、重读会话列表。
+    drop(tui);
+    // 这个会话当成导进来的存档（核心认会话目录里的 `imported.json`）：停了核心写进去，再起来，界面照 `--resume` 重开它（迁移完了
+    // 再打开的样子）。
+    home.stop_core();
     let sessions = home.data().sessions_dir();
     let dir = std::fs::read_dir(&sessions)
         .expect("有会话目录")
@@ -26,15 +33,27 @@ fn an_archive_says_so_in_the_input_box_and_refuses_to_continue() {
         r#"{"archive":true,"miyu":"0.0.0","exported":"2026-11-04T00:00:00Z"}"#,
     )
     .expect("写得进去");
-    home.stop_core();
     home.restart_core();
-    // 重连以后重读会话：存档那句和重读的正文不一定在同一帧，等两样都在了再看。
-    tui.wait_for_all(&["这是存档", "你好呀。"]);
-    assert!(tui.shows("你好呀。"), "以前的对话照旧画着");
-    // 还是要说：核心拒 `archived`，弹提示，字退回框里。
-    tui.type_text("再说一句");
-    tui.key(b"\r");
-    // 提示和退回框里的字是同一次拒绝画的：等两样都在了再看。
-    tui.wait_for_all(&["这是存档，不能接着说", "再说一句"]);
-    assert!(tui.shows("再说一句"), "{}", tui.lines().join("\n"));
+    let id = dir
+        .file_name()
+        .expect("有编号")
+        .to_string_lossy()
+        .into_owned();
+    let mut tui = home.tui_args("zh_CN.UTF-8", &["--resume", &id]);
+    // 正文回来了、输入框写的是平常那句，不写「这是存档」。
+    tui.wait_for_all(&["你好呀。", "开放权限"]);
+    assert!(!tui.shows("这是存档"), "{}", tui.lines().join("\n"));
+    // 只是打开、翻看：界面不替人发换级别、换模型这些，核心不转（2026-12-22 核心 ARC-2 的约定）。
+    let archive = || {
+        std::fs::read_to_string(dir.join("imported.json"))
+            .is_ok_and(|t| t.replace(' ', "").contains(r#""archive":true"#))
+    };
+    tui.pump(std::time::Duration::from_millis(500));
+    assert!(archive(), "打开就被转掉了");
+    // 说一句：核心先转成普通会话，照常回答。
+    tui.say("再说一句");
+    tui.wait_for("接着聊。");
+    tui.wait_for_done();
+    assert!(!tui.shows("不能接着说"), "{}", tui.lines().join("\n"));
+    assert!(!archive(), "说过话以后是普通会话");
 }
