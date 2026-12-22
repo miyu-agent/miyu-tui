@@ -44,6 +44,21 @@ mod unix {
     static RECEIVED: AtomicI32 = AtomicI32::new(0);
     /// 让出终端给编辑器（[`yielded`]）。
     static YIELDED: AtomicBool = AtomicBool::new(false);
+    /// 到了、等信号的线程还没办完的 `SIGINT`、`SIGQUIT`（signal-hook 的处理函数到的那一刻置上，线程办完清掉）。[`yielded`]
+    /// 等它们办完才清 [`YIELDED`]：`Ctrl+C` 编辑器和界面一起收到，编辑器先退，原来 `yielded` 当场清掉标记，线程这才被调度到，
+    /// 就当成要退出（2026-12-22 macOS 的 CI 上红过，机器忙时人也会碰上）。
+    static PENDING: std::sync::OnceLock<[Arc<AtomicBool>; 2]> = std::sync::OnceLock::new();
+
+    /// 测具起的界面（设了 `MIYU_TUI_FAKES`）可以叫等信号的线程醒来以后再等一会儿（`MIYU_TUI_SIGNAL_LATE_MS`），重现机器忙、
+    /// 线程晚被调度的样子（`tests/quit_signals.rs`）。平常不设，不等。
+    fn late() -> Option<std::time::Duration> {
+        std::env::var_os("MIYU_TUI_FAKES")?;
+        let ms = std::env::var("MIYU_TUI_SIGNAL_LATE_MS")
+            .ok()?
+            .parse()
+            .ok()?;
+        Some(std::time::Duration::from_millis(ms))
+    }
 
     /// 接上这几个信号，起等它们的线程（一个进程只接一次；接不上的照原样不接）。`ask` 是叫主循环照常退出（没有的当场还原），
     /// `restore` 是还原终端。
@@ -58,6 +73,12 @@ mod unix {
                     .is_err()
                 {}
             }
+            // 到了没办完的记下（`PENDING`）。要在登记等它们的那一件以前登记：线程醒来时这一次的已经记上了。
+            let pending = PENDING.get_or_init(|| [Arc::new(false.into()), Arc::new(false.into())]);
+            for (signal, flag) in [SIGINT, SIGQUIT].into_iter().zip(pending) {
+                if signal_hook::flag::register(signal, Arc::clone(flag)).is_err() {}
+            }
+            let late = late();
             let Ok(mut signals) = Signals::new(ENDING) else {
                 return;
             };
@@ -66,7 +87,15 @@ mod unix {
                 .stack_size(64 * 1024)
                 .spawn(move || {
                     for signal in signals.forever() {
-                        if YIELDED.load(Ordering::SeqCst) && matches!(signal, SIGINT | SIGQUIT) {
+                        if let Some(late) = late {
+                            std::thread::sleep(late);
+                        }
+                        let yielded = YIELDED.load(Ordering::SeqCst);
+                        // 办完了：让着终端的 `yielded` 这才放开。
+                        for flag in pending {
+                            flag.store(false, Ordering::SeqCst);
+                        }
+                        if yielded && matches!(signal, SIGINT | SIGQUIT) {
                             continue;
                         }
                         hard.store(true, Ordering::SeqCst);
@@ -114,6 +143,16 @@ mod unix {
     pub fn yielded<T>(run: impl FnOnce() -> T) -> T {
         YIELDED.store(true, Ordering::SeqCst);
         let ran = run();
+        // 编辑器退了：让着的时候到的 `Ctrl+C`、`Ctrl+\` 等信号的线程办完（照让着算、跳过）再放开，最多等 `QUIT_BY`。
+        let end = std::time::Instant::now() + QUIT_BY;
+        let busy = || {
+            PENDING
+                .get()
+                .is_some_and(|p| p.iter().any(|f| f.load(Ordering::SeqCst)))
+        };
+        while busy() && std::time::Instant::now() < end {
+            std::thread::sleep(std::time::Duration::from_millis(2));
+        }
         YIELDED.store(false, Ordering::SeqCst);
         ran
     }

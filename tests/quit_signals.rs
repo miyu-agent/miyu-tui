@@ -66,7 +66,16 @@ fn ctrl_c_while_waiting_for_the_editor_leaves_the_interface_running() {
         std::fs::set_permissions(&script, mode).expect("改得了权限");
     }
     let editor = script.display().to_string();
-    let mut tui = home.tui_with("zh_CN.UTF-8", &[("VISUAL", &editor), ("EDITOR", &editor)]);
+    // 等信号的线程醒来以后再等 300 毫秒：机器忙、编辑器先退了线程才被调度到的样子（2026-12-22 macOS 的 CI 上碰到过：
+    // 原来线程醒来才看让没让，编辑器退了标记已经清掉，就当成要退出）。
+    let mut tui = home.tui_with(
+        "zh_CN.UTF-8",
+        &[
+            ("VISUAL", &editor),
+            ("EDITOR", &editor),
+            ("MIYU_TUI_SIGNAL_LATE_MS", "300"),
+        ],
+    );
     tui.wait_for("开放权限");
     tui.type_text("原来的话");
     tui.pump(Duration::from_millis(300));

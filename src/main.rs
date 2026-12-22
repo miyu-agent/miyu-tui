@@ -428,9 +428,12 @@ fn edit(
     // 不离开备用屏：离开会露出底下 shell 的内容，光标先飞到左下角再飞进编辑器（2026-09-30 项目主人）。这一帧留着，
     // 光标藏起来，等编辑器自己画上来。
     execute!(stdout(), cursor::Hide)?;
-    terminal::disable_raw_mode()?;
-    // 等编辑器时终端里按的 `Ctrl+C` 交给编辑器办，界面不退（同 `system(3)`，`quit_signals.rs`）。
-    let ran = quit_signals::yielded(|| editor::run(editor, file));
+    // 等编辑器时终端里按的 `Ctrl+C` 交给编辑器办，界面不退（同 `system(3)`，`quit_signals.rs`）。先让出、再回熟模式：
+    // 回了熟模式 `Ctrl+C` 就是信号，反过来中间有一小段按了会把界面结束。
+    let ran = quit_signals::yielded(|| {
+        terminal::disable_raw_mode()?;
+        editor::run(editor, file)
+    });
     let back = reenter(screen, keyboard);
     reader.resume();
     ran.and(back)
