@@ -56,4 +56,9 @@ fn a_local_archive_reads_like_a_normal_session_and_goes_on_when_spoken_to() {
     tui.wait_for_done();
     assert!(!tui.shows("不能接着说"), "{}", tui.lines().join("\n"));
     assert!(!archive(), "说过话以后是普通会话");
+    // 转换时核心先推 `resync`、界面重订补读：补读到的这一句和界面早画上的那句是同一句，只画一遍（2026-12-22 试打包时重了两遍）。
+    tui.pump(std::time::Duration::from_millis(500));
+    let lines = tui.lines();
+    let shown = lines.iter().filter(|l| l.contains("再说一句")).count();
+    assert_eq!(shown, 1, "{}", lines.join("\n"));
 }

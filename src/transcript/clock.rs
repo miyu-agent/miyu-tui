@@ -59,7 +59,22 @@ impl Clock {
 
 impl Transcript {
     /// 补发来的你说的话：照你说的画，记下序号（开轮时照它认，第 6 条）。
+    ///
+    /// 界面早画上了、还没配上序号的同一句（这个界面刚发的，核心推 `resync` 以后重订补读到它）只配序号、不另画：核心转换存档时
+    /// 先推 `resync` 再办这一句（核心 ARC-2），原来补读照新的一句再画，屏上连着两遍（2026-12-22 试打包）。切进别的会话补读时
+    /// 正文是新的，没有这样的句子，照旧画。
     pub(super) fn said(&mut self, seq: u64, text: String) {
+        let echoed = self.entries.iter_mut().find(|e| {
+            e.kind == super::Kind::User && e.seq.is_none() && e.from.is_none() && e.text == text
+        });
+        if let Some(entry) = echoed {
+            entry.seq = Some(seq);
+            // 排着的照 `stamped`：这次请求已经看到它了的接进这一轮。
+            if entry.queued && seq <= self.seen && self.running.is_some() {
+                self.heard(self.seen);
+            }
+            return;
+        }
         self.user(text, Vec::new());
         if let Some(entry) = self.entries.last_mut() {
             entry.seq = Some(seq);
