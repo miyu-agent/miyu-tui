@@ -40,9 +40,53 @@ fn file_type(path: &Path, env: &Env) -> Option<String> {
     query(env, &["query", "filetype"], path.as_os_str())
 }
 
-/// `xdg-mime query default <种类>` 说的桌面文件名；没有的是 `None`。
+/// `xdg-mime query default <种类>` 说的桌面文件名；自己没有的纯文本照 `text/plain` 的（脚本、源码大多没有自己的，不照它就掉进
+/// 浏览器）；都没有的是 `None`。
 fn default_id(media_type: &str, env: &Env) -> Option<String> {
-    query(env, &["query", "default"], media_type.as_ref())
+    let ask = |kind: &str| query(env, &["query", "default"], kind.as_ref());
+    ask(media_type).or_else(|| {
+        let text = media_type != "text/plain" && plain_text(media_type, env);
+        text.then(|| ask("text/plain")).flatten()
+    })
+}
+
+/// 自己没有默认程序的 `kind` 当不当纯文本开：`text/…` 都当，别的看种类库里是不是在 `text/plain` 下面（GNOME 上 `.toml`、`.yaml`、
+/// `.sql` 是 `application/…`）。网页、图片不当，交浏览器（2026-10-24 项目主人嫌过「点 .html 进了编辑器」）。
+fn plain_text(kind: &str, env: &Env) -> bool {
+    let shown = matches!(kind, "text/html" | "application/xhtml+xml") || kind.starts_with("image/");
+    !shown && (kind.starts_with("text/") || under_plain_text(kind, env))
+}
+
+/// 共享种类库里 `kind` 往上找得到 `text/plain`：各数据目录的 `mime/subclasses`，一行「子类 父类」，一个种类可以有几个父类。
+/// 最多找 `LEVELS` 层，找过的不再找（写成一圈的也停得下来）；文件没有、读不出来的当没写。
+fn under_plain_text(kind: &str, env: &Env) -> bool {
+    const LEVELS: usize = 8;
+    let texts: Vec<String> = data_dirs(env)
+        .iter()
+        .filter_map(|dir| std::fs::read_to_string(dir.join("mime/subclasses")).ok())
+        .collect();
+    let pairs: Vec<(&str, &str)> = texts
+        .iter()
+        .flat_map(|text| text.lines())
+        .filter_map(|line| line.trim().split_once(' '))
+        .collect();
+    let mut found = vec![kind];
+    let mut level = 0..1;
+    for _ in 0..LEVELS {
+        let up: Vec<&str> = pairs
+            .iter()
+            .filter(|(child, parent)| {
+                found[level.clone()].contains(child) && !found.contains(parent)
+            })
+            .map(|(_, parent)| *parent)
+            .collect();
+        if up.is_empty() || up.contains(&"text/plain") {
+            return !up.is_empty();
+        }
+        level = found.len()..found.len() + up.len();
+        found.extend(up);
+    }
+    false
 }
 
 /// 问一次 `xdg-mime`：`query` 后面跟的那两下、再跟 `last`，它说的那一行；问不到的是 `None`。

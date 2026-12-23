@@ -72,6 +72,19 @@ mod linux {
             &self.log
         }
 
+        /// 换一个 `xdg-mime`：文件说是 `filetype`，默认程序照种类答（`defaults` 里没有的种类答空的）。
+        fn kinds(&self, filetype: &str, defaults: &[(&str, &str)]) {
+            let answers: String = defaults
+                .iter()
+                .map(|(kind, id)| format!("    {kind}) printf '%s' '{id}' ;;\n"))
+                .collect();
+            let body = format!(
+                "#!/bin/sh\nif [ \"$2\" = filetype ]; then printf '%s' '{filetype}'; exit; fi\n\
+                 case \"$3\" in\n{answers}esac\n"
+            );
+            std::fs::write(self.dir.join("bin/xdg-mime"), body).unwrap();
+        }
+
         /// 另放一个什么都不做、说没成的 `name`。
         pub(super) fn refuses(&self, name: &str) {
             let file = self.dir.join("bin").join(name);
@@ -177,6 +190,84 @@ mod linux {
             format!("gio launch {} /tmp/a.md", desktop.display()),
             "不交浏览器"
         );
+    }
+
+    /// 照种类 `filetype` 开 `/tmp/a`，浏览器也装着，种类库里的上下级是 `subclasses`：谁开的、收到了什么。
+    fn opened(filetype: &str, defaults: &[(&str, &str)], subclasses: &str) -> (Launched, String) {
+        let desktops = [("vim.desktop", true), ("firefox.desktop", false)];
+        let tag = format!("kind-{}", filetype.replace('/', "-"));
+        let fake = Fake::new(&tag, &["xdg-mime", "gio", "chromium"], "", "", &desktops);
+        fake.kinds(filetype, defaults);
+        let mime = fake.dir().join("share/mime");
+        std::fs::create_dir_all(&mime).unwrap();
+        std::fs::write(mime.join("subclasses"), subclasses).unwrap();
+        let got = launch(Path::new("/tmp/a"), "text/plain", &fake.env(None));
+        let apps = fake.dir().join("share/applications");
+        let logged = fake.logged();
+        (got, logged.replace(&format!("{}/", apps.display()), ""))
+    }
+
+    /// 只有纯文本有默认程序。
+    const PLAIN: &[(&str, &str)] = &[("text/plain", "vim.desktop")];
+
+    fn editor() -> (Launched, String) {
+        (Launched::Default, "gio launch vim.desktop /tmp/a".into())
+    }
+
+    fn browser() -> (Launched, String) {
+        (Launched::Browser, "chromium /tmp/a".into())
+    }
+
+    #[test]
+    fn text_without_its_own_default_opens_with_the_one_for_plain_text() {
+        // 脚本、源码大多没有自己的默认程序：`xdg-mime` 说 `.sh` 是 text/x-shellscript，原来掉进浏览器。
+        assert_eq!(opened("text/x-shellscript", PLAIN, ""), editor());
+        // `text/plain` 也没有的才交浏览器。
+        assert_eq!(opened("text/x-python", &[], ""), browser());
+        assert_eq!(opened("text/plain", &[], ""), browser());
+    }
+
+    #[test]
+    fn a_page_or_a_picture_without_its_own_default_goes_to_the_browser() {
+        // 2026-10-24 项目主人嫌过「点 .html 进了编辑器」。种类库里它们都在 text/plain 下面，也不算。
+        let under = "text/html text/plain\napplication/xhtml+xml application/xml\n\
+                     image/svg+xml application/xml\napplication/xml text/plain\n";
+        for kind in ["text/html", "application/xhtml+xml", "image/svg+xml"] {
+            assert_eq!(opened(kind, PLAIN, under), browser(), "{kind}");
+        }
+        // 自己有默认程序的照自己的。
+        let own = [PLAIN[0], ("text/x-c", "firefox.desktop")];
+        let got = opened("text/x-c", &own, "");
+        assert_eq!(got.1, "gio launch firefox.desktop /tmp/a");
+    }
+
+    #[test]
+    fn what_the_kinds_place_under_plain_text_opens_like_it() {
+        // GNOME 上 `.toml` 是 application/toml，种类库里它在 text/plain 下面。
+        let toml = "application/pdf application/x-other\napplication/toml text/plain\n";
+        assert_eq!(opened("application/toml", PLAIN, toml), editor());
+        // 隔着几层的、有几个上级的也算。
+        let far = "application/b text/plain\napplication/a application/x-executable\n\
+                   application/a application/b\n";
+        assert_eq!(opened("application/a", PLAIN, far), editor());
+        // 别的、种类库里没写的照旧进浏览器。
+        assert_eq!(opened("application/pdf", PLAIN, toml), browser());
+        assert_eq!(opened("application/zip", PLAIN, ""), browser());
+    }
+
+    #[test]
+    fn kinds_in_a_ring_end_and_only_eight_levels_are_climbed() {
+        let ring = "application/r1 application/r2\napplication/r2 application/r1\n";
+        assert_eq!(opened("application/r1", PLAIN, ring), browser());
+        // `levels` 层以后是 text/plain。
+        let chain = |levels: usize| -> String {
+            let up =
+                |n: usize| format!("application/{levels}-{n} application/{levels}-{}\n", n + 1);
+            let last = format!("application/{levels}-{levels} text/plain\n");
+            (1..levels).map(up).chain([last]).collect()
+        };
+        assert_eq!(opened("application/8-1", PLAIN, &chain(8)), editor());
+        assert_eq!(opened("application/9-1", PLAIN, &chain(9)), browser());
     }
 
     #[test]
