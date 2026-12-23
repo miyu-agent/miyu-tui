@@ -56,7 +56,9 @@ impl App {
         let said = match outcome {
             Outcome::Done => return,
             Outcome::Selected => words.selected.clone(),
-            Outcome::Missing => words.missing.replace("{path}", &path.display().to_string()),
+            Outcome::Missing => {
+                (self.config.text.open.missing).replace("{path}", &path.display().to_string())
+            }
             Outcome::Nothing => {
                 (self.config.text.shown.no_program).replace("{path}", &path.display().to_string())
             }

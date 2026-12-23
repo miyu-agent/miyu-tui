@@ -56,9 +56,13 @@ impl Env {
         }
     }
 
-    /// 一条命令：照这里的 `PATH` 找程序。
+    /// 一条命令：照这里的 `PATH` 找程序，在自己的进程组里跑。和界面同一组的，关掉终端窗口时一起收到挂断信号，打开的程序（连它
+    /// 再起的）跟着没了（「展示」第 7 条，OF-9）。Windows 不用换：关窗口只关连着这个控制台的，`rundll32`、`explorer`、浏览器是
+    /// 图形程序，不连；`CREATE_NEW_PROCESS_GROUP` 只管 `Ctrl+C`。
     fn command(&self, program: &str) -> Command {
         let mut command = Command::new(program);
+        #[cfg(unix)]
+        std::os::unix::process::CommandExt::process_group(&mut command, 0);
         if let Some(path) = &self.path {
             command.env("PATH", path);
         }

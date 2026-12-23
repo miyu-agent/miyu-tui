@@ -250,7 +250,7 @@
     "every": ["每 {n} 秒", "每 {n} 分钟", "每 {n} 小时", "每 {n} 天"], "round": "循环", "once": "定时触发", "builtin": "由 AI 自己决定",
     "held": "循环这一轮没开始：有能恢复的撤回，/restore 或发下一句后继续"
   },
-  "files": {"title": "文件修改", "count": "{n} 个文件", "more": "还有 {n} 个", "none": "这个会话还没改过文件", "hints": [["↑/↓", "切换文件"], ["PgUp/PgDn", "滚动"], ["Esc", "返回"]], "file_hints": [["o", "打开"], ["d", "所在文件夹"]], "missing": "找不到这个文件：{path}", "selected": "该文件可直接运行，已在文件夹中选中"},
+  "files": {"title": "文件修改", "count": "{n} 个文件", "more": "还有 {n} 个", "none": "这个会话还没改过文件", "hints": [["↑/↓", "切换文件"], ["PgUp/PgDn", "滚动"], ["Esc", "返回"]], "file_hints": [["o", "打开"], ["d", "所在文件夹"]], "selected": "该文件可直接运行，已在文件夹中选中"},
   "done_usage": " · {tokens}(C{percent}%)",
   "menu": {
     "title": "命令",

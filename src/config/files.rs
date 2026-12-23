@@ -17,10 +17,8 @@ pub struct FilesTexts {
     pub hints: Vec<[String; 2]>,
     /// 对选中的文件做的两个键（打开、所在文件夹）：接在 `Esc` 前面，删到了回收站的不写。
     pub file_hints: Vec<[String; 2]>,
-    /// 要打开、选中的文件不在了：`{path}` 完整的路径。
-    pub missing: String,
     /// 打开就会运行的没开，改成在文件夹里选中了。
     pub selected: String,
 }
 
-crate::from_json::record! { FilesTexts, deny { title, count, more, none, hints, file_hints, missing, selected } }
+crate::from_json::record! { FilesTexts, deny { title, count, more, none, hints, file_hints, selected } }

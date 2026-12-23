@@ -188,7 +188,10 @@ fn a_file_in_the_trash_is_not_opened_even_if_something_is_there_again() {
         app.typing.notice = None;
         press(&mut app, KeyCode::Char(key));
         assert_eq!(app.link.opener.asked(), None, "按 {key} 不交给谁");
-        assert_eq!(notice(&app), Some(words.missing.replace("{path}", &path)));
+        assert_eq!(
+            notice(&app),
+            Some(app.config.text.open.missing.replace("{path}", &path))
+        );
     }
     // 后来又写回来了：照常能开。
     let mut again = steps();
@@ -209,7 +212,7 @@ fn a_file_that_is_gone_says_so_on_the_page() {
     let shown = gone.display().to_string();
     for key in ['o', 'd'] {
         let mut app = page(vec![edit(&shown, "c1", "a\n", "b\n")]);
-        let missing = app.config.text.files.missing.replace("{path}", &shown);
+        let missing = app.config.text.open.missing.replace("{path}", &shown);
         press(&mut app, KeyCode::Char(key));
         assert_eq!(said(&mut app), missing);
         assert!(screen(&mut app, 140).contains(&missing), "画在这一页上");

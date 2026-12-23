@@ -159,10 +159,132 @@ fn a_changed_file_opens_from_its_page_and_is_selected_in_its_folder() {
     // 文件不在了：说一句，不交给谁开。
     std::fs::remove_file(&file).expect("删得掉");
     tui.key(b"o");
-    tui.wait_for("找不到这个文件：");
+    tui.wait_for("文件不存在：");
     tui.key(b"d");
     tui.pump(Duration::from_millis(500));
     assert_eq!(std::fs::read_to_string(&log).expect("日志"), "");
     tui.key(b"\x1b");
     tui.wait_for("写好了。");
+}
+
+/// 一直开着的假程序：进程号记进日志，测完照进程号停掉。
+#[cfg(target_os = "linux")]
+struct Stays(Vec<(&'static str, i32)>);
+
+#[cfg(target_os = "linux")]
+impl Stays {
+    /// 换掉两个假程序、让 `gdbus` 说没有文件管理器：`gio` 起一个一直开着的子进程、自己马上退（真的 `gio launch` 就是这样）；
+    /// `xdg-open` 自己一直开着。
+    fn put(bin: &Path, log: &Path) -> Stays {
+        let head = "#!/bin/sh\nPATH=/usr/bin:/bin\n";
+        let log = log.display();
+        for (name, body) in [
+            ("gio", format!("{head}sleep 300 &\necho $! >> '{log}'\n")),
+            (
+                "xdg-open",
+                format!("{head}echo $$ >> '{log}'\nexec sleep 300\n"),
+            ),
+            ("gdbus", "#!/bin/sh\nexit 1\n".to_string()),
+        ] {
+            std::fs::write(bin.join(name), body).expect("假程序");
+        }
+        Stays(Vec::new())
+    }
+
+    fn started(&mut self, what: &'static str, pid: &str) {
+        self.0.push((what, pid.parse().expect("进程号")));
+    }
+
+    /// 还开着：退了的读不到，等着收尸的读到的是空的。
+    fn alive(pid: i32) -> bool {
+        std::fs::read(format!("/proc/{pid}/cmdline")).is_ok_and(|c| c.starts_with(b"sleep\0"))
+    }
+
+    /// 已经不在了的是哪几个。
+    fn gone(&self) -> Vec<&'static str> {
+        let gone = self.0.iter().filter(|(_, pid)| !Stays::alive(*pid));
+        gone.map(|(what, _)| *what).collect()
+    }
+}
+
+#[cfg(target_os = "linux")]
+impl Drop for Stays {
+    fn drop(&mut self) {
+        use rustix::process::{Pid, Signal, kill_process};
+        for (_, pid) in self.0.iter().filter(|(_, pid)| Stays::alive(*pid)) {
+            let Some(pid) = Pid::from_raw(*pid) else {
+                continue;
+            };
+            if let Err(e) = kill_process(pid, Signal::KILL) {
+                eprintln!("停不掉 {pid:?}：{e}");
+            }
+        }
+    }
+}
+
+/// 界面经 `program` 起，点链接、打开文件、打开所在的文件夹各一回，关掉终端窗口：界面退了，打开的程序都还在。
+#[cfg(target_os = "linux")]
+fn closing_the_window_leaves_the_programs(program: &str, args: &[&str]) {
+    let home = Home::with_tools(
+        Script::new([
+            Play::Calls(vec![(
+                "write".into(),
+                serde_json::json!({"file_path": "a.md", "content": "a\n"}).to_string(),
+            )]),
+            Play::Says("写好了：https://example.com/page"),
+        ]),
+        "",
+    );
+    let (bin, log) = fakes(&home);
+    let mut stays = Stays::put(&bin, &log);
+    let share = home.root().join("fake-share").display().to_string();
+    let env = [
+        ("PATH", bin.to_str().expect("路径")),
+        ("BROWSER", ""),
+        ("XDG_DATA_HOME", &share),
+        ("XDG_DATA_DIRS", &share),
+        ("HISTFILE", ""),
+    ];
+    let mut tui = Tui::program(home.root(), &home.work, "zh_CN.UTF-8", &env, args, program);
+    tui.wait_for("开放权限");
+    tui.say("写一份说明");
+    let lines = tui.wait_for_all(&["example.com/page"]);
+    let row = lines.iter().rposition(|l| l.contains("example.com/page"));
+    let row = u16::try_from(row.expect("画出来了链接")).expect("在屏上");
+    let col = (0..80)
+        .find(|&c| (0..4).all(|k| tui.cell(row, c + k) == ["h", "t", "t", "p"][usize::from(k)]))
+        .expect("链接打头");
+    for end in ['M', 'm'] {
+        tui.key(format!("\x1b[<0;{};{}{end}", col + 1, row + 1).as_bytes());
+    }
+    stays.started("点的链接", &logged(&mut tui, &log));
+    tui.say("/files");
+    tui.wait_for("所在文件夹");
+    tui.key(b"o");
+    stays.started("打开的文件", &logged(&mut tui, &log));
+    tui.key(b"d");
+    stays.started("所在的文件夹", &logged(&mut tui, &log));
+    assert_eq!(stays.gone(), [""; 0], "关窗口以前都开着");
+
+    tui.hang_up();
+    assert!(tui.gone_within(Duration::from_secs(10)), "界面退了");
+    std::thread::sleep(Duration::from_secs(1));
+    assert_eq!(stays.gone(), [""; 0], "跟着窗口一起没了的");
+}
+
+#[cfg(target_os = "linux")]
+#[test]
+fn closing_the_window_leaves_the_opened_programs_running() {
+    closing_the_window_leaves_the_programs(env!("CARGO_BIN_EXE_miyu-tui"), &[]);
+}
+
+/// 平常界面是在 shell 里起的：关窗口时 shell 给它的每个作业发挂断信号。
+#[cfg(target_os = "linux")]
+#[test]
+fn closing_the_window_of_a_shell_leaves_the_opened_programs_running() {
+    if !support::shell::installed("bash") || !Path::new("/bin/bash").exists() {
+        return;
+    }
+    let line = format!("'{}'; true", env!("CARGO_BIN_EXE_miyu-tui"));
+    closing_the_window_leaves_the_programs("/bin/bash", &["--norc", "--noprofile", "-ic", &line]);
 }

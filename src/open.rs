@@ -24,6 +24,9 @@ pub enum OpenError {
 pub fn open(url: &str) -> Result<(), OpenError> {
     let target = target(url)?;
     let mut command = opener(&target);
+    // 关掉终端窗口时不跟着关（`launch.rs` 的 `Env::command`）。
+    #[cfg(unix)]
+    std::os::unix::process::CommandExt::process_group(&mut command, 0);
     let mut child = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
