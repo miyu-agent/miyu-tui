@@ -1,5 +1,9 @@
 //! 用程序开的退路（蓝图「展示」第 7 条）：Linux 上照假的 `xdg-mime`、`gio`、浏览器和桌面文件走几条路。
 
+mod names;
+#[cfg(all(unix, not(target_os = "macos")))]
+mod opener;
+
 #[cfg(all(unix, not(target_os = "macos")))]
 mod linux {
     use std::os::unix::fs::PermissionsExt;
@@ -10,13 +14,13 @@ mod linux {
 
     /// 一套假的：`bin` 里放假程序（`xdg-mime query filetype` 说 `filetype`、`query default` 说 `default`，空的是没有；
     /// 别的把名字和参数记进 `log`），`share/applications` 里放桌面文件（名字、写不写 `Terminal=true`）。
-    struct Fake {
+    pub(super) struct Fake {
         dir: PathBuf,
         log: PathBuf,
     }
 
     impl Fake {
-        fn new(
+        pub(super) fn new(
             tag: &str,
             programs: &[&str],
             filetype: &str,
@@ -52,7 +56,7 @@ mod linux {
             Fake { dir, log }
         }
 
-        fn env(&self, browser: Option<&str>) -> Env {
+        pub(super) fn env(&self, browser: Option<&str>) -> Env {
             Env {
                 path: Some(self.dir.join("bin").into()),
                 browser: browser.map(Into::into),
@@ -60,16 +64,23 @@ mod linux {
             }
         }
 
-        fn dir(&self) -> &Path {
+        pub(super) fn dir(&self) -> &Path {
             &self.dir
         }
 
-        fn log(&self) -> &Path {
+        pub(super) fn log(&self) -> &Path {
             &self.log
         }
 
+        /// 另放一个什么都不做、说没成的 `name`。
+        pub(super) fn refuses(&self, name: &str) {
+            let file = self.dir.join("bin").join(name);
+            std::fs::write(&file, "#!/bin/sh\nexit 1\n").unwrap();
+            std::fs::set_permissions(&file, std::fs::Permissions::from_mode(0o755)).unwrap();
+        }
+
         /// 等假程序记下一行（打开它的程序在后台写）。
-        fn logged(&self) -> String {
+        pub(super) fn logged(&self) -> String {
             let end = Instant::now() + Duration::from_secs(5);
             loop {
                 let text = std::fs::read_to_string(&self.log).unwrap_or_default();

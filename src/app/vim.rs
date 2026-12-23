@@ -50,9 +50,11 @@ impl App {
 
     /// 按键是 `j`、`k` 这些、不是在打字：不能打字的框开着，或者按键模式是 Vim、`@` 文件列表里按了 `Esc` 在选。输入法照它关成
     /// 英文（发版前 check 16，2026-11-09 验收时项目主人：「这个没改啊？」——中文输入法开着，`j`、`k` 进了输入法，到不了列表）。
+    /// 「文件修改」那一页的 `o`、`d` 一样。
     pub(super) fn keys_not_typing(&self) -> bool {
         let picking = crate::mention::Mode::Picking;
         self.no_typing()
+            || self.boxes.files_page.is_some()
             || (self.config.layout.vim
                 && (self.typing.mention.mode == picking || self.typing.skill_word.mode == picking))
     }

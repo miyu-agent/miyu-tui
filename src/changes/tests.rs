@@ -3,7 +3,7 @@
 
 use serde_json::{Value, json};
 
-use super::of;
+use super::{of, trashed};
 use crate::config::Config;
 use crate::core::ToolStatus;
 use crate::transcript::{Entry, Kind, Segment, Step, StepKind, ToolState, Transcript};
@@ -124,4 +124,46 @@ fn a_second_frame_over_more_than_32_edits_compares_nothing_again() {
     assert_eq!(of(&t, &config.timeline).len(), 40);
     let again = crate::diff::compared() - warmed;
     assert_eq!(again, 0, "第二帧什么都没变，却又比了 {again} 次");
+}
+
+#[test]
+fn a_file_moved_to_the_trash_is_known_until_it_is_written_again() {
+    let config = Config::builtin().unwrap();
+    let real = |p: &str| std::path::Path::new("/w").join(p);
+    let write = |path: &str| {
+        let args = json!({"file_path": path, "content": "x\n"});
+        tool("write", args, ok(), "w")
+    };
+    let trash = |args: Value, state: ToolState| tool("trash", args, state, "t");
+    let gone = |steps: Vec<Step>| {
+        let mut t = Transcript::default();
+        t.entries.push(segment(1, steps, false));
+        trashed(&t, &config.timeline, "/w/src/甲.rs", real)
+    };
+    let file = || write("/w/src/甲.rs");
+    assert!(!gone(vec![file()]), "没删过");
+    let whole = json!({"file_path": "/w/src/甲.rs"});
+    assert!(gone(vec![file(), trash(whole.clone(), ok())]));
+    // 两步的写法不一样：相对的、别名写的；删的是装着它的目录。
+    assert!(gone(vec![
+        file(),
+        trash(json!({"path": "src/甲.rs"}), ok())
+    ]));
+    assert!(gone(vec![file(), trash(json!({"filePath": "src"}), ok())]));
+    // 名字只是开头一样的不算，没成的不算。
+    assert!(!gone(vec![
+        file(),
+        trash(json!({"file_path": "/w/src/甲"}), ok())
+    ]));
+    let failed = ToolState::Done(ToolStatus::Error);
+    assert!(!gone(vec![file(), trash(whole.clone(), failed)]));
+    assert!(
+        !gone(vec![file(), trash(whole.clone(), ok()), write("src/甲.rs")]),
+        "又写回来了"
+    );
+    // 删它的那一轮撤销了：照没删过。
+    let mut t = Transcript::default();
+    t.entries.push(segment(1, vec![file()], false));
+    t.entries.push(segment(2, vec![trash(whole, ok())], true));
+    assert!(!trashed(&t, &config.timeline, "/w/src/甲.rs", real));
 }

@@ -4,7 +4,7 @@ use ratatui::Terminal;
 use ratatui::backend::TestBackend;
 use ratatui::text::Line;
 
-use super::{Body, Lines, centered, hint_line_within};
+use super::{Body, Lines, centered, hint_line_keeping_last, hint_line_within};
 use crate::caret::Caret;
 
 /// 20 行、选中第 `focus` 行的窗，接着上一帧的 `top` 画一次：交回窗里第一行写的是哪一行、这一帧的 `top`。
@@ -144,6 +144,23 @@ fn hints_that_do_not_fit_are_dropped_whole() {
         ];
         assert!(whole.contains(&shown.as_str()), "{width} 列：「{shown}」");
     }
+}
+
+/// 「文件修改」那一页：最后一条（怎么出去）留到最后，从它前面那一条往前整条去掉。
+#[test]
+fn the_last_hint_is_the_last_to_go() {
+    let hints: Vec<[String; 2]> = [["↑/↓", "切换"], ["o", "打开"], ["Esc", "返回"]]
+        .iter()
+        .map(|[k, w]| [(*k).to_string(), (*w).to_string()])
+        .collect();
+    let text = |width: usize| hint_line_keeping_last(&hints, width).to_string();
+    assert_eq!(text(80), "↑/↓ 切换   o 打开   Esc 返回");
+    assert_eq!(text(24), "↑/↓ 切换 o 打开 Esc 返回", "收窄到一格");
+    assert_eq!(text(23), "↑/↓ 切换   Esc 返回", "先去掉它前面的那一条");
+    assert_eq!(text(17), "↑/↓ 切换 Esc 返回");
+    assert_eq!(text(16), "Esc 返回");
+    assert_eq!(text(8), "Esc 返回", "只剩它也留全");
+    assert_eq!(text(7), "", "它也放不下的不写半截");
 }
 
 #[test]

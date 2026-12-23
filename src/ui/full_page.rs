@@ -13,7 +13,7 @@ pub(super) fn draw(frame: &mut Frame, app: &mut App) -> bool {
     }
     if let Some(mut page) = app.boxes.files_page.take() {
         let (seen, screen, _) = app.parts();
-        super::files_page::draw(frame, &mut page, &seen, &mut screen.files_page);
+        super::files_page::draw(frame, &mut page, &seen, screen);
         app.boxes.files_page = Some(page);
         return true;
     }

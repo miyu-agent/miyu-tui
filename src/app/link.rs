@@ -34,6 +34,8 @@ pub struct Link {
     pub service: crate::service::Service,
     /// 「软件后台」打开后台页：在后台跑 `miyu pkg page`（配置页第 43c 条，`crate::backstage`）。
     pub backstage: crate::backstage::Backstage,
+    /// 「文件修改」那一页打开文件、在文件夹里选中它：在后台做（`app/files_open.rs`）。
+    pub opener: crate::launch::opener::Opener,
     /// 问了这个会话换算好的金额（`bill_refresh.rs`）：问的是哪个会话。
     pub bill_asked: Option<String>,
     /// 语音：总线上的 `stt`、`tts`，麦克风、朗读在哪一步（`app/voice.rs`，设计 20）。

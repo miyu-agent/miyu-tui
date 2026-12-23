@@ -379,9 +379,26 @@ pub fn hint_line_within(hints: &[[String; 2]], width: usize) -> Line<'_> {
         .unwrap_or_default()
 }
 
-fn gapped(hints: &[[String; 2]], gap: usize) -> Line<'_> {
+/// 同 [`hint_line_within`]，最后一条（`Esc 返回`）留到最后：放不下时从它前面那一条往前去掉（「文件修改」第 2 条，按键多了
+/// 两个，照原来的去法窄窗口里先没了的是怎么出去）。
+pub fn hint_line_keeping_last(hints: &[[String; 2]], width: usize) -> Line<'_> {
+    let Some((last, rest)) = hints.split_last() else {
+        return Line::default();
+    };
+    (0..=rest.len())
+        .rev()
+        .find_map(|n| {
+            (1..=3)
+                .rev()
+                .map(|gap| gapped(rest[..n].iter().chain([last]), gap))
+                .find(|line| line.width() <= width)
+        })
+        .unwrap_or_default()
+}
+
+fn gapped<'a>(hints: impl IntoIterator<Item = &'a [String; 2]>, gap: usize) -> Line<'a> {
     let mut spans = Vec::new();
-    for (i, [key, what]) in hints.iter().enumerate() {
+    for (i, [key, what]) in hints.into_iter().enumerate() {
         if i > 0 {
             spans.push(Span::raw(" ".repeat(gap)));
         }

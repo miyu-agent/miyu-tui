@@ -1,17 +1,21 @@
 //! 「文件修改」那一页（蓝图 `tui.md`「文件修改」第 2 条，发版前 check 9，2026-11-13 主人 1113 初验）：点侧边栏那一块的一行、
 //! `/files` 开；整屏归它：左边看选中那个文件的差异（这个会话里改它的每一步照先后接起来，中间一道细线，同网页），右边完整的
 //! 文件列表。`↑` `↓`（`j` `k`）换文件，`PgUp` `PgDn`、滚轮滚差异，点右边一行换过去，`Esc` 回会话（正文、输入框都照原样）。
+//! `o`、点左边头一行的路径打开文件，`d` 在文件夹里选中它（`files_open.rs`）。
 //! 差异先照参数比的画，同时照每一步的调用编号问核心完整的（`view.detail`，带行号），回来了换上。
 
 use std::collections::{HashMap, HashSet};
 use std::rc::Rc;
 
-use ratatui::crossterm::event::{Event, KeyCode, KeyEventKind, MouseEventKind};
+use ratatui::crossterm::event::{
+    Event, KeyCode, KeyEvent, KeyEventKind, KeyModifiers, MouseButton, MouseEventKind,
+};
 use serde_json::{Value, json};
 
 use super::App;
 use crate::core::{Command, Update};
 use crate::diff::Diff;
+use crate::launch::opener::What;
 use crate::oobe::asker::TAG_BASE;
 
 /// 问完整差异的请求编号从这里往下数，五百个轮一圈（配置合起来那一条用 `TAG_BASE - 1000` 往下的一千个）。
@@ -79,7 +83,7 @@ impl App {
     pub(super) fn files_event(&mut self, event: Event) {
         match event {
             Event::Key(key) if key.kind == KeyEventKind::Release => {}
-            Event::Key(key) => self.files_key(key.code),
+            Event::Key(key) => self.files_key(key),
             Event::Mouse(mouse) => {
                 let at = ratatui::layout::Position::new(mouse.column, mouse.row);
                 self.screen.pointer = Some(at);
@@ -92,6 +96,11 @@ impl App {
                             self.files_select(index);
                         }
                     }
+                    MouseEventKind::Down(MouseButton::Left)
+                        if self.screen.files_page.path.contains(at) =>
+                    {
+                        self.files_ask(What::Open);
+                    }
                     _ => {}
                 }
             }
@@ -99,13 +108,17 @@ impl App {
         }
     }
 
-    fn files_key(&mut self, code: KeyCode) {
+    fn files_key(&mut self, key: KeyEvent) {
         let Some(page) = self.boxes.files_page.as_ref() else {
             return;
         };
         let selected = page.selected;
         let view = usize::from(self.screen.files_page.diff.height).max(1);
-        match code {
+        // `Ctrl+D`、`Ctrl+O` 这些不算 `d`、`o`；大写锁定着的算。
+        let plain = key.modifiers.difference(KeyModifiers::SHIFT).is_empty();
+        match key.code {
+            KeyCode::Char('o' | 'O') if plain => self.files_ask(What::Open),
+            KeyCode::Char('d' | 'D') if plain => self.files_ask(What::Reveal),
             KeyCode::Esc | KeyCode::Char('q') => {
                 self.boxes.files_page = None;
                 self.screen.draw_now = true;

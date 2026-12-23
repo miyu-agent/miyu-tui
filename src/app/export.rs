@@ -105,9 +105,9 @@ impl ExportBox {
     }
 }
 
-/// 存到哪个目录：终端所在的目录。`shown` 是侧边栏写的那份，家目录写成了 `~`，展开回去（核心只收绝对路径；2026-11-05
-/// 验收：工作目录在家目录下时存文件回「参数错误」）。
-fn export_dir(shown: &str, home: Option<&Path>) -> PathBuf {
+/// 存到哪个目录：终端所在的目录（「文件修改」那一页认相对路径也用它）。`shown` 是侧边栏写的那份，家目录写成了 `~`，展开回去
+/// （核心只收绝对路径；2026-11-05 验收：工作目录在家目录下时存文件回「参数错误」）。
+pub(super) fn export_dir(shown: &str, home: Option<&Path>) -> PathBuf {
     match home {
         // 正好在家目录：侧边栏写的是单独一个 `~`。
         Some(home) if shown == "~" => home.to_path_buf(),

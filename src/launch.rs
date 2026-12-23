@@ -41,8 +41,14 @@ pub struct Env {
 }
 
 impl Env {
-    /// 这个进程的。
+    /// 这个进程的。单元测试里一个程序都找不到：跑测试不真的打开东西，要看收到什么的自己给一套假的。
     pub fn current() -> Env {
+        if cfg!(test) {
+            return Env {
+                path: Some("/nonexistent-miyu-test".into()),
+                ..Env::default()
+            };
+        }
         Env {
             path: None,
             browser: std::env::var("BROWSER").ok(),
@@ -71,8 +77,12 @@ pub fn launch(path: &Path, media_type: &str, env: &Env) -> Launched {
     Launched::Nothing
 }
 
-/// 起一个程序，不等它（另起一个线程收尸）；起不来是 `false`。
+/// 起一个程序，不等它（另起一个线程收尸）；起不来是 `false`。Windows 的单元测试里一律不起：那里先找系统目录再找 `PATH`，
+/// 假的 `PATH` 拦不住。
 fn spawn(mut command: Command) -> bool {
+    if cfg!(all(windows, test)) {
+        return false;
+    }
     let child = command
         .stdin(Stdio::null())
         .stdout(Stdio::null())
@@ -85,6 +95,17 @@ fn spawn(mut command: Command) -> bool {
         }
         Err(_) => false,
     }
+}
+
+/// 跑一个程序、等它退出：退出码是不是 0；起不来的是 `None`。要等，在后台线程里叫。
+#[cfg(unix)]
+fn finished(mut command: Command) -> Option<bool> {
+    let status = command
+        .stdin(Stdio::null())
+        .stdout(Stdio::null())
+        .stderr(Stdio::null())
+        .status();
+    status.ok().map(|s| s.success())
 }
 
 /// `$BROWSER` 里写的：冒号隔开的几个，第一个起得来的算；带 `%s` 的把它换成路径。
@@ -116,6 +137,10 @@ fn from_env(path: &Path, env: &Env) -> bool {
             spawn(command)
         })
 }
+
+pub mod opener;
+mod reveal;
+mod runs;
 
 #[cfg(all(unix, not(target_os = "macos")))]
 mod linux;

@@ -257,6 +257,7 @@ fn run(
     app.screen.seeds.set_wake(wake.clone());
     app.link.service.set_wake(wake.clone());
     app.link.backstage.set_wake(wake.clone());
+    app.link.opener.set_wake(wake.clone());
     // 画帧要知道的文件在不在、改没改：在后台问，问回来变了叫醒重画（审计第一批第 7 条，`probe.rs`）。
     probe::run_in_background(wake.clone());
     // 系统通知点了（`notify-send` 在另一个线程里等着）：叫醒主循环切过去（「系统通知」第 8 条）。

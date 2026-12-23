@@ -423,6 +423,11 @@ impl App {
     /// 鼠标该不该是手：悬停在链接、输入框里的附件块、框下面那一行的按钮、子代理那几行上。
     pub fn pointing(&self) -> bool {
         let over = |r: ratatui::layout::Rect| self.screen.pointer.is_some_and(|p| r.contains(p));
+        // 「文件修改」那一页归它自己的两处：路径、列表的一行。对话各块的位置是打开以前的，不算。
+        if self.boxes.files_page.is_some() {
+            let page = &self.screen.files_page;
+            return over(page.path) || over(page.list);
+        }
         // 正文里能点的（收起那一行、一步、撤销那一行、能点开的通知）也算（`tui.md`「鼠标」）。
         self.screen.view.hover_link.is_some()
             || self.screen.view.hover.is_some()

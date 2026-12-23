@@ -1,14 +1,16 @@
 //! 画「文件修改」那一页（蓝图 `tui.md`「文件修改」第 2 条，发版前 check 9，`app/files_page.rs`）：够宽时左边差异、右边一栏完整的
 //! 文件列表（宽同侧边栏，中间一根暗色竖线），窄的列表在上面、最多露几行；最下面一行按键提示。差异照这个会话里改它的每一步
-//! 照先后接起来，中间一道暗色细线（同网页），每一步先照参数比的、核心的完整差异回来了换上（带行号）。
+//! 照先后接起来，中间一道暗色细线（同网页），每一步先照参数比的、核心的完整差异回来了换上（带行号）。左边头一行的路径能点，
+//! 指针停着时加下划线；弹的提示画在按键提示上面。
 
 use ratatui::Frame;
 use ratatui::layout::Rect;
-use ratatui::style::Modifier;
+use ratatui::style::{Modifier, Style};
 use ratatui::text::{Line, Span};
 use ratatui::widgets::Paragraph;
+use unicode_width::UnicodeWidthStr;
 
-use crate::app::{Drawn, FilesPage, Seen};
+use crate::app::{Drawn, FilesPage, Screen, Seen};
 use crate::changes::Changed;
 use crate::theme;
 
@@ -24,28 +26,35 @@ pub struct FilesFrame {
     pub rows: Vec<usize>,
     /// 差异那一块。
     pub diff: Rect,
+    /// 头一行的路径：点了打开；滚上去看不到了、删到了回收站的是空的。
+    pub path: Rect,
     /// 差异最多滚到第几行。
     pub most: usize,
 }
 
 /// 画一帧。
-pub fn draw(frame: &mut Frame, page: &mut FilesPage, seen: &Seen, out: &mut FilesFrame) {
+pub fn draw(frame: &mut Frame, page: &mut FilesPage, seen: &Seen, screen: &mut Screen) {
     let area = frame.area();
+    let out = &mut screen.files_page;
     let files = crate::changes::of(&seen.talk.transcript, &seen.config.timeline);
     *out = FilesFrame::default();
     if area.height < 3 || files.is_empty() {
         return;
     }
+    page.selected = page.selected.min(files.len() - 1);
+    let file = &files[page.selected];
+    let trashed = seen.trashed(file);
     let words = &seen.config.text.files;
     let hint = Rect::new(area.x, area.bottom() - 1, area.width, 1);
     let room = hint.width.saturating_sub(2);
-    frame.render_widget(
-        Paragraph::new(super::floating::hint_line_within(
-            &words.hints,
-            usize::from(room),
-        )),
-        Rect::new(hint.x + 1, hint.y, room, 1),
-    );
+    let mut hints = words.hints.clone();
+    if !trashed {
+        // 接在 `Esc` 前面。
+        let at = hints.len().saturating_sub(1);
+        hints.splice(at..at, words.file_hints.iter().cloned());
+    }
+    let line = super::floating::hint_line_keeping_last(&hints, usize::from(room));
+    frame.render_widget(Paragraph::new(line), Rect::new(hint.x + 1, hint.y, room, 1));
     let body = Rect::new(area.x, area.y, area.width, area.height - 1);
     let layout = &seen.config.layout;
     let (diff, list) = if body.width >= layout.sidebar_from {
@@ -76,15 +85,26 @@ pub fn draw(frame: &mut Frame, page: &mut FilesPage, seen: &Seen, out: &mut File
             Rect::new(body.x + 1, body.y, body.width.saturating_sub(2), h),
         )
     };
-    page.selected = page.selected.min(files.len() - 1);
     draw_list(frame, list, (&files, page.selected), seen, out);
-    let lines = diff_lines(&files[page.selected], page, diff.width, seen);
+    let lines = diff_lines(file, page, diff.width, seen);
     let height = usize::from(diff.height);
     out.most = lines.len().saturating_sub(height);
     page.top = page.top.min(out.most);
     let shown: Vec<Line> = lines.into_iter().skip(page.top).take(height).collect();
     frame.render_widget(Paragraph::new(shown), diff);
     out.diff = diff;
+    if page.top == 0 && !trashed {
+        let width = crate::local::home_short(&file.path).width();
+        let width = u16::try_from(width).unwrap_or(u16::MAX).min(diff.width);
+        out.path = Rect::new(diff.x, diff.y, width, diff.height.min(1));
+    }
+    if screen.pointer.is_some_and(|p| out.path.contains(p)) {
+        let underline = Style::new().add_modifier(Modifier::UNDERLINED);
+        frame.buffer_mut().set_style(out.path, underline);
+    }
+    // 打不开、文件不在了这些提示：输入框不在这一页，浮在按键提示上面。
+    let across = (diff.x, diff.right());
+    super::status::toast(frame, (diff.x + 2, across), hint.y - 1, diff.width, seen);
 }
 
 /// 右边（窄的时候上面）的列表：标题一行（「文件修改 · N 个文件」），下面一个文件一行，选中的那一行铺底、左边竖条；放不下的

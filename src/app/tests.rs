@@ -112,6 +112,7 @@ mod drawer_hover;
 mod drawer_rows;
 mod effort;
 mod esc_pairs;
+mod files_open;
 mod files_page;
 mod foreign_queued;
 mod jump_older;

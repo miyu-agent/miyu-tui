@@ -108,6 +108,7 @@ impl App {
                 widgets: Default::default(),
                 service: Default::default(),
                 backstage: Default::default(),
+                opener: Default::default(),
                 bill_asked: None,
                 voice: Default::default(),
                 loops: Vec::new(),

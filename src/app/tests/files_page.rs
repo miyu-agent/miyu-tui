@@ -31,7 +31,7 @@ fn details(sent: &[Command]) -> Vec<(u64, String)> {
         .collect()
 }
 
-fn edit(path: &str, call: &str, old: &str, new: &str) -> Step {
+pub(super) fn edit(path: &str, call: &str, old: &str, new: &str) -> Step {
     let args = json!({"file_path": path, "edits": [{"old_string": old, "new_string": new}]});
     let mut step = Step::new(StepKind::Tool {
         name: "edit".into(),
@@ -45,11 +45,11 @@ fn edit(path: &str, call: &str, old: &str, new: &str) -> Step {
     step
 }
 
-fn press(app: &mut crate::app::App, code: KeyCode) {
+pub(super) fn press(app: &mut crate::app::App, code: KeyCode) {
     app.handle(Event::Key(KeyEvent::new(code, KeyModifiers::NONE)));
 }
 
-fn screen(app: &mut crate::app::App, width: u16) -> String {
+pub(super) fn screen(app: &mut crate::app::App, width: u16) -> String {
     let mut term = Terminal::new(TestBackend::new(width, 24)).unwrap();
     term.draw(|f| crate::ui::draw(f, app)).unwrap();
     let buffer = term.backend().buffer().clone();

@@ -26,6 +26,7 @@ mod effort;
 mod export;
 mod named;
 pub use export::{ExportBox, Preview, Use};
+mod files_open;
 mod files_page;
 mod frame;
 mod jobs;

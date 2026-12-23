@@ -13,8 +13,14 @@ pub struct FilesTexts {
     pub more: String,
     /// `/files` 时这个会话还没改过文件。
     pub none: String,
-    /// 那一页下面的按键提示：一条一个 `[键, 做什么]`。
+    /// 那一页下面的按键提示：一条一个 `[键, 做什么]`，最后一条是 `Esc`。
     pub hints: Vec<[String; 2]>,
+    /// 对选中的文件做的两个键（打开、所在文件夹）：接在 `Esc` 前面，删到了回收站的不写。
+    pub file_hints: Vec<[String; 2]>,
+    /// 要打开、选中的文件不在了：`{path}` 完整的路径。
+    pub missing: String,
+    /// 打开就会运行的没开，改成在文件夹里选中了。
+    pub selected: String,
 }
 
-crate::from_json::record! { FilesTexts, deny { title, count, more, none, hints } }
+crate::from_json::record! { FilesTexts, deny { title, count, more, none, hints, file_hints, missing, selected } }
