@@ -2645,7 +2645,7 @@ dependencies = [
 
 [[package]]
 name = "miyu-tui"
-version = "2026.12.5"
+version = "2026.12.6"
 dependencies = [
  "base64 0.22.1",
  "clipboard-win",
