@@ -6,7 +6,7 @@ crate::from_json::record! {
     Texts {
         tips, markdown, untitled, side_jumps, slot_unknown, queued_withdraw, continued, side_id, side_cwd,
         side_recent, side_context, side_context_value, side_usage, side_total, side_split, side_hit,
-        side_compactions, side_breaks, side_cost, jobs, shell, prefix, help, widget, usage, status,
+        side_compactions, side_breaks, side_cost, jobs, shell, prefix, shutdown, help, widget, usage, status,
         tool_list, context_box, settings, drawer, paste_label, attach, mention, skill_word,
         clipboard_unreadable, clipboard_text_only, clipboard_image_failed, attach_deny_only, answer_files_lost,
         clipboard_empty, home_placeholder, archived_placeholder, levels, done, speed, copied,

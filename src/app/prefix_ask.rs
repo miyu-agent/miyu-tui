@@ -64,25 +64,30 @@ impl App {
         let Some(Panel::Prefix { .. }) = self.boxes.panel else {
             return false;
         };
-        let areas = self.screen.areas;
-        if !areas.menu.contains(at) {
+        if !self.screen.areas.menu.contains(at) {
             return false;
         }
-        let row = at.y.checked_sub(areas.menu_text.y).map(usize::from);
-        let on_buttons = row.and_then(|row| self.screen.panel_rows.get(row).copied().flatten());
-        if on_buttons.is_none() || !press {
-            return true;
+        let hit = self.button_at(at, &self.config.text.prefix.buttons);
+        if let Some(button) = hit.filter(|_| press) {
+            self.prefix_press(button);
         }
+        true
+    }
+
+    /// 框里一排按钮，`at` 落在第几个上；停止核心的框（`shutdown.rs`）也用。
+    pub(super) fn button_at(&self, at: Position, labels: &[String]) -> Option<usize> {
+        let text = self.screen.areas.menu_text;
+        let row = usize::from(at.y.checked_sub(text.y)?);
+        self.screen.panel_rows.get(row).copied().flatten()?;
         // 按钮那一行同列表的一行：行首空两格（`ui/panel.rs` 的 `item`）。
-        let mut x = areas.menu_text.x + 2;
-        for (i, label) in self.config.text.prefix.buttons.iter().enumerate() {
+        let mut x = text.x + 2;
+        for (i, label) in labels.iter().enumerate() {
             let w = u16::try_from(format!("[ {label} ]").width()).unwrap_or(0);
             if (x..x + w).contains(&at.x) {
-                self.prefix_press(i);
-                break;
+                return Some(i);
             }
             x += w + 2;
         }
-        true
+        None
     }
 }

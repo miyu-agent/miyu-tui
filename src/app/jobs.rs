@@ -64,6 +64,11 @@ pub enum Panel {
         /// 停在第几个按钮。
         button: usize,
     },
+    /// `/shutdown`：问「停止并退出」「取消」，停在第几个按钮（`shutdown.rs`）。
+    Shutdown {
+        /// 停在第几个按钮。
+        button: usize,
+    },
     /// 从框进去改了正在用的人格、预设、存成了：问要不要压缩（`pick_edit.rs`）。回到哪个框、停哪一行，光标在不在「是」。
     Changed {
         /// 人格还是预设。
@@ -228,6 +233,7 @@ impl App {
                 yes,
             } => return self.changed_key((kind, selected, yes), key),
             Panel::Prefix { button } => return self.prefix_key(button, key),
+            Panel::Shutdown { button } => return self.shutdown_key(button, key),
         };
         let items = self.talk.board.panel_items(all);
         let at = |selected| {
@@ -353,7 +359,7 @@ impl App {
             }
             return true;
         }
-        if self.prefix_click(at, press) {
+        if self.prefix_click(at, press) || self.shutdown_click(at, press) {
             return true;
         }
         if let Some(Panel::Background { open, all, .. }) = self.boxes.panel

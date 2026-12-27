@@ -560,6 +560,7 @@
   },
   "shell": {"placeholder": "実行するコマンドを入力", "no_attachments": "コマンドには添付できません", "running": "実行中", "exited": "終了コード {code} · {elapsed}", "signal": "シグナル {signal} · {elapsed}", "timed_out": "タイムアウト", "interrupted": "中断しました", "aborted": "コアが再起動し、終わりませんでした", "pulse": "コマンド実行中"},
   "prefix": {"title": "次のターンはキャッシュが効きません", "files": "変更されたファイル：", "more": "ほか {n} 件", "buttons": ["そのまま送信", "コンテキストを圧縮して送信", "キャンセル"]},
+  "shutdown": {"title": "コアを停止して終了しますか？", "notes": ["他のターミナル画面とウェブ画面は切断されます", "メッセージングのボットは停止します", "進行中の返答とバックグラウンドコマンドは中断されます"], "buttons": ["停止して終了", "キャンセル"], "working": "コアを停止中… · Ctrl+D で画面だけ終了", "failed": "コアの停止に失敗：{reason}"},
   "jobs": {
     "button": "バックグラウンド：{count}",
     "title": "バックグラウンド",

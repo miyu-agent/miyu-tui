@@ -560,6 +560,7 @@
   },
   "shell": {"placeholder": "输入要跑的命令", "no_attachments": "跑命令不能带附件", "running": "运行中", "exited": "退出码 {code} · {elapsed}", "signal": "信号 {signal} · {elapsed}", "timed_out": "超时", "interrupted": "已打断", "aborted": "核心重启，没跑完", "pulse": "运行命令"},
   "prefix": {"title": "下一轮的缓存会失效", "files": "这些文件改了：", "more": "还有 {n} 个", "buttons": ["直接发送", "压缩上下文并发送", "取消"]},
+  "shutdown": {"title": "停止核心并退出？", "notes": ["将断开其他终端界面和网页界面", "将停止通讯平台的机器人", "将中断正在进行的回答和后台命令"], "buttons": ["停止并退出", "取消"], "working": "正在停止核心… · Ctrl+D 仅退出界面", "failed": "停止核心失败：{reason}"},
   "jobs": {
     "button": "{count} 个后台命令",
     "title": "后台",

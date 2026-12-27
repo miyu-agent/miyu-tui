@@ -2,7 +2,7 @@
 //! `commands::Commands::read` 认），作用在终端会话上。在 fish 里敲 `/models`（`say` 先问这里），或者 `miyu shellhook models`。
 //! 表里没有的 `/名字` 照一句话交给核心（核心认的命令模板由它办，同终端界面）。
 //!
-//! 和终端界面不一样的：`config` 打开终端界面的配置页（`--page config`）；`exit`、`language` 不做；`/clear` 和表里没有的一样整行交给核心。
+//! 和终端界面不一样的：`config` 打开终端界面的配置页（`--page config`）；`exit`、`shutdown`、`language` 不做；`/clear` 和表里没有的一样整行交给核心。
 
 use std::io::{self, Write};
 use std::process::ExitCode;
@@ -10,8 +10,8 @@ use std::process::ExitCode;
 use crate::commands::Line;
 use crate::shellhook::words::{Words, fill};
 
-/// shell 里不做的：退出、界面语言（设计 22 第七节，2026-10-20 项目主人定；帮助 2026-10-21 改成照终端界面印出来）。
-const SKIPPED: [&str; 2] = ["exit", "language"];
+/// shell 里不做的：退出、停止核心并退出、界面语言（设计 22 第七节，2026-10-20 项目主人定；帮助 2026-10-21 改成照终端界面印出来）。
+const SKIPPED: [&str; 3] = ["exit", "shutdown", "language"];
 
 /// `line` 是终端界面的斜杠命令的：办了交回退出码；不是的交回 `None`，照一句话说。
 ///

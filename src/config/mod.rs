@@ -56,7 +56,7 @@ pub use unread::UnreadTexts;
 pub use widgets::{WidgetLayout, WidgetMarks};
 pub use words::{
     CompactLineTexts, JobTexts, ModelTexts, PrefixTexts, RecapTexts, RenameTexts, SentTexts,
-    ShellTexts, UndoFileTexts,
+    ShellTexts, ShutdownTexts, UndoFileTexts,
 };
 
 /// 界面上给人看的字。`{count}` 这样的占位由代码填。
@@ -107,6 +107,8 @@ pub struct Texts {
     pub shell: ShellTexts,
     /// 前缀要变时问人的框（蓝图「前缀要变」）。
     pub prefix: PrefixTexts,
+    /// 停止核心并退出（`/shutdown`）。
+    pub shutdown: ShutdownTexts,
     /// 帮助框里的字（`/help`）。
     pub help: crate::ui::help::Texts,
     /// 界面块上的字（蓝图「界面块」）。

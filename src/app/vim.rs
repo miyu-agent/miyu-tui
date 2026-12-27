@@ -34,6 +34,7 @@ impl App {
                         Panel::Pick { .. }
                             | Panel::Changed { .. }
                             | Panel::Prefix { .. }
+                            | Panel::Shutdown { .. }
                             | Panel::Language { .. }
                             | Panel::Export { .. }
                             | Panel::Theme { .. }

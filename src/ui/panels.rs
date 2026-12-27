@@ -115,6 +115,9 @@ fn rows(
             let words = &seen.config.text.prefix;
             super::prefix_ask::lines(seen.talk.prefix_ask.as_ref(), button, words, width, max)
         }
+        Some(crate::app::Panel::Shutdown { button }) => {
+            super::shutdown::lines(button, &seen.config.text.shutdown, width, max)
+        }
         Some(crate::app::Panel::Changed { kind, yes, .. }) => {
             let words = &seen.config.text.settings.in_use;
             persona_list::changed_lines(kind, yes, words, width, max)

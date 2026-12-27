@@ -151,6 +151,8 @@ pub enum Run {
     Images,
     /// 退出程序。
     Quit,
+    /// 停掉核心再退出，先问一次（`core.stop`，蓝图「停止核心并退出」）。
+    Shutdown,
     /// 帮助：输入框上面开一个框，列命令和按键（蓝图「帮助 `/help`」）。
     Help,
     /// 在中英文之间切换界面语言（蓝图「界面语言」）。
@@ -200,6 +202,7 @@ crate::from_json::choice! {
         Icons = "icons",
         Images = "images",
         Quit = "quit",
+        Shutdown = "shutdown",
         Help = "help",
         Language = "language",
         Export = "export",

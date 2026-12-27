@@ -40,23 +40,28 @@ pub fn lines(
         rows.push((None, plain(format!("  {more}"), theme::dim())));
     }
     rows.push((None, plain(String::new(), Style::new())));
+    rows.push(buttons(&words.buttons, button, width));
+    // 窗口矮得连这几行都放不下的，留最下面的（按钮那一行）。
+    let rows = rows.split_off(rows.len().saturating_sub(max));
+    let (map, lines) = rows.into_iter().unzip();
+    (chrome, lines, map)
+}
+
+/// 一排按钮那一行，停着的铺选中色；停止核心的框（`shutdown.rs`）也用。
+pub(super) fn buttons(labels: &[String], picked: usize, width: u16) -> panel::Row {
     let mut spans = Vec::new();
-    for (i, label) in words.buttons.iter().enumerate() {
+    for (i, label) in labels.iter().enumerate() {
         if i > 0 {
             spans.push(Span::raw("  "));
         }
-        let style = if i == button {
+        let style = if i == picked {
             theme::picked_button()
         } else {
             Style::new()
         };
         spans.push(Span::styled(format!("[ {label} ]"), style));
     }
-    rows.push((Some(0), panel::item(false, spans, None, width)));
-    // 窗口矮得连这几行都放不下的，留最下面的（按钮那一行）。
-    let rows = rows.split_off(rows.len().saturating_sub(max));
-    let (map, lines) = rows.into_iter().unzip();
-    (chrome, lines, map)
+    (Some(0), panel::item(false, spans, None, width))
 }
 
 #[cfg(test)]

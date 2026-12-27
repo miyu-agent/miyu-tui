@@ -44,7 +44,8 @@ pub fn lines(
             | Panel::Context { .. }
             | Panel::Pick { .. }
             | Panel::Changed { .. }
-            | Panel::Prefix { .. },
+            | Panel::Prefix { .. }
+            | Panel::Shutdown { .. },
         ) => (Chrome::default(), Vec::new(), Vec::new()),
         Some(Panel::Background {
             selected,

@@ -560,6 +560,7 @@
   },
   "shell": {"placeholder": "Type a command to run", "no_attachments": "Commands can't carry attachments", "running": "Running", "exited": "Exit {code} · {elapsed}", "signal": "Signal {signal} · {elapsed}", "timed_out": "Timed out", "interrupted": "Interrupted", "aborted": "Core restarted before it finished", "pulse": "Running command"},
   "prefix": {"title": "The next turn won't hit the cache", "files": "These files changed:", "more": "{n} more", "buttons": ["Send anyway", "Compact and send", "Cancel"]},
+  "shutdown": {"title": "Stop the core and exit?", "notes": ["Other terminals and the web UI will be disconnected", "Messaging platform bots will be stopped", "Replies in progress and background commands will be interrupted"], "buttons": ["Stop and exit", "Cancel"], "working": "Stopping the core… · Ctrl+D exits the interface only", "failed": "Couldn't stop the core: {reason}"},
   "jobs": {
     "button": "Background: {count}",
     "title": "Background",

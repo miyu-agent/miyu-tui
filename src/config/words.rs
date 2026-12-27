@@ -314,6 +314,25 @@ pub struct PrefixTexts {
 
 crate::from_json::record! { PrefixTexts, deny { title, files, more, buttons } }
 
+/// 停止核心并退出时问人的框（蓝图「停止核心并退出」）。
+#[derive(Debug, Clone)]
+#[cfg_attr(test, derive(serde::Deserialize, PartialEq))]
+#[cfg_attr(test, serde(deny_unknown_fields))]
+pub struct ShutdownTexts {
+    /// 框的标题。
+    pub title: String,
+    /// 会一起停下的，一样一行。
+    pub notes: Vec<String>,
+    /// 两个按钮：停止并退出、取消。
+    pub buttons: [String; 2],
+    /// 停着的时候左下角写的，带着不想等了怎么走。
+    pub working: String,
+    /// 核心拒了：`{reason}`。
+    pub failed: String,
+}
+
+crate::from_json::record! { ShutdownTexts, deny { title, notes, buttons, working, failed } }
+
 /// 她发出去的图画不成时（终端显示不了图、读不成）那一行打头的，后面跟 `alt`（蓝图「她发的图」）。
 #[derive(Debug, Clone)]
 #[cfg_attr(test, derive(serde::Deserialize, PartialEq))]

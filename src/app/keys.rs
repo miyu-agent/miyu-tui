@@ -405,6 +405,7 @@ impl App {
             Run::Icons => self.next_icons(),
             Run::Images => self.images_command(words),
             Run::Quit => self.quit = true,
+            Run::Shutdown => self.ask_shutdown(),
             Run::Help => self.open_help(),
             Run::Language => self.open_languages(),
             Run::Export => self.open_export(),

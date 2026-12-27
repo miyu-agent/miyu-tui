@@ -359,6 +359,15 @@
         "ja": "終了する"
       },
       "run": "quit"
+    },
+    {
+      "name": "shutdown",
+      "summary": {
+        "zh": "停止核心并退出",
+        "en": "Stop the core and exit",
+        "ja": "コアを停止して終了する"
+      },
+      "run": "shutdown"
     }
   ]
 }

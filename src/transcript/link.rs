@@ -9,6 +9,8 @@ pub enum Link {
     Starting,
     /// 连上了。
     Ready,
+    /// 人打了 `/shutdown`、点了「停止并退出」：等核心停好，断了线就退出（「停止核心并退出」）。
+    Stopping,
     /// 断开了，正在重新连接（「连核心」第 7 条）。
     Reconnecting,
     /// 连不上：给人看的一句（第 8 条）。

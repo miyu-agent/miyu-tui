@@ -84,6 +84,7 @@ mod settings;
 mod shell_live;
 mod shell_send;
 mod shown;
+mod shutdown;
 mod start_entered;
 mod status;
 mod stop_agents;

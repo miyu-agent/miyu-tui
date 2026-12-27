@@ -63,8 +63,8 @@ impl App {
         }
         // 上面几处要读的配置合成一条，抢在人格、模型列表、给人看的字这些前头发（`config_asks.rs`）。
         self.flush_config_asks();
-        // `/tool-list` 的回应归它（`tool_list.rs`）。
-        if self.tool_list_update(&update) {
+        // `/tool-list` 的回应归它（`tool_list.rs`）；停核心的回应、停好了断线也看一眼（`shutdown.rs`）。
+        if self.shutdown_update(&update) || self.tool_list_update(&update) {
             return;
         }
         // `/context` 的两样回应归它（`context_box.rs`）；`/export` 的估算、存文件归它（`export.rs`）。
