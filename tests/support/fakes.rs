@@ -1,6 +1,6 @@
 //! 假的系统通知、放音程序（11-04：伪终端测试起的界面走系统通知，真调了 `notify-send`，弹到了项目主人的桌面上）：测具起界面时
 //! 放在数据根旁边、排在 `PATH` 最前面（`mod.rs` 的 `program_sized`），界面照 `MIYU_TUI_FAKES` 只许拉起这里的（`notify/system.rs`
-//! 的 `guard`）。
+//! 的 `guard`）。假的 Miyu.app 也放在这个目录里，要测经它弹的自己放（`mac_app_notify.rs`）。
 
 use std::path::{Path, PathBuf};
 

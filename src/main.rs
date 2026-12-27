@@ -107,14 +107,14 @@ fn main() -> io::Result<std::process::ExitCode> {
     // `miyu shellhook …`：核心转交成 `miyu-tui shellhook …`，不进全屏（图纸 `shellhook.md`）。
     let mut args = std::env::args().skip(1).peekable();
     if args.peek().is_some_and(|first| first == "shellhook") {
-        return Ok(shellhook::main(args.skip(1).collect()));
+        return Ok(notify::settled(shellhook::main(args.skip(1).collect())));
     }
     match startup::parse() {
         Ok(launch) => {
             let done = fullscreen(launch);
-            // 是收到要结束的信号退的：收拾完了照那个信号结束（`quit_signals.rs`）。
+            // 是收到要结束的信号退的：收拾完了照那个信号结束（`quit_signals.rs`），不等通知。
             quit_signals::end();
-            done.map(|()| std::process::ExitCode::SUCCESS)
+            notify::settled(done).map(|()| std::process::ExitCode::SUCCESS)
         }
         Err(code) => Ok(code),
     }

@@ -6,8 +6,8 @@
 
 use std::future::poll_fn;
 use std::io::ErrorKind;
-use std::sync::Arc;
 use std::sync::atomic::{AtomicBool, Ordering};
+use std::sync::{Arc, Mutex, PoisonError};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -25,6 +25,15 @@ pub use replies::Read;
 use replies::Replies;
 use stray_mouse::StrayMouse;
 
+/// 起过的读按键的线程（[`stop_all`] 用）。
+static READERS: Mutex<Vec<Reader>> = Mutex::new(Vec::new());
+
+/// 界面收拾完了、进程还要再待一会儿（等通知交完）：读按键的都停下，这以后敲的字留给 shell。已经收工的不等。
+pub fn stop_all() {
+    let readers = std::mem::take(&mut *READERS.lock().unwrap_or_else(PoisonError::into_inner));
+    readers.iter().for_each(Reader::pause);
+}
+
 /// 读按键的线程的开关。
 #[derive(Clone, Default)]
 pub struct Reader {
@@ -32,7 +41,7 @@ pub struct Reader {
     paused: Arc<AtomicBool>,
     /// 要它停下、接着读时敲一下。
     knock: Arc<Notify>,
-    /// 它停下了（不在读）。
+    /// 它停下了、收工了（不在读）。
     idle: Arc<AtomicBool>,
 }
 
@@ -48,12 +57,17 @@ impl Reader {
             reader.knock.clone(),
             reader.idle.clone(),
         );
+        READERS
+            .lock()
+            .unwrap_or_else(PoisonError::into_inner)
+            .push(reader.clone());
         thread::spawn(move || {
             // 只用来同时等两样（终端的事件、敲门），不带网络：没事时一直睡着。计时器只在攒着一串像回话的按键时等（`replies.rs`）。
             let Ok(runtime) = tokio::runtime::Builder::new_current_thread()
                 .enable_time()
                 .build()
             else {
+                idle.store(true, Ordering::Release);
                 return;
             };
             runtime.block_on(async move {
@@ -65,6 +79,8 @@ impl Reader {
                     }
                     idle.store(false, Ordering::Release);
                     if !read_until_knocked(&send, &knock).await {
+                        // 收工了：要它停下的不用等。
+                        idle.store(true, Ordering::Release);
                         return;
                     }
                 }
