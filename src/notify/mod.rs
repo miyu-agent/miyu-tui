@@ -7,6 +7,7 @@
 mod click;
 pub mod herdr;
 mod icon;
+mod mac_app;
 // 吉祥物画成的图标：2026-11-10 项目主人定「无人格没有头像」以后没有通知用它，先留着只在测试里编，等拍板删。
 #[cfg(test)]
 mod mascot_icon;
@@ -20,6 +21,7 @@ use std::path::PathBuf;
 use crate::config::{NotifyLook, NotifyTexts};
 pub use click::{Clicked, Wake, clicked};
 pub use herdr::State;
+pub use mac_app::settled;
 pub use system::guard;
 
 /// 通知从哪条路出去（第 4 条）。
@@ -29,7 +31,7 @@ pub enum Route {
     Kitty,
     /// iTerm2、WezTerm、ghostty 认的 OSC 9。
     Osc9,
-    /// 交给系统：`notify-send`、`osascript`。
+    /// 交给系统：`notify-send`、Miyu.app（没有的 `osascript`）、Toast。
     System,
 }
 
@@ -142,6 +144,8 @@ pub struct Notifier {
     clicked: Clicked,
     /// 等点击的 `notify-send`：丢掉（界面退出）时全部结束（`waiting.rs`）。
     waiting: waiting::Waiting,
+    /// macOS 上经 Miyu.app 弹（`mac_app.rs`）；别的平台没有。
+    mac_app: Option<mac_app::MacApp>,
 }
 
 impl Notifier {
@@ -169,6 +173,7 @@ impl Notifier {
             who: None,
             clicked: Clicked::default(),
             waiting: waiting::Waiting::default(),
+            mac_app: mac_app::MacApp::here(&var),
             look,
             texts,
         }
@@ -309,18 +314,22 @@ impl Notifier {
             Some(Route::Osc9) => self.outbox.push(osc::osc9(title, body)),
             Some(Route::System) => {
                 let picture = icon();
-                let (program, plain) =
-                    system::command(&self.look.app, title, body, picture.as_deref());
-                // 点了打开会话只有 `notify-send` 的 `--action` 等得到（macOS 的 osascript、Windows 的 Toast 都等不到点）
-                match session.filter(|_| cfg!(all(unix, not(target_os = "macos")))) {
-                    // 同一个会话只留最新一条在等，等点击有时限，界面退出时全部结束（`waiting.rs`）。
-                    Some(session) => {
-                        let clicked = (self.clicked.clone(), session);
-                        self.waiting
-                            .show(&program, &self.texts.open, plain, clicked);
-                    }
-                    None => {
-                        system::spawn(&program, &plain);
+                if let Some(app) = self.mac_app.as_mut() {
+                    app.show(title, body, picture, session.as_deref());
+                } else {
+                    let (program, plain) =
+                        system::command(&self.look.app, title, body, picture.as_deref());
+                    // 点了打开会话只有 `notify-send` 的 `--action` 等得到（macOS 上的点击由 Miyu.app 自己办，Windows 的 Toast 等不到点）
+                    match session.filter(|_| cfg!(all(unix, not(target_os = "macos")))) {
+                        // 同一个会话只留最新一条在等，等点击有时限，界面退出时全部结束（`waiting.rs`）。
+                        Some(session) => {
+                            let clicked = (self.clicked.clone(), session);
+                            self.waiting
+                                .show(&program, &self.texts.open, plain, clicked);
+                        }
+                        None => {
+                            system::spawn(&program, &plain);
+                        }
                     }
                 }
             }

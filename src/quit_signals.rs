@@ -42,6 +42,8 @@ mod unix {
 
     /// 收到的、要照它结束的那个信号（没有是 0）：主循环退完了照它结束（[`end`]）。
     static RECEIVED: AtomicI32 = AtomicI32::new(0);
+    /// 界面自己收拾完终端了（[`restored`]）。
+    static RESTORED: AtomicBool = AtomicBool::new(false);
     /// 让出终端给编辑器（[`yielded`]）。
     static YIELDED: AtomicBool = AtomicBool::new(false);
     /// 到了、等信号的线程还没办完的 `SIGINT`、`SIGQUIT`（signal-hook 的处理函数到的那一刻置上，线程办完清掉）。[`yielded`]
@@ -114,6 +116,10 @@ mod unix {
         if ask.is_some_and(|ask| ask()) {
             std::thread::sleep(QUIT_BY);
         }
+        // 界面已经收拾完、只是在等通知交完：终端归 shell 了，不再写一遍。
+        if RESTORED.load(Ordering::SeqCst) {
+            die(signal);
+        }
         // 拿着标准输出的锁到结束：主循环这时写不进半帧。
         let mut out = std::io::stdout().lock();
         restore(&mut out);
@@ -139,6 +145,11 @@ mod unix {
         }
     }
 
+    /// 界面自己收拾完终端了，进程还要再待一会儿：这以后来的信号当场结束，不再还原。
+    pub fn restored() {
+        RESTORED.store(true, Ordering::SeqCst);
+    }
+
     /// 让出终端给编辑器跑 `run`：这期间的 `SIGINT`、`SIGQUIT` 交给编辑器办，界面不退。
     pub fn yielded<T>(run: impl FnOnce() -> T) -> T {
         YIELDED.store(true, Ordering::SeqCst);
@@ -159,7 +170,7 @@ mod unix {
 }
 
 #[cfg(unix)]
-pub use unix::{end, install, yielded};
+pub use unix::{end, install, restored, yielded};
 
 /// 别的系统：不接。
 #[cfg(not(unix))]
@@ -168,6 +179,10 @@ pub fn install(_ask: Option<Ask>, _restore: Restore) {}
 /// 别的系统：什么都不做。
 #[cfg(not(unix))]
 pub fn end() {}
+
+/// 别的系统：什么都不做。
+#[cfg(not(unix))]
+pub fn restored() {}
 
 /// 别的系统：照常跑。
 #[cfg(not(unix))]

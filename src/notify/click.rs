@@ -1,6 +1,7 @@
 //! 点了通知切到那个会话（蓝图 `tui.md`「系统通知」第 8 条，核心 J-3 中）：每次新开会话的定时跑完了，弹的通知点开切过去。
 //! kitty 照 OSC 99 的 `a=focus,report` 回一句 `99;i=<编号>;`（读按键那一头截下来，`reader/replies.rs`），编号里写着会话；
-//! Linux 的 `notify-send` 带一个默认动作、`--wait` 等它，点了印出动作名（`waiting.rs`）。macOS 的 `osascript`、OSC 9 没有回话，点了不切。
+//! Linux 的 `notify-send` 带一个默认动作、`--wait` 等它，点了印出动作名（`waiting.rs`）。macOS 上经 Miyu.app 弹的点了跳回终端、不切会话（`mac_app.rs`）；
+//! `osascript`、OSC 9 没有回话，点了不切。
 
 use std::sync::{Arc, Mutex};
 
