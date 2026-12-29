@@ -18,6 +18,7 @@ use tokio::sync::Notify;
 mod burst;
 #[cfg(target_os = "linux")]
 mod hangup;
+mod queued;
 mod replies;
 mod stray_mouse;
 use burst::Burst;
@@ -136,10 +137,11 @@ async fn read_until_knocked(send: &impl Fn(Read) -> bool, knock: &Notify) -> boo
 }
 
 /// 读到 `first` 以后，同一次读进来、已经在 crossterm 手里的接着拿：`poll(0)` 只问不等；刚交出一个事件时 crossterm 叫醒用的
-/// 那条线程闲着、不占着读的锁，问得准，再拿一个当场就有，不会把叫醒的那一路换成别的。交回这一批和终端还读不读得了。
+/// 那条线程闲着、不占着读的锁，问得准，再拿一个当场就有，不会把叫醒的那一路换成别的。Windows 上问一句答「没有」的不一定真没有，
+/// 照 `reader/queued.rs` 问到底。交回这一批和终端还读不读得了。
 async fn ready_too(events: &mut EventStream, first: Event) -> (Vec<Event>, bool) {
     let mut batch = vec![first];
-    while ratatui::crossterm::event::poll(Duration::ZERO).unwrap_or(false) {
+    while queued::more() {
         match poll_fn(|cx| std::pin::Pin::new(&mut *events).poll_next(cx)).await {
             Some(Ok(event)) => batch.push(event),
             Some(Err(e)) if e.kind() == ErrorKind::Interrupted => break,
