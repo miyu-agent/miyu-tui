@@ -16,7 +16,7 @@ pub struct StartRefusal {
     pub said: Said,
     /// 核心的原话：读不到那一句的照它。
     pub reason: String,
-    /// 核心程序（`MIYU_CORE_BIN`），资源目录在它旁边；没给的是 `None`。
+    /// 核心程序（`MIYU_CORE_BIN`、`MIYU_PROGRAM`），资源目录在它旁边；没给的是 `None`。
     pub bin: Option<PathBuf>,
 }
 

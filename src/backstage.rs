@@ -23,11 +23,19 @@ pub struct Reply {
 
 /// 跑哪个核心程序：`MIYU_CORE_BIN`，再是 `MIYU_PROGRAM`；都没有的是 `None`。
 pub fn program() -> Option<PathBuf> {
-    ["MIYU_CORE_BIN", "MIYU_PROGRAM"].iter().find_map(|name| {
-        std::env::var_os(name)
-            .filter(|bin| !bin.is_empty())
-            .map(|bin| crate::local::expand_home(bin, std::env::home_dir().as_deref()))
-    })
+    core_bin().or_else(|| given("MIYU_PROGRAM"))
+}
+
+/// 人指明的核心程序（`MIYU_CORE_BIN`）。
+pub fn core_bin() -> Option<PathBuf> {
+    given("MIYU_CORE_BIN")
+}
+
+/// 环境变量 `name` 里写的程序，空的不算。
+fn given(name: &str) -> Option<PathBuf> {
+    std::env::var_os(name)
+        .filter(|bin| !bin.is_empty())
+        .map(|bin| crate::local::expand_home(bin, std::env::home_dir().as_deref()))
 }
 
 /// 旧核心不认 `pkg page`：用法错的退出码。

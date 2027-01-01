@@ -40,7 +40,7 @@ MIYU_DEV_BASE_URL=<地址，写到 /v1> MIYU_DEV_API_KEY=<密钥> MIYU_HOME=$HOM
 
 - 环境变量写在命令前面，不要用 `export` 导出，因为旧版 Miyu 也会读取 `MIYU_HOME`。
 - `MIYU_HOME` 要放在不会被清空的目录里，不要放在 `/tmp`。因为 `/tmp` 是 tmpfs，电脑重启以后，模型配置和会话记录会全部丢失。
-- 终端界面启动核心时只使用 `MIYU_CORE_BIN` 指定的程序，不会到 `PATH` 里查找 `miyu`，因为 `PATH` 上的可能是旧版。如果核心已经在运行，不设置这个变量也能连接。
+- 终端界面启动核心时只使用 `MIYU_CORE_BIN` 指定的程序，没有设置时使用 `miyu tui` 转交时给的 `MIYU_PROGRAM`，不会到 `PATH` 里查找 `miyu`，因为 `PATH` 上的可能是旧版。如果核心已经在运行，不设置这个变量也能连接。
 
 ## 按键、鼠标、版式
 

@@ -1,10 +1,10 @@
-//! 连核心：找数据根、连上（给了 `MIYU_CORE_BIN` 的，没在跑就拉起来）、握手、开会话、订阅，然后收发。
+//! 连核心：找数据根、连上（知道核心程序在哪的，没在跑就拉起来）、握手、开会话、订阅，然后收发。
 //!
 //! 走法照 `miyu ask`（`internal/blueprint/cli/ask.md`「怎么走」）。界面的主循环是同步的，这里在单独的线程里跑
 //! 一个 tokio 运行时；两边只靠通道说话：界面发 [`Command`]，这里回 [`Update`]。
 //!
-//! 拉起核心只认 `MIYU_CORE_BIN`，不去 PATH 里找 `miyu`：装着旧版的机器上，PATH 里的 `miyu` 是旧版，
-//! 给它 `core` 这个参数，它会把这个词当成一句话发给旧版的后台。
+//! 拉起核心只认 `MIYU_CORE_BIN`、`miyu tui` 转交时给的 `MIYU_PROGRAM`，不去 PATH 里找 `miyu`：装着旧版的机器上，PATH 里的
+//! `miyu` 是旧版，给它 `core` 这个参数，它会把这个词当成一句话发给旧版的后台。
 
 mod abilities;
 mod asides;

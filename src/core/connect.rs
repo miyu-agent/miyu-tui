@@ -15,17 +15,20 @@ use super::limits::Limits;
 use super::rpc::{Failure, Rpc};
 use super::{StartRefusal, Update};
 
-/// 连上、握手：给了 `MIYU_CORE_BIN` 的，核心没在跑就拉起来（[`reach`]）；没给的只连。连上以前出的错（找数据根、建骨架、连核心、
-/// 拉起核心）带着核心给的说法交给界面照它的语言说（核心 EN-1、EN-2，[`StartRefusal`]）。
-/// 从开始连算起过了 3 秒还没连上，叫一次 `slow`（核心 CS-6）。
+/// 连上、握手：知道核心程序在哪的（`MIYU_CORE_BIN`，全屏的再看 `miyu tui` 转交时给的 `MIYU_PROGRAM`），核心没在跑就拉起来
+/// （[`reach`]）；不知道的只连。连上以前出的错（找数据根、建骨架、连核心、拉起核心）带着核心给的说法交给界面
+/// 照它的语言说（核心 EN-1、EN-2，[`StartRefusal`]）。从开始连算起过了 3 秒还没连上，叫一次 `slow`（核心 CS-6）。
 pub(super) async fn connect(
     starting: Starting,
     head: super::Head,
     slow: &(dyn Fn() + Send + Sync),
 ) -> Result<Rpc, Update> {
     let env = Env::current();
-    let core_bin = std::env::var_os("MIYU_CORE_BIN")
-        .map(|bin| crate::local::expand_home(bin, std::env::home_dir().as_deref()));
+    let core_bin = match head {
+        super::Head::Tui => crate::backstage::program(),
+        // 无缝集成照旧：`miyu shellhook doctor` 是来看的，不替人把核心拉起来。
+        super::Head::Shellhook => crate::backstage::core_bin(),
+    };
     let bin = core_bin.as_deref();
     let root = DataRoot::locate(&env)
         .map_err(|e| StartRefusal::update(Some(e.said()), e.to_string(), bin))?;

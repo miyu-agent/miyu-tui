@@ -21,6 +21,12 @@ fn failing_core(dir: &std::path::Path) -> std::path::PathBuf {
 /// 照英文界面起 `args`（空的是全屏的首页），核心起不来：等原因写出来，交回屏上的几行。
 #[cfg(unix)]
 fn said_when_the_core_cannot_start(name: &str, args: &[&str]) -> Vec<String> {
+    said_when_started_by("MIYU_CORE_BIN", name, args)
+}
+
+/// 同上，核心程序在哪写在环境变量 `given` 里。
+#[cfg(unix)]
+fn said_when_started_by(given: &str, name: &str, args: &[&str]) -> Vec<String> {
     let base = std::env::temp_dir().join(format!(
         "miyu-tui-start-reason-{name}-{}",
         std::process::id()
@@ -41,7 +47,7 @@ fn said_when_the_core_cannot_start(name: &str, args: &[&str]) -> Vec<String> {
         &home,
         &work,
         "en_US.UTF-8",
-        &[("MIYU_CORE_BIN", &core), ("MIYU_HOME", &root)],
+        &[(given, &core), ("MIYU_HOME", &root)],
         args,
         env!("CARGO_BIN_EXE_miyu-tui"),
     );
@@ -74,6 +80,15 @@ fn only_the_core_sentence(lines: &[String]) {
 #[test]
 fn a_core_that_cannot_start_is_said_whole_in_the_interface_language() {
     only_the_core_sentence(&said_when_the_core_cannot_start("home", &[]));
+}
+
+/// `miyu tui` 开的：主程序转交时只给 `MIYU_PROGRAM`，核心没在跑的也照它拉起来（终端重启以后照恢复命令回来就是这么开的，
+/// 电脑重启以后核心没在跑，原来写「核心没在跑」、回不到会话；2027-01-01 在真的 herdr-core 里撞见）。
+#[cfg(unix)]
+#[test]
+fn the_program_that_handed_over_starts_the_core_too() {
+    let lines = said_when_started_by("MIYU_PROGRAM", "handed", &[]);
+    only_the_core_sentence(&lines);
 }
 
 #[cfg(unix)]

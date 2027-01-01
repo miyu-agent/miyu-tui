@@ -40,7 +40,7 @@ Keep the following in mind when you run it:
 
 - Put the environment variables in front of the command and do not `export` them, because the old version of Miyu also reads `MIYU_HOME`.
 - Put `MIYU_HOME` in a directory that is not wiped, not in `/tmp`. `/tmp` is a tmpfs, so after a reboot the model configuration and session history are all lost.
-- When the terminal UI starts the core, it only uses the program named by `MIYU_CORE_BIN` and does not look for `miyu` on `PATH`, because the one on `PATH` may be an old version. If the core is already running, the terminal UI can connect without this variable.
+- When the terminal UI starts the core, it only uses the program named by `MIYU_CORE_BIN`, or by the `MIYU_PROGRAM` that `miyu tui` hands over when that is not set, and does not look for `miyu` on `PATH`, because the one on `PATH` may be an old version. If the core is already running, the terminal UI can connect without this variable.
 
 ## Keys, mouse and layout
 

@@ -7,9 +7,9 @@ use super::*;
 pub enum Update {
     /// 连上了，会话开好了，带着会话编号。
     Ready(String),
-    /// 核心没在跑，也没给 `MIYU_CORE_BIN`，拉不起来。
+    /// 核心没在跑，也不知道核心程序在哪（`MIYU_CORE_BIN`、`MIYU_PROGRAM` 都没给），拉不起来。
     NoCoreBin,
-    /// `MIYU_CORE_BIN` 指的程序不存在：路径（蓝图「连核心」第 8 条）。
+    /// `MIYU_CORE_BIN`（或 `MIYU_PROGRAM`）指的程序不存在：路径（蓝图「连核心」第 8 条）。
     Missing(String),
     /// 断开以后又连上了，接着订阅着原来那个会话（第 7 条）。
     Reconnected,
