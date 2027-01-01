@@ -145,6 +145,11 @@ mod unix {
         }
     }
 
+    /// 是收到信号退的，不是人退的。
+    pub fn received() -> bool {
+        RECEIVED.load(Ordering::SeqCst) != 0
+    }
+
     /// 界面自己收拾完终端了，进程还要再待一会儿：这以后来的信号当场结束，不再还原。
     pub fn restored() {
         RESTORED.store(true, Ordering::SeqCst);
@@ -170,7 +175,7 @@ mod unix {
 }
 
 #[cfg(unix)]
-pub use unix::{end, install, restored, yielded};
+pub use unix::{end, install, received, restored, yielded};
 
 /// 别的系统：不接。
 #[cfg(not(unix))]
@@ -179,6 +184,12 @@ pub fn install(_ask: Option<Ask>, _restore: Restore) {}
 /// 别的系统：什么都不做。
 #[cfg(not(unix))]
 pub fn end() {}
+
+/// 别的系统：不接信号，都当人退的。
+#[cfg(not(unix))]
+pub fn received() -> bool {
+    false
+}
 
 /// 别的系统：什么都不做。
 #[cfg(not(unix))]

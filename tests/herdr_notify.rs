@@ -93,3 +93,37 @@ fn a_failing_herdr_report_writes_nothing_on_the_screen() {
         tui.lines().join("\n")
     );
 }
+
+/// 被信号结束的（herdr 关了、关机）不退还窗格，留着恢复命令给 herdr 重启时用（2026-11-02 项目主人；2026-11-28 接了信号以后
+/// 照人退出办，退还了，2027-01-01 查出）。
+#[test]
+fn a_hangup_keeps_the_herdr_pane_for_the_restart() {
+    let home = Home::new(Script::new([]));
+    let log = home.work.join("reports.log");
+    let herdr = home.work.join("herdr-test");
+    let script = format!("#!/bin/sh\nprintf '%s\\n' \"$*\" >> '{}'\n", log.display());
+    std::fs::write(&herdr, script).expect("假命令");
+    std::fs::set_permissions(&herdr, std::fs::Permissions::from_mode(0o755)).expect("可执行");
+    let binary = herdr.display().to_string();
+    let env = [
+        ("HERDR_ENV", "1"),
+        ("HERDR_PANE_ID", "p-test"),
+        ("HERDR_BIN_PATH", binary.as_str()),
+    ];
+    for (signal, released) in [(true, 0), (false, 1)] {
+        let mut tui = home.tui_with("zh_CN.UTF-8", &env);
+        tui.wait_for("开放权限");
+        if signal {
+            tui.signal(rustix::process::Signal::HUP);
+        } else {
+            tui.say("/exit");
+        }
+        assert!(tui.ended_within(Duration::from_secs(10)).is_some());
+        let reported = std::fs::read_to_string(&log).expect("上报日志");
+        assert_eq!(
+            reported.matches("release-agent").count(),
+            released,
+            "{reported}"
+        );
+    }
+}
