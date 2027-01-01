@@ -1,8 +1,8 @@
 //! 系统通知（蓝图 `tui.md`「系统通知」）：终端不在前台时，回答好了、出错了、在等你确认或回答，弹一条通知、响一声；
-//! 在 herdr 里把在做、在等、空闲报给它。
+//! 在 herdr 里把在做、在等、空闲报给它；状态和恢复命令另照公开的协议写给终端（`program_status.rs`、`program_resume.rs`）。
 //!
 //! 弹不弹、怎么弹、响不响由 [`plan`] 定（纯函数，好测）；[`Notifier`] 记着终端在不在前台，照它做。要写给终端的转义
-//! 序列攒在 [`Notifier::outbox`]，主循环画完一帧再写出去。
+//! 序列攒着，主循环画完一帧再写出去（[`Notifier::flush`]）。
 
 mod click;
 pub mod herdr;
@@ -12,16 +12,21 @@ mod mac_app;
 #[cfg(test)]
 mod mascot_icon;
 mod osc;
+mod program_resume;
+mod program_status;
+mod resume_command;
 mod sound;
 mod system;
 mod waiting;
 
+use std::io::{self, Write};
 use std::path::PathBuf;
 
 use crate::config::{NotifyLook, NotifyTexts};
 pub use click::{Clicked, Wake, clicked};
-pub use herdr::State;
 pub use mac_app::settled;
+pub use program_resume::TOKEN as RESUME_TOKEN;
+pub use program_status::{CLEAR as CLEAR_STATUS, State, Wait};
 pub use system::guard;
 
 /// 通知从哪条路出去（第 4 条）。
@@ -130,6 +135,11 @@ pub struct Notifier {
     route: Route,
     focused: Option<bool>,
     herdr: Option<herdr::Herdr>,
+    status: program_status::ProgramStatus,
+    /// 终端给了令牌的才有。
+    resume: Option<program_resume::ProgramResume>,
+    /// 攒着的状态、恢复命令：和通知分开放，通知弹没弹只看 `outbox`。
+    reports: Vec<String>,
     /// 提示音写到哪个目录；找不到缓存目录的不响。
     sounds: Option<PathBuf>,
     /// kitty 通知的编号：同一个界面的新通知顶掉旧的。
@@ -165,6 +175,9 @@ impl Notifier {
             route,
             focused: None,
             herdr: herdr::Herdr::detect(&var),
+            status: program_status::ProgramStatus::default(),
+            resume: program_resume::ProgramResume::detect(&var),
+            reports: Vec::new(),
             sounds,
             id: format!("miyu-{}", std::process::id()),
             outbox: Vec::new(),
@@ -184,25 +197,38 @@ impl Notifier {
         self.focused = Some(focused);
     }
 
-    /// 报给 herdr（不在 herdr 里什么都不做）。
+    /// 状态变了：写给终端，在 herdr 里的另报给它。
     pub fn state(&mut self, state: State) {
         if let Some(herdr) = self.herdr.as_mut() {
             herdr.report(state);
         }
+        self.reports.extend(self.status.report(state));
     }
 
-    /// 人真退出了：在 herdr 里的退还窗格（挂断、被杀的不退，留着恢复命令）。
+    /// 人真退出了：在 herdr 里的退还窗格，终端记着的恢复命令清掉（挂断、被信号结束的不叫，留着恢复命令）。
     pub fn quit(&mut self) {
         if let Some(herdr) = self.herdr.as_mut() {
             herdr.release();
         }
+        self.reports
+            .extend(self.resume.as_ref().map(|resume| resume.clear()));
     }
 
-    /// 主会话变了：更新 herdr 恢复命令，空会话清除旧绑定。
+    /// 主会话变了：更新恢复命令，空会话清除旧绑定。
     pub fn session(&mut self, session: Option<&str>) {
         if let Some(herdr) = self.herdr.as_mut() {
             herdr.session(session);
         }
+        let resume = self.resume.as_mut();
+        self.reports
+            .extend(resume.and_then(|resume| resume.session(session)));
+    }
+
+    /// 终端让出去又拿回来了（编辑器、Ctrl+Z）：状态、恢复命令再写一遍，那边可能清掉、换掉了。
+    pub fn again(&mut self) {
+        self.reports.extend(self.status.again());
+        self.reports
+            .extend(self.resume.as_ref().and_then(|resume| resume.again()));
     }
 
     /// 接下来的通知是哪个会话的：会话标题、会话的人格（无人格的是 `None`：标题写程序名，不带图标）。
@@ -352,7 +378,20 @@ impl Notifier {
         self.clicked.take()
     }
 
-    /// 攒着的、要写给终端的转义序列：主循环画完一帧写出去。
+    /// 攒着的写给终端（通知、状态、恢复命令）：画完一帧、退出前叫，一条一次写完，不被别的输出劈开。
+    ///
+    /// # Errors
+    ///
+    /// 终端写不进去。
+    pub fn flush(&mut self, out: &mut impl Write) -> io::Result<()> {
+        for sequence in self.outbox.drain(..).chain(self.reports.drain(..)) {
+            out.write_all(sequence.as_bytes())?;
+        }
+        out.flush()
+    }
+
+    /// 拿走攒着的通知（状态、恢复命令不在里面）。
+    #[cfg(test)]
     pub fn outbox(&mut self) -> Vec<String> {
         std::mem::take(&mut self.outbox)
     }

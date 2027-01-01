@@ -88,6 +88,8 @@ pub(super) async fn reach(
     let core = move || {
         let mut core = Process::new(bin);
         core.arg("core");
+        // 终端给的令牌不带进核心：它一直在后台跑，还会再起扩展（「系统通知」第 11 条）。
+        core.env_remove(crate::notify::RESUME_TOKEN);
         core
     };
     let reached = match starting {

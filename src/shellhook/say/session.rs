@@ -1,7 +1,7 @@
 //! 在 shell 里画一轮的那一套（`say` 和后台回报的 `report` 共用）：连核心、原始模式、问终端颜色、读按键、系统通知；主循环
 //! 收推送、每一帧刷新活动区，这一轮结束时整段定下来留在滚动区（图纸 `shellhook.md`「怎么印」）。
 
-use std::io::{self, Stdout, Write};
+use std::io::{self, Stdout};
 use std::sync::mpsc;
 use std::time::{Duration, Instant};
 
@@ -442,11 +442,7 @@ impl Session {
 
     /// 攒着的通知（OSC 序列）写给终端。
     fn send_out(&mut self) -> io::Result<()> {
-        let mut out = io::stdout();
-        for sequence in self.notifier.outbox() {
-            out.write_all(sequence.as_bytes())?;
-        }
-        out.flush()
+        self.notifier.flush(&mut io::stdout())
     }
 }
 

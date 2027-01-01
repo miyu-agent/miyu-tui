@@ -21,6 +21,7 @@ impl App {
             .pixel
             .reset(&mut std::io::sink())
             .unwrap_or_default();
+        self.notifier.again();
     }
 
     /// 鼠标：按下时看落在哪一块，之后的拖动、松开都归那一块；悬停、滚轮照位置分。

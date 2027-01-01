@@ -97,6 +97,8 @@ pub struct Transcript {
     progress: progress::Lines,
     /// 这一轮从什么时候开始跑；没在跑是 `None`。
     pub running: Option<Instant>,
+    /// 最近一轮出错停下了，还没开下一轮。
+    pub failed: bool,
     /// 这一轮等人确认、答题等了多久（`waited.rs`）：用时减掉它。
     waited: waited::Waited,
     /// 发出去了、还没开轮（[`Starting`]）。

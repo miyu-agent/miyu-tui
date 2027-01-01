@@ -25,6 +25,13 @@ impl Seen<'_> {
 }
 
 impl App {
+    /// 照 `--resume` 起来的：先当在等。连上核心以前又重启的也回得来：恢复命令这时就报（「系统通知」第 11 条）。
+    pub fn resume(&mut self, session: &str) {
+        self.boxes.entering = true;
+        self.boxes.resuming = true;
+        self.notifier.session(Some(session));
+    }
+
     /// 头一次连上的结果：记下进没进已有的会话；进了的收掉开头的框，没进的照常问。要进的会话没了也照常问。
     pub(super) fn entered_update(&mut self, update: &Update) {
         let entered = match update {
@@ -32,6 +39,7 @@ impl App {
             Update::Reconnected if !self.boxes.entered_known => false,
             Update::SessionGone(_) if self.boxes.entering => {
                 self.boxes.entering = false;
+                self.boxes.resuming = false;
                 self.ask_next();
                 return;
             }
@@ -39,6 +47,7 @@ impl App {
         };
         self.boxes.entered_known = true;
         self.boxes.entering = entered;
+        self.boxes.resuming &= entered;
         self.link.look.entered = entered;
         self.save_look();
         if entered {

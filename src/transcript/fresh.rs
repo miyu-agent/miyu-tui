@@ -14,6 +14,7 @@ impl Default for Transcript {
             calls: HashMap::new(),
             progress: super::progress::Lines::default(),
             running: None,
+            failed: false,
             starting: super::Starting::No,
             clock: clock::Clock::default(),
             model: None,

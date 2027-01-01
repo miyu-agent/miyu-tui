@@ -7,28 +7,19 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use std::sync::mpsc;
 use std::thread;
 
+use super::State;
+use super::resume_command::resume_command;
+
 /// 报给 herdr 的来源、名字：herdr 按来源记序号水位。
 const SOURCE: &str = "custom:miyu";
 const AGENT: &str = "miyu";
 
-/// 报的状态（herdr 的 `--state`）。
-#[derive(Debug, Clone, Copy, PartialEq, Eq)]
-pub enum State {
-    /// 在做：一轮在跑。
-    Working,
-    /// 在等你：确认、提问的抽屉开着。
-    Blocked,
-    /// 空闲：等你打字。
-    Idle,
-}
-
-impl State {
-    fn word(self) -> &'static str {
-        match self {
-            State::Working => "working",
-            State::Blocked => "blocked",
-            State::Idle => "idle",
-        }
+/// 状态在 herdr 里叫什么（`--state`）：等的是哪一种它不分，出错停下算空闲。
+fn word(state: State) -> &'static str {
+    match state {
+        State::Working => "working",
+        State::Blocked(_) => "blocked",
+        State::Failed | State::Idle => "idle",
     }
 }
 
@@ -77,7 +68,7 @@ impl Herdr {
             reports: Some(reports),
             worker: Some(worker),
             session: None,
-            resume: resume_program(&var),
+            resume: resume_command(&var),
             pane,
             next: now,
             last: None,
@@ -86,7 +77,7 @@ impl Herdr {
 
     /// 报一次状态，丢出去不等；和上一次一样的不报。
     pub fn report(&mut self, state: State) {
-        if self.last == Some(state) {
+        if self.last.map(word) == Some(word(state)) {
             return;
         }
         self.last = Some(state);
@@ -133,7 +124,7 @@ impl Herdr {
             "--agent",
             AGENT,
             "--state",
-            state.word(),
+            word(state),
             "--seq",
             &seq,
         ]
@@ -175,25 +166,6 @@ impl Herdr {
         self.next += 1;
         seq.to_string()
     }
-}
-
-/// 恢复命令打头的那几个（2026-11-02 项目主人：herdr 重启以后 Miyu 没回来）：herdr 要「PATH 上的一个命令名，不是路径」。
-/// 核心转交 `miyu tui` 来的（`MIYU_PROGRAM` 是核心的路径）照人敲的那个命令写 `<名字> tui`，不然写终端自己的名字；PATH 上找不到
-/// 那个名字的不报恢复命令（报了 herdr 重启时也跑不起来，原来写死 `miyu-tui`，装的是 `miyu`、`miyu-remake` 的都跑不起来）。
-fn resume_program(var: &impl Fn(&str) -> Option<String>) -> Option<Vec<String>> {
-    let (name, args) = match var("MIYU_PROGRAM").filter(|p| !p.is_empty()) {
-        Some(program) => {
-            let name = std::path::Path::new(&program)
-                .file_name()?
-                .to_string_lossy()
-                .into_owned();
-            (name, vec!["tui".to_string()])
-        }
-        None => (env!("CARGO_PKG_NAME").to_string(), Vec::new()),
-    };
-    let path = var("PATH").unwrap_or_default();
-    let found = std::env::split_paths(&path).any(|dir| dir.join(&name).is_file());
-    found.then(|| std::iter::once(name).chain(args).collect())
 }
 
 /// 界面退出（崩了也算）：等排着的报完，进程一没，丢出去的子进程也跟着没了。退还只在人真退出时（[`Herdr::release`]）：
@@ -321,45 +293,5 @@ mod resume_tests {
             })
             .collect();
         assert!(seq.windows(2).all(|s| s[0] < s[1]));
-    }
-}
-
-#[cfg(test)]
-mod program_tests {
-    use super::resume_program;
-
-    /// 恢复命令照人敲的那个命令名写，PATH 上找不到的不报（2026-11-02 项目主人：herdr 重启以后 Miyu 没回来）。
-    #[test]
-    fn the_resume_command_is_the_name_the_person_typed_and_must_be_on_path() {
-        let dir = std::env::temp_dir().join(format!("miyu-herdr-path-{}", std::process::id()));
-        std::fs::create_dir_all(&dir).unwrap();
-        std::fs::write(dir.join("miyu-remake"), b"").unwrap();
-        std::fs::write(dir.join(env!("CARGO_PKG_NAME")), b"").unwrap();
-        let path = dir.to_string_lossy().into_owned();
-        let var = |program: Option<&str>| {
-            let path = path.clone();
-            let program = program.map(str::to_string);
-            move |name: &str| match name {
-                "PATH" => Some(path.clone()),
-                "MIYU_PROGRAM" => program.clone(),
-                _ => None,
-            }
-        };
-        assert_eq!(
-            resume_program(&var(Some("/home/a/.local/bin/miyu-remake"))),
-            Some(vec!["miyu-remake".to_string(), "tui".to_string()]),
-            "核心转交来的写核心的名字加 tui"
-        );
-        assert_eq!(
-            resume_program(&var(Some("/opt/x/miyu"))),
-            None,
-            "PATH 上没有的不报"
-        );
-        assert_eq!(
-            resume_program(&var(None)),
-            Some(vec![env!("CARGO_PKG_NAME").to_string()]),
-            "直接开的写终端自己的名字"
-        );
-        std::fs::remove_dir_all(&dir).unwrap();
     }
 }

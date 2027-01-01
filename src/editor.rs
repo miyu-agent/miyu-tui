@@ -26,7 +26,11 @@ pub fn or_default(configured: Option<String>) -> String {
 ///
 /// 起不来 `sh`（Windows 上是 `cmd`）。
 pub fn run(editor: &str, file: &Path) -> io::Result<()> {
-    command_for(editor, file).status().map(|_| ())
+    command_for(editor, file)
+        // 不给它终端登记恢复命令的令牌：它和界面用同一个终端，登记了就换掉界面的（OSC 7577，「系统通知」第 11 条）。
+        .env_remove(crate::notify::RESUME_TOKEN)
+        .status()
+        .map(|_| ())
 }
 
 #[cfg(unix)]

@@ -160,15 +160,11 @@ impl App {
         self.talk.parked.get(owner).map(|p| &p.transcript)
     }
 
-    /// 这一次调用的抽屉开着的收起、排着的拿掉；都了结了回到在做或空闲（「系统通知」第 1、6 条）。
+    /// 这一次调用的抽屉开着的收起、排着的拿掉；轮到下一个（「系统通知」第 1 条）。
     fn close_drawer(&mut self, owner: &str, call_id: &str) {
-        let was_open = self.talk.drawers.open();
         if self.talk.drawers.settle(owner, call_id) {
-            if self.talk.drawers.open() {
-                self.notify_drawer();
-            } else if was_open {
-                self.settle_state();
-            }
+            // 轮到下一个的弹「在等你」。
+            self.notify_drawer();
         }
     }
 }

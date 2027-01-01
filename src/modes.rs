@@ -1,5 +1,5 @@
 //! 全屏开的那几种终端模式（从 `main.rs` 分出来）：鼠标、括号粘贴、焦点上报、kitty 键盘协议；退出、让出终端、崩了、收到
-//! 要结束的信号（`quit_signals.rs`）时照样关上。
+//! 要结束的信号（`quit_signals.rs`）时照样关上，连同报给终端的程序状态（`notify/program_status.rs`）一起清掉。
 
 use std::io::{self, Write, stdout};
 use std::time::Duration;
@@ -11,7 +11,7 @@ use ratatui::crossterm::event::{
 };
 use ratatui::crossterm::{cursor, execute, terminal};
 
-use crate::{pixel_mouse, pointer};
+use crate::{notify, pixel_mouse, pointer};
 
 /// 打开鼠标、括号粘贴；终端认得 kitty 键盘协议就打开，Shift+Enter 才分得出来。
 /// 返回有没有打开键盘协议，退出时照着关。光标的样子不碰，跟终端自己的设置（`tui.md`「输入框」第 4 条）。
@@ -46,13 +46,23 @@ pub fn on(keyboard: bool) -> io::Result<()> {
     Ok(())
 }
 
-/// 关掉 [`on`] 开的，连同指针形状、像素坐标。
+/// 不在这个终端里了（退出、崩了、Ctrl+Z）：清掉报给它的程序状态，关掉 [`on`] 开的，连同指针形状、像素坐标。
 pub fn leave(keyboard: bool) -> io::Result<()> {
     leave_into(&mut stdout(), keyboard)
 }
 
 /// 同 [`leave`]，写进 `out`。
 fn leave_into(out: &mut impl Write, keyboard: bool) -> io::Result<()> {
+    out.write_all(notify::CLEAR_STATUS)?;
+    off(out, keyboard)
+}
+
+/// 让给编辑器用一会儿：同 [`leave`]，程序状态留着，一轮还在跑的照样是在做。
+pub fn lend(keyboard: bool) -> io::Result<()> {
+    off(&mut stdout(), keyboard)
+}
+
+fn off(out: &mut impl Write, keyboard: bool) -> io::Result<()> {
     pointer::reset(out)?;
     pixel_mouse::PixelMouse::default().reset(out)?;
     if keyboard {

@@ -214,8 +214,8 @@ impl App {
         }
     }
 
-    /// 退出程序前收尾：输入法还原成进来时的样子（`ime.rs`）。人退出的才向 herdr 退还窗格；终端挂断、被信号结束
-    /// （关机、herdr 关了）的不退，herdr 重启时照恢复命令接回来（2026-11-02 项目主人）。
+    /// 退出程序前收尾：输入法还原成进来时的样子（`ime.rs`）。人退出的才向 herdr 退还窗格、清掉终端记着的恢复命令；终端挂断、
+    /// 被信号结束（关机、终端重启）的不清，重启时照恢复命令接回来（2026-11-02 项目主人）。
     pub fn finish(&mut self) {
         if self.quit && !crate::quit_signals::received() {
             self.notifier.quit();

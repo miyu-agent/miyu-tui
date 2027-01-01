@@ -147,12 +147,8 @@ impl App {
         {
             self.link.core.send(Command::Interrupt { send: true });
         }
-        // 轮到下一个抽屉的弹「在等你」，都了结了回到在做或空闲（「系统通知」第 1、6 条）。
-        if self.talk.drawers.open() {
-            self.notify_drawer();
-        } else {
-            self.settle_state();
-        }
+        // 轮到下一个抽屉的弹「在等你」（「系统通知」第 1 条）。
+        self.notify_drawer();
     }
 }
 

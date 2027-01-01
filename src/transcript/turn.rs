@@ -35,6 +35,7 @@ impl Transcript {
     /// 一轮开始了（`turn.started`）：开表、清这一轮的用量，把开这一轮的排队消息挪进正文。
     pub(super) fn start(&mut self, turn: u64, trigger: Option<u64>) {
         self.running = Some(self.clock.now());
+        self.failed = false;
         self.waited.reset();
         self.starting = Starting::No;
         self.spoke = false;
@@ -88,6 +89,7 @@ impl Transcript {
         if self.turn.is_none() && self.running.is_none() {
             return;
         }
+        self.failed = reason == EndReason::Error;
         // 请求带上了、还没出字就结束的排着的话进这一轮（`queue.rs` 的 `took`）。
         self.heard(self.seen);
         let (took, failure) = self.wind_up();

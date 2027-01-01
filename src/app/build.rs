@@ -50,15 +50,13 @@ impl App {
         let staging = cache
             .as_ref()
             .map(|root| crate::clipboard::Staging::new(&crate::clipboard::staging_root(root)));
-        let mut notifier = Notifier::new(
+        let notifier = Notifier::new(
             config.notify.clone(),
             config.text.notify.clone(),
             |name| std::env::var(name).ok(),
             sounds,
         );
         let mention = crate::mention::Mention::new(config.mention.clone());
-        // 界面一开就报空闲：herdr 侧栏上马上看得到（「系统通知」第 6 条）。
-        notifier.state(crate::notify::State::Idle);
         Self {
             config,
             notifier,

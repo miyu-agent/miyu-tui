@@ -54,6 +54,8 @@ After you create or switch the main session in herdr, the terminal UI automatica
 
 The `miyu-tui` program used for resuming must be on the `PATH` of the shell that does the resuming, and `MIYU_HOME`, `MIYU_RESOURCES` and `MIYU_CORE_BIN` must also be available. herdr does not save environment variables written temporarily in front of the original launch command, so for a trial you can write a launch script that fixes these variables and put it on `PATH`. You can try it first in a separately named herdr session, so that you do not need to stop the default server.
 
+Terminals that support the Program Resume Protocol (OSC 7577) get the same resume command. For example, open Miyu with `hc run --keep miyu` in herdr-core, and it comes back to the same session after a restart. The status (working, waiting for you, error, idle) is written with the Program Status Protocol (OSC 7501), and terminals that support it show it.
+
 On Linux you can run an isolated acceptance test (herdr must be installed):
 
 ```sh

@@ -88,7 +88,7 @@ mod voice;
 mod widgets;
 mod zone;
 
-use std::io::{self, Write, stdout};
+use std::io::{self, stdout};
 use std::sync::mpsc::{self, RecvTimeoutError};
 use std::time::{Duration, Instant};
 
@@ -267,7 +267,9 @@ fn run(
     theme::terminal_colors::install(colors, ground, depth);
     app.set_terminal_dark(ground.map(|g| g.dark));
     // `--resume` 进已有的会话：连上以前不开人格、预设框（`app/start_entered.rs`）。
-    app.boxes.entering = matches!(launch.start, core::Start::Resume(_));
+    if let core::Start::Resume(session) = &launch.start {
+        app.resume(session);
+    }
     // 先画后连：照上次记下的样子摆好，第一帧不等核心（蓝图「连核心」第 1 条，`app/look.rs`）。
     app.restore_look();
     // `MIYU_TUI_MASCOT`：照本机的模型文件画吉祥物（蓝图「吉祥物包」第 5 条）。
@@ -365,7 +367,7 @@ fn run(
         }
     }
     app.finish();
-    Ok(())
+    app.notifier.flush(&mut stdout())
 }
 
 /// 终端报了换大小：画面下一帧重新量（`Screen::resized`；别的时候照上一帧的大小画，不再每帧量）。
@@ -425,7 +427,7 @@ fn edit(
     file: &std::path::Path,
 ) -> io::Result<()> {
     reader.pause();
-    modes::leave(keyboard)?;
+    modes::lend(keyboard)?;
     // 不离开备用屏：离开会露出底下 shell 的内容，光标先飞到左下角再飞进编辑器（2026-09-30 项目主人）。这一帧留着，
     // 光标藏起来，等编辑器自己画上来。
     execute!(stdout(), cursor::Hide)?;
@@ -486,12 +488,8 @@ fn frame(
     });
     // 画面、图片和光标都准备好了才送出；画失败了也带上同步结尾。
     terminal.backend_mut().writer_mut().finish()?;
-    // 系统通知的转义序列（kitty 的 OSC 99、OSC 9）：画完一帧再写，一条一次写完，不被别的输出劈开（「系统通知」第 4 条）。
-    let mut out = stdout();
-    for sequence in app.notifier.outbox() {
-        out.write_all(sequence.as_bytes())?;
-    }
-    out.flush()?;
+    // 通知、状态、恢复命令的转义序列：画完一帧再写，不被别的输出劈开（「系统通知」第 4 条）。
+    app.notifier.flush(&mut stdout())?;
     if let Some(started) = started {
         log.record(prep, started.elapsed());
     }

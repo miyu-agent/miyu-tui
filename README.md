@@ -54,6 +54,8 @@ MIYU_DEV_BASE_URL=<地址，写到 /v1> MIYU_DEV_API_KEY=<密钥> MIYU_HOME=$HOM
 
 恢复时使用的程序 `miyu-tui` 必须在恢复所用 shell 的 `PATH` 里，`MIYU_HOME`、`MIYU_RESOURCES`、`MIYU_CORE_BIN` 也必须可用。临时写在原启动命令前面的环境变量不会被 herdr 保存，所以试用时可以写一个固定了这些环境变量的启动脚本，放进 `PATH`。可以先用一个单独命名的 herdr 会话试用，这样不需要停止默认的服务。
 
+支持 Program Resume Protocol（OSC 7577）的终端也会收到同一条恢复命令，例如 herdr-core：用 `hc run --keep miyu` 打开，它重启以后会回到原来的会话。状态（在做、在等、出错、空闲）用 Program Status Protocol（OSC 7501）写给终端，支持的终端会显示出来。
+
 在 Linux 上可以运行隔离的验收测试（需要安装 herdr）：
 
 ```sh

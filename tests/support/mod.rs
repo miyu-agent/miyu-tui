@@ -141,8 +141,9 @@ impl Tui {
         command.cwd(work);
         for name in [
             "MIYU_CORE_BIN",
-            // 在 `miyu tui` 里跑测试时不带进去。
+            // 在 `miyu tui` 里、在给恢复令牌的终端里跑测试时不带进去。
             "MIYU_PROGRAM",
+            "OSC7577_TOKEN",
             "MIYU_TUI_FRAME_LOG",
             "TMUX",
             "KITTY_WINDOW_ID",

@@ -5,10 +5,15 @@ use super::App;
 use crate::core::Command;
 
 impl App {
-    /// 每一帧：主会话报给 herdr（恢复命令）、告诉核心开着哪个；变了才说，连上、重连以后再说一遍（`updates.rs` 复位）。
+    /// 每一帧：报状态和主会话的恢复命令（herdr、OSC 7577）、告诉核心开着哪个；变了才说，连上、重连以后
+    /// 再说一遍（`updates.rs` 复位）。
     pub fn tell_main_session(&mut self) {
+        self.settle_state();
         let main = self.talk.main_session();
-        self.notifier.session(main.as_deref());
+        self.boxes.resuming &= main.is_none();
+        if !self.boxes.resuming {
+            self.notifier.session(main.as_deref());
+        }
         if self.link.viewing.as_ref() != Some(&main) {
             self.link.viewing = Some(main.clone());
             self.link.core.send(Command::Viewing(main));

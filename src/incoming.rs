@@ -24,7 +24,11 @@ pub fn dispatch(app: &mut App, message: Incoming) {
     match message {
         Incoming::Terminal(event) => app.handle(event),
         Incoming::Reply(text) => app.terminal_reply(&text),
-        Incoming::Core(update) => app.core(update),
+        Incoming::Core(update) => {
+            app.core(update);
+            // 一条一看：一轮很快做完、和下一条一起到的，在做、空闲两次都报到。
+            app.settle_state();
+        }
         Incoming::Figure(done) => app.media.figures.borrow_mut().done(done),
         Incoming::Wake => app.woken(),
         Incoming::Quit => app.quit = true,

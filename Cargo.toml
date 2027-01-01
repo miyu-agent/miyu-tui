@@ -38,6 +38,8 @@ unicode-segmentation = "1"
 unicode-width = "0.2"
 # 系统通知：kitty 的 OSC 99 里标题、正文要 base64（蓝图 tui.md「系统通知」第 4 条）；ratatui-image 已经拉进来的同一个。
 base64 = "0.22"
+# 恢复命令（OSC 7577）的签名（蓝图 tui.md「系统通知」第 11 条）；核心已经拉进来的同一版。
+sha2 = "0.11"
 # 正文里的图（蓝图 tui.md「图片、公式和 mermaid 图」）：问终端认哪种图片协议、一格多少像素，
 # kitty、sixel、iTerm2 在进程里编码，切片画露出来的那一截。不要它的半格拼图和 chafa。
 # 钉 12.0.0-rc.2：kitty 的虚拟放置从这一版起带占几列几行（c、r），终端照格子缩放，不照像素自己推（蓝图「图片、公式和
